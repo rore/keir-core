@@ -18,6 +18,7 @@ from zipfile import BadZipFile, ZipFile
 from xml.etree import ElementTree
 
 from release_maven import maven_command
+from release_profile import compiler_version
 
 REPO = Path(__file__).resolve().parents[1]
 NOTICE_LOCK = Path(__file__).resolve().with_name("release-core-notices") / "lock.json"
@@ -384,7 +385,22 @@ def check_maven_coordinates(parent, runtime, version):
         raise ValueError("Packaged Maven coordinates differ from the release version")
 
 
+def mini_app_smoke(source, compiler, runtime_classpath):
+    java_probe = source / "runtime-java/src/test/java/dev/keir/runtime/MiniAppSmoke.java"
+    with tempfile.TemporaryDirectory(prefix="mini-app-probe-", dir=source) as classes:
+        run(["javac", "-cp", runtime_classpath, "-d", classes, str(java_probe)], cwd=source, timeout=30)
+        run(["java", "-Xmx256m", "-cp", os.pathsep.join([classes, runtime_classpath]),
+             "dev.keir.runtime.MiniAppSmoke", str(source / "conformance")], cwd=source, timeout=30)
+    node_probe = source / "examples/node-host/mini-app-smoke.mjs"
+    shutil.copyfile(source / "runtime-node/test/mini-app.test.js", node_probe)
+    run(["node", "--test", str(node_probe)], cwd=source, timeout=30)
+    inventory = source / "examples/java-host/inventory/InventoryFixture.java"
+    run(["java", "-Xmx256m", "-cp", os.pathsep.join([runtime_classpath, str(compiler)]), str(inventory)],
+        cwd=source, timeout=30)
+
+
 def smoke(version, assets, revision, maven_repo, npm_cache, offline):
+    producer = compiler_version(version)
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("Use a full Git commit ID for --smoke-revision")
     git = ["git", "--no-replace-objects"]
@@ -439,9 +455,10 @@ def smoke(version, assets, revision, maven_repo, npm_cache, offline):
         maven, maven_env = maven_command(source, maven_repo, offline)
         run([*maven, "-f", str(runtime_pom), "dependency:build-classpath", "-DincludeScope=runtime",
              f"-Dmdep.outputFile={classpath}"], cwd=source, env=maven_env)
+        runtime_classpath = os.pathsep.join([str(runtime), classpath.read_text().strip()])
         java_results = {}
         for name, launcher, _ in programs:
-            java_results[name] = run(["java", "-cp", os.pathsep.join([str(runtime), classpath.read_text().strip()]),
+            java_results[name] = run(["java", "-cp", runtime_classpath,
                                       str(example / name / launcher), str(artifacts[name])],
                                      cwd=source, capture_output=True, text=True)
 
@@ -468,15 +485,18 @@ def smoke(version, assets, revision, maven_repo, npm_cache, offline):
                 if result.stdout.splitlines() != expected:
                     raise ValueError(f"{label} package produced unexpected {name} outcomes: {result.stdout!r}")
 
-        if version in ("0.4.0", "0.5.0"):
-            cases = guarded_smoke_inputs(source, compiler, work, version)
-            if version == "0.5.0":
+        if version == "0.5.1":
+            mini_app_smoke(source, compiler, runtime_classpath)
+
+        if producer in ("0.4.0", "0.5.0"):
+            cases = guarded_smoke_inputs(source, compiler, work, producer)
+            if producer == "0.5.0":
                 cases += numeric_smoke_inputs(source, compiler, work)
             manifest = work / "guarded-cases.json"
             manifest.write_text(json.dumps(cases), encoding="utf-8")
             java_source, node_source = GUARDED_JAVA_SMOKE, GUARDED_NODE_SMOKE
             extra_args = []
-            if version == "0.5.0":
+            if producer == "0.5.0":
                 java_source = java_source.replace('  public static void main(String[] args) throws Exception {',
                                                   '  public static void main(String[] args) throws Exception {' + NUMERIC_JAVA_CHECKS)
                 node_source = node_source.replace('invokeProgram }', 'invokeProgram, normalizeInteger, normalizeDecimal }') + NUMERIC_NODE_CHECKS
@@ -485,7 +505,7 @@ def smoke(version, assets, revision, maven_repo, npm_cache, offline):
             java_probe.write_text(java_source, encoding="utf-8")
             node_probe = example / "guarded-result-smoke.mjs"
             node_probe.write_text(node_source, encoding="utf-8")
-            java_result = run(["java", "-cp", os.pathsep.join([str(runtime), classpath.read_text().strip()]),
+            java_result = run(["java", "-cp", runtime_classpath,
                                str(java_probe), str(manifest), *extra_args], cwd=work, capture_output=True, text=True, timeout=45)
             node_result = run(["node", str(node_probe), str(manifest), *extra_args], cwd=work,
                               capture_output=True, text=True, timeout=45)

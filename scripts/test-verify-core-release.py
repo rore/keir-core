@@ -16,6 +16,13 @@ verify_assets = verifier["verify_assets"]
 
 
 class ReleaseAssetTest(unittest.TestCase):
+    def test_release_versions_select_the_artifact_producer(self):
+        producer = verifier["compiler_version"]
+        self.assertEqual(
+            [producer(version) for version in ("0.2.0", "0.3.0", "0.3.1", "0.4.0", "0.5.0", "0.5.1")],
+            ["0.2.0", "0.3.0", "0.3.1", "0.4.0", "0.5.0", "0.5.0"],
+        )
+
     def test_numeric_package_selection_keeps_old_bytes_and_complete_oracles(self):
         from subprocess import CompletedProcess
         root = Path(__file__).resolve().parents[1]
@@ -192,7 +199,8 @@ def source_probe_check():
         work = Path(directory)
         assert not work.resolve().is_relative_to(root.resolve())
         version = json.loads((root / "runtime-node/package.json").read_bytes())["version"]
-        cases = verifier["guarded_smoke_inputs"](root, root / "compiler-java/target/keir-compiler-java-0.1.0-SNAPSHOT-cli.jar", work, version)
+        producer = verifier["compiler_version"](version)
+        cases = verifier["guarded_smoke_inputs"](root, root / "compiler-java/target/keir-compiler-java-0.1.0-SNAPSHOT-cli.jar", work, producer)
         guarded_count = len(cases)
         fixture = root / "conformance/keir-3"
         source = json.loads((fixture / "source-guarded-result.json").read_bytes())
@@ -209,7 +217,7 @@ def source_probe_check():
                                   cwd=work, capture_output=True, timeout=45)
         assert compiled.returncode == 0, compiled.stderr
         artifact = json.loads(compiled.stdout)
-        assert len(artifact["steps"]) == 8 and artifact["compiler"] == f"keir-compiler-java/{version}"
+        assert len(artifact["steps"]) == 8 and artifact["compiler"] == f"keir-compiler-java/{producer}"
         for field, kind in types.items():
             name = "bound" + field[0].upper() + field[1:]
             assert next(step["resultType"] for step in artifact["steps"] if step["id"] == name) == kind

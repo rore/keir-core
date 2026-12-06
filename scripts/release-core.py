@@ -13,6 +13,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from release_maven import maven_command
+from release_profile import compiler_version
 
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -47,8 +48,9 @@ def stage_source(revision, version, scratch):
         wrapper.write_bytes(wrapper.read_bytes().replace(b"\r\n", b"\n"))
 
     compiler = source / "compiler-java/src/main/java/dev/keir/compiler/KeirCompiler.java"
-    if f'public static final String IDENTITY = "keir-compiler-java/{version}";' not in compiler.read_text(encoding="utf-8"):
-        raise ValueError(f"Compiler identity does not match release version {version}")
+    producer = f"keir-compiler-java/{compiler_version(version)}"
+    if f'public static final String IDENTITY = "{producer}";' not in compiler.read_text(encoding="utf-8"):
+        raise ValueError(f"Core {version} requires compiler producer {producer}")
     target = f"<version>{version}</version>".encode()
     snapshot = b"<version>0.1.0-SNAPSHOT</version>"
     for name in MAVEN_POMS:
@@ -216,7 +218,7 @@ def build(args, scratch, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--revision", required=True, help="Full commit SHA")
-    parser.add_argument("--version", required=True, help="Version declared by the compiler and Node package")
+    parser.add_argument("--version", required=True, help="Core distribution version declared by the Node package")
     parser.add_argument("--output", type=Path, required=True, help="New directory for the five release assets")
     parser.add_argument("--maven-repo", type=Path, required=True, help="Maven dependency cache")
     parser.add_argument("--npm-cache", type=Path, required=True, help="npm package cache")

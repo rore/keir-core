@@ -40,6 +40,10 @@ Model `keir-dcm/4` uses canonical strings for Integer and Decimal business value
 
 The root exports `normalizeInteger(text)` and `normalizeDecimal(text)` normalize exact host text. For example, both turn `"+00100.00"` into `"100"`. They accept at most 256 ASCII characters and reject invalid, non-string or inexact input with `TypeError`. Do not convert through JavaScript `Number` first. The helpers do not grant native price, payment or write authority. Bind/prepare/invoke signatures are unchanged. See the [runnable source examples](https://github.com/rore/keir-core/blob/main/examples/numeric/README.md); installed hosts need separately selected compatible packages.
 
+## Admit a mini-app
+
+In a package that includes the [mini-app contract](https://github.com/rore/keir-core/blob/main/docs/specs/mini-app.md), import `prepareMiniApp` and `compareMiniApp` from `@keir/runtime-node/mini-app`. Prepare the exact artifacts against their bound models, then use the returned hook handles with the normal invocation API. Compare the host's ordered observations with a fixed case; the host still owns dispatch and native effects.
+
 ## Read the outcome
 
 A rule result describes what the rule returned. A separate write receipt records what the implementation reported. A skipped write has no receipt. `CONFIRMED` means the implementation reported a commit, `NONE` means it reported no write, and `UNKNOWN` means the write may have happened. Check with your application’s service before deciding what to do next.

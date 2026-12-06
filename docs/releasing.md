@@ -12,7 +12,7 @@
 
 ## Build and verify Core assets
 
-Use Python 3.12 or later, JDK 21, Node.js 24, npm and Git. Set `REVISION` to the full source commit, and `VERSION` to the release version declared by the compiler, Node package and teaching host. Run from the repository root.
+Use Python 3.12 or later, JDK 21, Node.js 24, npm and Git. Set `REVISION` to the full source commit and `VERSION` to the distribution version declared by the Node package and teaching host. The builder uses that version for the Maven release coordinates and asset names. Compiler artifacts carry their producer identity: Core `0.5.1` retains `keir-compiler-java/0.5.0`; earlier releases match their distribution version. Run from the repository root.
 
 ```sh
 python -B scripts/release-core.py --revision "$REVISION" --version "$VERSION" \
@@ -27,6 +27,8 @@ Use a new output directory. The builder reads source from Git, builds in scratch
 The smoke test compiles the [follow-up extension](../examples/node-host/follow-up/source.yaml) with the packaged compiler. When the selected example model is `keir-dcm/3`, it also compiles the [pre-operation decision](../examples/node-host/pre-operation/source.yaml). It checks Maven coordinates, resolves dependencies from the shipped POMs, and runs each artifact in the packaged Java runtime and the installed Node tarball. Both hosts must produce the exact expected output for each example.
 
 The follow-up cases cover a confirmed write, a skipped write and an uncertain write. The decision cases cover ALLOWED, DENIED and BLOCKED, with the simulated native-attempt count observed separately. These counters do not prove durable native persistence. A `/2` model retains the original follow-up-only smoke path, so historical releases use their matching examples. A release requires the actual integrated package smoke to pass; verifier unit tests alone do not qualify its packages.
+
+For Core `0.5.1`, the verifier also runs the [mini-app](specs/mini-app.md) admission and observation vectors against the distributed Java JAR and installed Node tarball. The packaged JVM inventory check must pass with the marker and fail the unchanged case after suppressing only that write. Existing guarded, numeric and historical checks follow the compiler producer, so `0.5.1` still runs the full `0.5.0` producer checks.
 
 For Core 0.4.0, the verifier additionally compiles all four guarded-result examples with the shipped CLI and requires exact fixture byte identity. The shipped Java runtime with dependencies resolved from its packaged POMs and the installed Node tarball must match 15 new complete scenario outcomes plus five retained event/decision cases covering producers 0.2.0, 0.3.0 and 0.3.1. This includes true/skipped results, optional presence, READ decisions, a later handler, rejection/transient/unknown effects and confirmed evidence followed by expiry. Ordered calls/arguments, original context, full traces and receipts are checked, not just values. Smoke runs in an isolated temporary directory outside the source checkout.
 

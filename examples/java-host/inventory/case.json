@@ -1,0 +1,53 @@
+{
+  "actorId": "inventory-worker",
+  "initialLots": {},
+  "steps": [
+    {
+      "step": "receive.A",
+      "hook": "InventoryArrived",
+      "lot": "A",
+      "input": {
+        "itemId": "A",
+        "warehouseId": "warehouse1",
+        "occurredAt": "2026-01-01T00:00:00.000Z",
+        "targetLabel": "low-stock",
+        "labels": ["low-stock"]
+      },
+      "expect": {"lot": "A", "native": "MARKED", "effect": "CONFIRMED"}
+    },
+    {
+      "step": "release.A",
+      "hook": "BeforeOperation",
+      "lot": "A",
+      "input": {"restricted": false},
+      "expect": {"lot": "A", "native": "MARKED", "release": "DENIED"}
+    },
+    {
+      "step": "receive.B",
+      "hook": "InventoryArrived",
+      "lot": "B",
+      "input": {
+        "itemId": "B",
+        "warehouseId": "warehouse1",
+        "occurredAt": "2026-01-01T00:00:00.000Z",
+        "targetLabel": "low-stock",
+        "labels": []
+      },
+      "expect": {"lot": "B", "native": "RECEIVED", "effect": "NOT_DISPATCHED"}
+    },
+    {
+      "step": "release.B",
+      "hook": "BeforeOperation",
+      "lot": "B",
+      "input": {"restricted": false},
+      "expect": {"lot": "B", "native": "RELEASED", "release": "ALLOWED"}
+    },
+    {
+      "step": "release.missing",
+      "hook": "BeforeOperation",
+      "lot": "missing",
+      "input": {"restricted": false},
+      "expect": {"lot": "missing", "native": "ABSENT", "release": "UNAVAILABLE"}
+    }
+  ]
+}

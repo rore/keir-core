@@ -1,0 +1,96 @@
+{
+  "admission": {
+    "manifest": {
+      "format": "keir-mini-app/1",
+      "hooks": {
+        "BeforeOperation": "sha256:d00f192623f2ed8f65c50bede83c17e9dd30eb2ef78f1dd898cc8e339ec148f0",
+        "InventoryArrived": "sha256:146b5b2af4ee9f51a47c6c3efb2d5f4c6262877ef3ae0930391e00772f4ebc44"
+      }
+    },
+    "bundleDigest": "sha256:4eee6d38bd744bb519fcae1574ca4434238a5c2f5a05ff184b21d2bdee8270d3"
+  },
+  "expected": {
+    "bundleDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "caseDigest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "rows": [
+      {"step": "first", "facts": {"effect": 0, "capture": "none"}},
+      {"step": "second", "facts": {"effect": 0, "capture": "settled"}}
+    ]
+  },
+  "vectors": [
+    {
+      "name": "empty facts assert no business outcome",
+      "expectedRows": [{"step": "first", "facts": {}}],
+      "status": "REJECT",
+      "rows": [{"step": "first", "state": "KNOWN", "facts": {}}]
+    },
+    {
+      "name": "verified absence and settled no-op",
+      "status": "PASS",
+      "rows": [
+        {"step": "first", "state": "KNOWN", "facts": {"capture": "none", "effect": 0}},
+        {"step": "second", "state": "KNOWN", "facts": {"capture": "settled", "effect": 0}}
+      ]
+    },
+    {
+      "name": "unknown is not absence",
+      "status": "INCONCLUSIVE",
+      "row": 0,
+      "rows": [
+        {"step": "first", "state": "UNKNOWN"},
+        {"step": "second", "state": "KNOWN", "facts": {"effect": 0, "capture": "settled"}}
+      ]
+    },
+    {
+      "name": "known mismatch dominates unknown",
+      "status": "FAIL",
+      "row": 1,
+      "rows": [
+        {"step": "first", "state": "UNKNOWN"},
+        {"step": "second", "state": "KNOWN", "facts": {"effect": 0, "capture": "none"}}
+      ]
+    },
+    {
+      "name": "reordered observations",
+      "status": "REJECT",
+      "rows": [
+        {"step": "second", "state": "KNOWN", "facts": {"effect": 0, "capture": "settled"}},
+        {"step": "first", "state": "KNOWN", "facts": {"effect": 0, "capture": "none"}}
+      ]
+    },
+    {
+      "name": "missing step",
+      "status": "REJECT",
+      "rows": [{"step": "first", "state": "UNKNOWN"}]
+    },
+    {
+      "name": "duplicate step identity",
+      "expectedRows": [
+        {"step": "first", "facts": {"effect": 0}},
+        {"step": "first", "facts": {"effect": 0}}
+      ],
+      "status": "REJECT",
+      "rows": [
+        {"step": "first", "state": "KNOWN", "facts": {"effect": 0}},
+        {"step": "first", "state": "KNOWN", "facts": {"effect": 0}}
+      ]
+    },
+    {
+      "name": "unexpected extra step",
+      "status": "REJECT",
+      "rows": [
+        {"step": "first", "state": "KNOWN", "facts": {"effect": 0, "capture": "none"}},
+        {"step": "second", "state": "KNOWN", "facts": {"effect": 0, "capture": "settled"}},
+        {"step": "third", "state": "UNKNOWN"}
+      ]
+    },
+    {
+      "name": "unknown cannot carry facts",
+      "status": "REJECT",
+      "rows": [
+        {"step": "first", "state": "UNKNOWN", "facts": {"effect": 0}},
+        {"step": "second", "state": "UNKNOWN"}
+      ]
+    }
+  ]
+}
