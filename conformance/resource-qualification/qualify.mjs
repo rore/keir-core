@@ -138,9 +138,8 @@ try {
   } else {
   const write = (name, bytes) => { writeFileSync(join(temporary, name), bytes); return name; };
   const pinned = name => {
-    const directory = name.startsWith('artifact') ? join(fixture, 'producers/0.4.0') : fixture;
-    const bytes = readFileSync(join(directory, name + '.json'));
-    assert.equal(digest(bytes), readFileSync(join(directory, name + '.sha256'), 'ascii').trim(), name);
+    const bytes = readFileSync(join(fixture, name + '.json'));
+    assert.equal(digest(bytes), readFileSync(join(fixture, name + '.sha256'), 'ascii').trim(), name);
     return bytes;
   };
   const source = readFileSync(join(fixture, 'source-no-call.yaml'));
@@ -235,9 +234,11 @@ try {
   requireExit(cli);
   const read = name => readFileSync(join(temporary, name));
   assert.deepEqual(cli.stdout, read('source-max.json'));
-  assert.deepEqual(cli.stdout, pinned('artifact-no-call'));
+  const { retainedArtifact } = await import('./retained-artifact.mjs');
+  const expectedArtifact = name => retainedArtifact(join(fixture, 'producers/0.4.0', name));
+  assert.deepEqual(cli.stdout, expectedArtifact('artifact-no-call'));
   for (const [id, file] of [['title', 'title'], ['concat', 'title-max'], ['boolean', 'title-composed'], ['main', ''], ['confirmed', 'after-write-read']])
-    assert.deepEqual(read(id + '.json'), pinned('artifact' + (file ? '-' + file : '')), id);
+    assert.deepEqual(read(id + '.json'), expectedArtifact('artifact' + (file ? '-' + file : '')), id);
   output.compiler.cli = metrics(cli);
 
   if (soak) {
