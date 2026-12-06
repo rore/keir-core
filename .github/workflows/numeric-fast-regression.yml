@@ -108,10 +108,11 @@ jobs:
         run: |
           set -euo pipefail
           {
-            timeout --kill-after=5s 45s node --test scripts/setup-node-example.test.mjs
-            timeout --kill-after=5s 90s node scripts/setup-node-example.mjs
-            mkdir "$QUALIFICATION_ROOT/node-packed"
-            tar -xzf .tools/packages/keir-runtime-node-0.5.0.tgz -C "$QUALIFICATION_ROOT/node-packed"
+             timeout --kill-after=5s 45s node --test scripts/setup-node-example.test.mjs
+             timeout --kill-after=5s 90s node scripts/setup-node-example.mjs
+            version=$(node -p "require('./runtime-node/package.json').version")
+             mkdir "$QUALIFICATION_ROOT/node-packed"
+            tar -xzf ".tools/packages/keir-runtime-node-$version.tgz" -C "$QUALIFICATION_ROOT/node-packed"
             diff -r "$QUALIFICATION_ROOT/node-packed/package" examples/node-host/node_modules/@keir/runtime-node
             diff -r runtime-node/src "$QUALIFICATION_ROOT/node-packed/package/src"
             timeout --kill-after=5s 90s node --test examples/node-host/follow-up.test.mjs examples/node-host/verify-scenarios.test.mjs examples/node-host/decision-consumer.test.mjs examples/node-host/effect-consumer.test.mjs examples/node-host/decision-host.test.mjs examples/node-host/pre-operation.test.mjs
@@ -128,28 +129,34 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          started=$SECONDS
-          revision="$GITHUB_SHA"
-          if [[ "$QUALIFICATION_SCOPE" == packages ]]; then revision=3a383c2d0c6227eedc9c03927c2dd1910360d5b9; fi
+           started=$SECONDS
+           revision="$GITHUB_SHA"
+          if [[ "$QUALIFICATION_SCOPE" == packages ]]; then
+            revision=3a383c2d0c6227eedc9c03927c2dd1910360d5b9
+          fi
+          version=$(git show "$revision:runtime-node/package.json" | node -p "JSON.parse(require('node:fs').readFileSync(0)).version")
           {
             timeout --kill-after=5s 15s python -B scripts/test-release-core.py
             timeout --kill-after=5s 15s python -B scripts/test-verify-core-release.py
-            timeout --kill-after=5s 150s python -B scripts/release-core.py --revision "$revision" --version 0.5.0 --output "$QUALIFICATION_ROOT/candidate" --maven-repo "$MAVEN_USER_HOME/repository" --npm-cache "$NPM_CONFIG_CACHE"
-            timeout --kill-after=5s 90s python -B scripts/verify-core-release.py --version 0.5.0 --assets "$QUALIFICATION_ROOT/candidate" --checksums "$QUALIFICATION_ROOT/candidate/SHA256SUMS" --smoke-revision "$revision" --maven-repo "$MAVEN_USER_HOME/repository" --npm-cache "$NPM_CONFIG_CACHE"
+            timeout --kill-after=5s 150s python -B scripts/release-core.py --revision "$revision" --version "$version" --output "$QUALIFICATION_ROOT/candidate" --maven-repo "$MAVEN_USER_HOME/repository" --npm-cache "$NPM_CONFIG_CACHE"
+            timeout --kill-after=5s 90s python -B scripts/verify-core-release.py --version "$version" --assets "$QUALIFICATION_ROOT/candidate" --checksums "$QUALIFICATION_ROOT/candidate/SHA256SUMS" --smoke-revision "$revision" --maven-repo "$MAVEN_USER_HOME/repository" --npm-cache "$NPM_CONFIG_CACHE"
           } > "$QUALIFICATION_ROOT/logs/packages.log" 2>&1
           export PACKAGE_SECONDS=$((SECONDS - started))
           export PACKAGE_REVISION="$revision"
+          export PACKAGE_VERSION="$version"
           python -B - <<'PY'
           import hashlib, json, os
           from pathlib import Path
           root = Path(os.environ['QUALIFICATION_ROOT'])
           assets = root / 'candidate'
-          expected = {'LICENSE', 'SHA256SUMS', 'keir-compiler-cli-0.5.0.zip', 'keir-java-runtime-maven-0.5.0.zip', 'keir-runtime-node-0.5.0.tgz'}
+          version = os.environ['PACKAGE_VERSION']
+          expected = {'LICENSE', 'SHA256SUMS', f'keir-compiler-cli-{version}.zip',
+                      f'keir-java-runtime-maven-{version}.zip', f'keir-runtime-node-{version}.tgz'}
           assert {path.name for path in assets.iterdir()} == expected
           assert all(path.is_file() and not path.is_symlink() for path in assets.iterdir())
           assert sum(path.stat().st_size for path in assets.iterdir()) <= 64 * 1024 * 1024
           assert 'matched 130 complete outcomes per runtime.' in (root / 'logs/packages.log').read_text(encoding='utf-8')
-          report = {'revision': os.environ['PACKAGE_REVISION'], 'workflowRevision': os.environ['GITHUB_SHA'], 'version': '0.5.0', 'published': False,
+          report = {'revision': os.environ['PACKAGE_REVISION'], 'workflowRevision': os.environ['GITHUB_SHA'], 'version': version, 'published': False,
                     'seconds': int(os.environ['PACKAGE_SECONDS']), 'outcomesPerRuntime': 130,
                     'assets': [{'name': path.name, 'bytes': path.stat().st_size, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
                                for path in sorted(assets.iterdir())]}
