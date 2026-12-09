@@ -5,7 +5,8 @@ Load only your selected role and this guide at role entry. For assignments, read
 ## Simplicity
 
 - Choose the simplest architecture, code and process satisfying current requirements. Reuse existing/standard capabilities. Justify extra layers, abstractions, dependencies or infrastructure with a concrete need.
-- Start from the smallest end-to-end host example. For each added public input, callback, abstraction or service, identify the current requirement, why existing DCM/artifact/host code cannot satisfy it, and the concrete failure prevented. Remove unjustified additions; existing code/tests, consistency and hypothetical use do not suffice. Independent plan/result review checks actual signatures and call sites and records a short verdict in the owning feature or optional Work Record. Keep compatibility machinery outside the normal host API.
+- Start from the smallest end-to-end host example. Keep a public input, callback, abstraction or service only when a current requirement needs it and existing DCM, artifact or host code cannot meet that need. Keep compatibility machinery outside the normal host API.
+- Use the [risk-based workflow](../docs/internal/workflow/current-process.md) for plan review. Consult the architect when a design question blocks progress. In the final result review, check the finished work against the requirement, including actual signatures and call sites when they change. Record the verdict in the Work Record or owning feature.
 - Find opportunities to remove complexity and improve architecture/testability while developing. Make small relevant refactors with behavior checks. Report larger opportunities with target, proposed change and testing benefit; do not silently expand scope. Manager records them in the owning feature or roadmap idea and schedules follow-up. Chat-only notes are insufficient.
 - Preserve required behavior, correctness, security, host guarantees and meaningful verification.
 
