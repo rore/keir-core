@@ -18,6 +18,16 @@ zones:
       reason: project documentation
     - path: CONTRIBUTING.md
       reason: contributor documentation
+    # Daymark presentation only. Raise risk for changes to approval meaning,
+    # scope, protected behavior or coverage, even in these files.
+    - path: src/web/Studio.css
+      reason: Studio styling
+    - path: src/web/styles.css
+      reason: app styling
+    - path: src/web/rule-description.ts
+      reason: behavior-preserving rule wording
+    - path: tests/rule-description-view.test.mjs
+      reason: rule wording regression checks
 checkpoints:
   architecture-review:
     description: Review structural policy or decision changes
