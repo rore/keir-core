@@ -2,6 +2,16 @@
 
 Use Agent Workflow for code, mixed changes and governance work in both Keir repositories. Work directly on `main`; PRs are not required. CI findings remain advisory and Redline remains in shadow mode. Do not add hooks or change remote protection to deliver a task.
 
+## Development loop
+
+**One owner finishes one useful change.** Fix it, check the behavior that could break, report the result. Use the compact record and self-review for Routine/Simple work. Keep one short evidence entry per result. Skip progress-only handoffs.
+
+- **While editing:** Run the smallest relevant test. For example, `node --test --test-name-pattern="elapsed rule wording" tests/rule-description-view.test.mjs` checks Daymark's time wording. Expand only for a failure, uncovered risk or required check. Use a browser for interactions or layout, the headless service for authoring logic. Use a paid model only for an authorized question that scripted replies cannot answer.
+- **When review is required:** Review the plan and combined result for the outcome. Check the actual behavior, changed signatures and callers. Reuse valid evidence and review only what changed or became uncertain. A reviewer need not repeat a passing run.
+- **When shipping:** Batch related ready fixes. Run required integration checks and qualify the exact release candidate once. Reuse matching CI instead of manually dispatching a duplicate. Keep [release checks](../../releasing.md#verify-the-daymark-rollout) for the release, including independent live acceptance where required.
+
+If an attempt fails, name the blocked user action before doing more. Skip diagnostics, retries and release cycles that won't resolve it or answer a specific open question.
+
 ## Applicability
 
 A change wholly within `docs/`, `roadmap/`, `README.md` or `CONTRIBUTING.md` needs no Work Record. This includes design/specification text under `docs/`, as selected by the user. The complete changed-path set must qualify; adding code, tests, configuration, policies, agent instructions or a Work Record keeps the task in scope. Existing behavior approval, privacy and testing obligations still apply. Standalone read-only questions and explanations do not need records.
@@ -15,7 +25,7 @@ Keep records in core at `.agent-workflow/tasks/<slug>.md`, including demo code t
 1. Establish the outcome, scope, constraints, acceptance and baseline before implementation. Classify risk and complexity using fresh Redline evidence. Routine/simple work uses the compact template; other work uses the expanded template.
 2. Plan and obtain the skill's risk-appropriate review. Elevated/high work needs an independent technical reviewer; high work also needs human approval. Preserve existing authorization rather than requesting it again.
 3. Implement within scope. Update the record at checkpoints; failed assumptions return affected work to planning.
-4. Run focused tests/checks and assess their adequacy. Record actual revision/evidence and result review in the Work Record, which replaces the absent PR evidence surface.
+4. Record the revision, evidence and result review once in the Work Record.
 5. Commit the record with the change, reconcile the owning roadmap, and push authorized changes to main. Keep `State` within the installed skill's allowed values; record delivery and remaining work in prose rather than inventing a `Done` state. Recoverably archive completed task checkouts.
 
 For core, resolve and validate from its checkout:
