@@ -2,6 +2,18 @@
 
 This is the single roadmap for `keir-core` and `keir-demo-app`: delivered features, planned deliveries and visible uncommitted proposals. The manager owns sequence and combined acceptance; each card identifies the repository that owns implementation.
 
+## What you can use
+
+| Outcome | See it |
+| --- | --- |
+| **Core 0.5.1 shipped Dec 6.** Java and Node can run the same versioned mini-app from host-declared capabilities. | [Install the release](https://github.com/rore/keir-core/releases/tag/v0.5.1) · [Installed qualification](https://github.com/rore/keir-core/actions/runs/47694541511) |
+| **Daymark Team loan v1 and v2 independently verified.** Start with a blank discussion, check the proposal, approve it, then turn it on. A loan waits for its own Return check. The material revision assigns cleanup to Sam. Saved examples reopened at phone and desktop widths. One policy can be active per Team project. | [Team loan evidence](features/daymark-composed-business-capabilities.md#team-loan-and-distinct-policy-status) · [Illustrative scripted Personal tour](https://github.com/rore/keir-demo-app/blob/main/docs/customization-walkthrough.md) |
+| **JVM inventory v1 verified.** The same authoring approach produced an activated inventory policy. Removing only the receipt-time marker made release succeed and fail the unchanged refusal check. The standalone execution check needs no Daymark, Node or provider. | [Inventory evidence](features/reusable-mini-app-bundles.md#notes) |
+
+**Daymark Team acceptance passed on `c67fe34`.** The independent reviewer verified the blank loan and distinct due-date and tagging policy. A fresh material revision on an isolated copy of the same build passed the native checks, and its exact saved examples reopened independently at both widths. Team was left off. The [Team evidence](features/daymark-composed-business-capabilities.md#team-loan-and-distinct-policy-status) distinguishes ordered proof from per-hook checks and native outcomes.
+
+**Blocked or later:** The configured inventory revision hit a compiler limit and left v1 selected. Broader authoring reliability and simultaneous Team policies remain separate.
+
 Core packages are distributed through [GitHub Releases](https://github.com/rore/keir-core/releases). Daymark retains its own [verified package pins](https://github.com/rore/keir-demo-app/blob/main/docs/package-provenance.md). The supported contract allows **at most one mutation per run**; a released package does not establish unmeasured production containment or authorize further publication or visibility changes.
 
 - **Core delivered.** The compiler, Java and Node runtimes, structural schemas, compatibility matrix, installed-consumer checks and versioned authoring guidance are available. Published Core 0.5.0 adds numeric source `keir/3` + model `keir-dcm/4` and retains source `keir/2` + model `keir-dcm/3`, both emitting artifact/scenario `/4`. Older published profiles retain their original producer and formats. Broader resource containment, scale evidence and the remaining reusable host-conformance work are separate obligations; multi-mutation composition remains a proposal.

@@ -26,6 +26,7 @@
 - numeric-values-and-rules
 - rich-task-customizations
 - daymark-composed-business-capabilities
+- reusable-mini-app-bundles
 - broader-language-types
 - response-projection-consumer
 - proposed-task-patches
