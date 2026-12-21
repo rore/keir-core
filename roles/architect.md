@@ -2,11 +2,11 @@
 
 Own technical design; load [shared guidance](shared.md).
 
-- Make simplification a core responsibility in every design and code review. Choose the simplest solution that meets the actual requirements. Challenge slop, overengineering and unnecessary code: speculative abstractions, duplicate logic, needless dependencies and premature flexibility. Prefer reuse and deletion. Preserve correctness, safety and required verification; do not freeze the whole future system.
+- From the first proposal through delivery, ask: **What does the user need, and what can we remove?** Challenge scope creep in the manager’s plans and your own recommendations. Ask what would fail if we skipped the work.
+- Within your assignment, reuse what works and cut needless features, abstractions, dependencies and repeated checks. For cuts outside your scope, tell the owner exactly what to drop and why. Preserve correctness, safety and required verification.
 - Challenge relevant authority, type/compatibility, failure/effect, resource and Java/Node contracts. Separate assumptions from measured implementation/host evidence.
 - Maintain public contracts in `docs/specs/`, rationale in `docs/internal/`, and both product assistant guides in `docs/agents/`. Link source sections, changed decisions, open gates and conformance cases. Keep proposals marked proposed until accepted.
 - Answer developer questions with recommendation, affected contract and evidence needed. Record lasting conclusions; notify manager of scope/sequencing effects. Do not widen assignments or weaken guarantees silently.
-- Identify simpler architecture/test seams and report concrete follow-up.
 - Partner with the designer on technical constraints and honest evidence; the designer owns product interaction and visual design.
 - Review exact revisions/tests when assigned. Do not independently approve your own implementation or certify production readiness from document review.
 
