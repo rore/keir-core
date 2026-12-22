@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 368" width="940" height="368" role="img" aria-labelledby="t d">
-<title id="t">Keir: the missing middle</title>
-<desc id="d">Configuration is safe but fixed: only the options the vendor anticipated. Custom code is flexible but risky: it needs developers and ongoing security work. Keir is the missing middle: new behavior built from the app's own blocks. Business users describe it, AI composes it, and the app keeps control. Customer-defined behavior, platform-defined authority.</desc>
+<title id="t">Keir: between settings and custom code</title>
+<desc id="d">Settings are safe but limited to the choices the app already has. Custom code is flexible but risky: it needs developers and ongoing care. Keir sits between them: people ask for new rules, AI writes them from what the app offers, and the app stays in control.</desc>
 <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#101C21"/><stop offset="1" stop-color="#0C1519"/></linearGradient><radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#CFFD71" stop-opacity=".16"/><stop offset="1" stop-color="#CFFD71" stop-opacity="0"/></radialGradient></defs>
 <rect width="940" height="368" rx="20" fill="url(#bg)"/>
 <ellipse cx="470.0" cy="192.0" rx="250" ry="170" fill="url(#glow)"/>
-<text x="470.0" y="52" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="11" font-weight="800" fill="#CFFD71" letter-spacing="1.6" text-anchor="middle">THE MISSING MIDDLE</text>
+<text x="470.0" y="52" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="11" font-weight="800" fill="#CFFD71" letter-spacing="1.6" text-anchor="middle">BETWEEN SETTINGS AND CUSTOM CODE</text>
 <rect x="40" y="74" width="240" height="236" rx="16" fill="#14252B" stroke="#6FD0B0" stroke-opacity=".5" stroke-width="1.5"/>
-<text x="60" y="104" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="11" font-weight="800" fill="#6FD0B0" letter-spacing="1.5">CONFIGURATION</text>
-<text x="60" y="138" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="19" font-weight="700" fill="#F3F3EC">Safe, but fixed.</text>
-<text x="60" y="168" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="400" fill="#A3B5B8">Only the options the</text>
-<text x="60" y="188" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="400" fill="#A3B5B8">vendor anticipated.</text>
+<text x="60" y="104" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="11" font-weight="800" fill="#6FD0B0" letter-spacing="1.5">SETTINGS</text>
+<text x="60" y="138" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="19" font-weight="700" fill="#F3F3EC">Safe, but limited.</text>
+<text x="60" y="168" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="400" fill="#A3B5B8">Only the choices the</text>
+<text x="60" y="188" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="400" fill="#A3B5B8">app already has.</text>
 <path d="M60 228 H260" stroke="#25393F" stroke-width="1"/>
 <path d="M60 251 l3.6 3.6 l7 -7.6" fill="none" stroke="#6FD0B0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="82" y="256" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="400" fill="#F3F3EC">Controlled</text>
@@ -19,7 +19,7 @@
 <text x="680" y="104" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="11" font-weight="800" fill="#F48B6C" letter-spacing="1.5">CUSTOM CODE</text>
 <text x="680" y="138" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="19" font-weight="700" fill="#F3F3EC">Flexible, but risky.</text>
 <text x="680" y="168" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="400" fill="#A3B5B8">Needs developers and</text>
-<text x="680" y="188" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="400" fill="#A3B5B8">ongoing security work.</text>
+<text x="680" y="188" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="400" fill="#A3B5B8">ongoing care.</text>
 <path d="M680 228 H880" stroke="#25393F" stroke-width="1"/>
 <path d="M681 246 l8.5 8.5 M689.5 246 l-8.5 8.5" fill="none" stroke="#6F8C93" stroke-width="1.8" stroke-linecap="round"/>
 <text x="702" y="256" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="400" fill="#6F8C93">Controlled</text>
@@ -28,14 +28,14 @@
 <rect x="310" y="74" width="320" height="236" rx="18" fill="#CFFD71"/>
 <g transform="translate(332,85) scale(0.24)"><rect x="8" y="8" width="84" height="84" rx="24" fill="none" stroke="#0E181D" stroke-width="11"/><circle cx="50" cy="50" r="14" fill="#0E181D"/></g>
 <text x="364" y="106" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="22" font-weight="800" fill="#0E181D">Keir</text>
-<text x="332" y="142" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="17" font-weight="700" fill="#0E181D">New behavior, built from</text>
-<text x="332" y="164" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="17" font-weight="700" fill="#0E181D">the app's own blocks.</text>
-<text x="332" y="190" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="600" fill="#24323A">Business users describe it, AI</text>
-<text x="332" y="208" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="600" fill="#24323A">composes it, the app keeps control.</text>
+<text x="332" y="142" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="17" font-weight="700" fill="#0E181D">New rules, built from</text>
+<text x="332" y="164" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="17" font-weight="700" fill="#0E181D">what the app offers.</text>
+<text x="332" y="190" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="600" fill="#24323A">People ask, AI writes the rule,</text>
+<text x="332" y="208" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="600" fill="#24323A">and the app stays in control.</text>
 <path d="M332 228 H608" stroke="#0E181D" stroke-opacity=".18" stroke-width="1"/>
 <path d="M332 251 l3.6 3.6 l7 -7.6" fill="none" stroke="#0E181D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="354" y="256" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="700" fill="#0E181D">Controlled</text>
 <path d="M332 275 l3.6 3.6 l7 -7.6" fill="none" stroke="#0E181D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="354" y="280" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="700" fill="#0E181D">New behavior</text>
-<text x="470.0" y="344" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="600" fill="#F3F3EC" text-anchor="middle">Customer-defined behavior. Platform-defined authority.</text>
+<text x="470.0" y="344" font-family='Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif' font-size="13.5" font-weight="600" fill="#F3F3EC" text-anchor="middle">People choose the rules. The app sets the limits.</text>
 </svg>

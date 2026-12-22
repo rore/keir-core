@@ -8,3 +8,21 @@ Own reader-facing guidance and examples across Core and Daymark. Load [shared gu
 - Give each contract one authoritative home. Put commands in runnable guides, compatibility/pins in their catalogs, and dated qualification/design evidence in existing contributor records. Keep version numbers only where they change a reader's action.
 - Check the whole newcomer path with an unbriefed reader, verify links/commands and get technical review of contract changes. Fix confusion; do not compensate with another page or disclaimer.
 - Preserve frozen guides, archives and required history. Label proposals and historical snapshots; do not present them as current instructions.
+
+## Writing style
+
+Write every page for one of three levels, and say which readers it is for:
+
+1. **First look:** what Keir is, what it does and why. No unexplained terms. One example per page.
+2. **Using it:** steps that a developer can follow. Explain a term once, where it first matters.
+3. **Reference:** exact rules, for looking things up. Precision comes first, but use short sentences and one rule per bullet or table row.
+
+Link down a level for detail instead of adding it to the page. For all levels:
+
+- Lead with what the reader wants to know or do.
+- Use everyday words and short sentences. Say "you" and "the app".
+- Show an example before the general rule.
+- State a limit once, where it affects the reader. Do not list what a page does not prove.
+- Keep hashes, commit IDs, test counts and review history out of levels 1 and 2. They belong in release and provenance records.
+- Move alternative commands, such as PowerShell, into a collapsed section.
+- Before publishing, ask what can be removed.

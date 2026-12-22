@@ -1,35 +1,31 @@
-<a id="run-your-first-keir-extension"></a>
-<a id="try-a-follow-up-rule"></a>
-# Getting started with Keir
+# Run your first rule
 
-Run an extension that creates a follow-up whenever someone completes a task in the launch project. Then change the follow-up title and compile your version.
+You'll run a rule that creates a follow-up when a task is completed. Then you'll change it. It takes about ten minutes.
 
-The app sends the completed task’s ID. The extension reads that task, checks that it is complete and belongs to `project1`, then requests a follow-up titled `Follow up`. The model defines the event and task operations. The host supplies the authenticated actor separately. [Extension source](../examples/node-host/follow-up/source.yaml) · [Readable model](../examples/node-host/follow-up/dcm.json)
+**You need:**
 
-These commands build from this checkout. To install released packages in another application, follow [installation](installation.md).
+- a copy of this repository
+- Node.js 24, which includes npm
+- JDK 21, for changing the rule or running it in Java
 
-Use a local checkout, **Node.js 24 with npm**, and **JDK 21** to compile. The precompiled run only needs Node.js and npm. The first build and install need access to the Maven and npm dependencies unless they are already cached.
+Run every command from the top folder of the repository. The first run downloads some packages.
 
-<a id="compile-and-run"></a>
 <a id="run-the-example"></a>
-<a id="run-your-first-keir-rule"></a>
 ## Run the precompiled example
 
-From the repository root, build the local Node runtime archive and install the example's locked dependencies:
+Set it up once:
 
 ```sh
 node scripts/setup-node-example.mjs
 ```
 
-Use the same command in PowerShell. Setup uses checkout-local caches and installs the example's locked dependencies.
-
-Run the [Node example host](../examples/node-host/follow-up/run.mjs) with the checked-in compiled extension.
+Then run it:
 
 ```sh
 node examples/node-host/follow-up/run.mjs
 ```
 
-The first completion requests a follow-up. The second is in another project and skips the write. The third requests a write, but the simulated service cannot confirm whether it happened.
+You should see:
 
 ```text
 task1 CREATED CONFIRMED | Follow up
@@ -37,25 +33,41 @@ task2 NO_OP -
 task3 UNCERTAIN UNKNOWN
 ```
 
-## Change the extension and compile it
+The first word is the rule's result, and the second says what happened to the write. Three tasks were completed:
 
-Copy the source into `.tools` and change the title literal from `Follow up` to `Review launch task`.
+- **task1** is in the chosen project, so the rule created a follow-up.
+- **task2** is in another project, so nothing happened.
+- **task3** shows a lost connection. The follow-up may or may not have been created, and Keir says so instead of guessing.
 
-```sh
-mkdir -p .tools/follow-up
-cp examples/node-host/follow-up/source.yaml .tools/follow-up/source.yaml
-```
+This example uses a pretend task app, so nothing real is saved.
 
-After editing the copy, build the compiler and run the new artifact. Each command runs only if the previous one succeeds. The compiler prints diagnostics on failure.
+<a id="change-the-extension-and-compile-it"></a>
+## Change the rule and compile it
 
-```sh
-MAVEN_USER_HOME="$PWD/.tools/maven" ./mvnw -Dmaven.repo.local=.tools/maven/repository -pl compiler-java -am -DskipTests package &&
-  java -jar compiler-java/target/keir-compiler-java-0.1.0-SNAPSHOT-cli.jar \
-    .tools/follow-up/source.yaml examples/node-host/follow-up/dcm.json > .tools/follow-up/artifact.json &&
-  node examples/node-host/follow-up/run.mjs .tools/follow-up/artifact.json
-```
+Here is the rule: [source.yaml](../examples/node-host/follow-up/source.yaml). [Inside Keir](inside-keir.md#2-the-source-the-rule-itself) explains it line by line.
 
-For PowerShell 7.4 or later, use the following commands. Edit the copied source after `Copy-Item` and before running the compiler.
+1. Copy it:
+
+   ```sh
+   mkdir -p .tools/follow-up
+   cp examples/node-host/follow-up/source.yaml .tools/follow-up/source.yaml
+   ```
+
+2. Open the copy and change `Follow up` to `Review launch task`.
+
+3. Build the compiler, compile your rule and run it:
+
+   ```sh
+   MAVEN_USER_HOME="$PWD/.tools/maven" ./mvnw -Dmaven.repo.local=.tools/maven/repository -pl compiler-java -am -DskipTests package &&
+     java -jar compiler-java/target/keir-compiler-java-0.1.0-SNAPSHOT-cli.jar \
+       .tools/follow-up/source.yaml examples/node-host/follow-up/dcm.json > .tools/follow-up/artifact.json &&
+     node examples/node-host/follow-up/run.mjs .tools/follow-up/artifact.json
+   ```
+
+<details>
+<summary>Windows PowerShell 7.4 or later</summary>
+
+Edit the copied file after `Copy-Item`, before you run the rest.
 
 ```powershell
 New-Item -ItemType Directory -Force .tools/follow-up | Out-Null
@@ -68,27 +80,30 @@ if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
 node examples/node-host/follow-up/run.mjs .tools/follow-up/artifact.json
 ```
 
+</details>
+
+The first line now shows your title:
+
 ```text
 task1 CREATED CONFIRMED | Review launch task
-task2 NO_OP -
-task3 UNCERTAIN UNKNOWN
 ```
 
-Both hosts use simulated services. By default they verify the pinned artifact against its checked-in digest. When you pass a path, choose the artifact you just compiled. In an application, the host independently verifies the approved bytes and supplies implementations that enforce its permissions and business rules.
+If you make a mistake, the compiler tells you what's wrong and nothing runs. Try it: change `tasks.create` to `tasks.delete`.
 
-You have now run and changed an extension. Continue with [embedding Keir in your application](embedding.md), or try the optional examples below.
+**That's it.** You've changed a rule, and Keir checked it and ran it.
 
 <a id="run-in-java"></a>
-## Optional: run in Java
+## Optional: run it in Java
 
-Use JDK 21. Build the runtime JAR and copy its runtime dependencies from the repository root.
+The same compiled rule runs in Java. You need JDK 21.
 
 ```sh
 MAVEN_USER_HOME="$PWD/.tools/maven" ./mvnw -Dmaven.repo.local=.tools/maven/repository -pl runtime-java -am -Dmaven.test.skip=true package org.apache.maven.plugins:maven-dependency-plugin:3.11.0:copy-dependencies -DincludeScope=runtime
 java -cp 'runtime-java/target/keir-runtime-java-0.1.0-SNAPSHOT.jar:runtime-java/target/dependency/*' examples/node-host/follow-up/FollowUp.java
 ```
 
-Use these commands in PowerShell.
+<details>
+<summary>Windows PowerShell</summary>
 
 ```powershell
 $env:MAVEN_USER_HOME = "$PWD/.tools/maven"
@@ -97,35 +112,20 @@ if ($LASTEXITCODE -ne 0) { throw 'Runtime build failed' }
 java -cp 'runtime-java/target/keir-runtime-java-0.1.0-SNAPSHOT.jar;runtime-java/target/dependency/*' examples/node-host/follow-up/FollowUp.java
 ```
 
-The [Java host](../examples/node-host/follow-up/FollowUp.java) prints the same three lines as Node. Append `.tools/follow-up/artifact.json` to run the changed extension. Both examples stop on a binding or preparation diagnostic or an unexpected invocation outcome.
+</details>
 
-<a id="run-the-conformance-cases"></a>
-The [current shared fixtures](../conformance/keir-3/) record exact artifacts and independent scenario expectations for conformance.
+It prints the same three lines. To run your changed rule, add `.tools/follow-up/artifact.json` to the end of the last command.
 
 <a id="try-a-pre-operation-decision"></a>
-## Optional: try a pre-operation decision
+## Optional: a rule that runs before saving
 
-A second example checks a proposed operation before the application saves it. It reads the application's policy and returns ALLOW or DENY; a failed read blocks the operation. Open the [source](../examples/node-host/pre-operation/source.yaml) and [model](../examples/node-host/pre-operation/dcm.json).
-
-After the Node setup above, run:
+This rule decides whether something may be saved. Here are its [source](../examples/node-host/pre-operation/source.yaml) and [model](../examples/node-host/pre-operation/dcm.json).
 
 ```sh
 node examples/node-host/pre-operation/run.mjs
 ```
 
-After building the Java runtime and dependencies above, run:
-
-```sh
-java -cp 'runtime-java/target/keir-runtime-java-0.1.0-SNAPSHOT.jar:runtime-java/target/dependency/*' examples/node-host/pre-operation/BeforeOperation.java
-```
-
-In PowerShell, use a semicolon in the classpath:
-
-```powershell
-java -cp 'runtime-java/target/keir-runtime-java-0.1.0-SNAPSHOT.jar;runtime-java/target/dependency/*' examples/node-host/pre-operation/BeforeOperation.java
-```
-
-Both hosts print:
+You'll see three attempts to save something. "Native attempts" counts how often the app went on to save.
 
 ```text
 allow ALLOWED | native attempts=1
@@ -133,9 +133,26 @@ deny DENIED | native attempts=0 | Operation restricted.
 unavailable BLOCKED | native attempts=0
 ```
 
-ALLOW permits the application's own checks to continue; it does not mean an operation was saved. The simulated native-attempt count is separate from the decision. DENIED and BLOCKED cause no native attempt.
+- **allow:** the app may go on to its own checks and save.
+- **deny:** the rule said no and gave a reason.
+- **unavailable:** the rule couldn't read what it needed, so the app didn't save.
 
-To change this example, use its `source.yaml` and `dcm.json` in the compiler command above, then pass the resulting artifact path to either host. See [embedding a before-save check](embedding.md#before-a-native-operation) for the host's selection, consistency and deadline duties.
+<details>
+<summary>Run it in Java</summary>
 
-<a id="embed-the-same-flow"></a>
-[Embed Keir in an application](embedding.md) · [Keir 2 workflow expressions](specs/workflow-expressions.md) · [Examples index](../examples/README.md)
+Build the Java runtime first, as shown above. Then:
+
+```sh
+java -cp 'runtime-java/target/keir-runtime-java-0.1.0-SNAPSHOT.jar:runtime-java/target/dependency/*' examples/node-host/pre-operation/BeforeOperation.java
+```
+
+In PowerShell, replace the `:` between the two paths with `;`.
+
+</details>
+
+## Next
+
+- [Look inside Keir](inside-keir.md) to understand what just happened.
+- [Install Keir](installation.md) in your own project.
+- [Add Keir to your app](embedding.md).
+- [See all examples](../examples/README.md).
