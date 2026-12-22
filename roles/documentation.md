@@ -36,4 +36,5 @@ The Core [README](../README.md) defines how Keir is described. The owner has res
 - Business users describe behavior. AI composes **extensions** from the building blocks that the application exposes. The application keeps authority.
 - Say "extension" for what Keir compiles and runs. Daymark's own screens may say "customization" or "rule".
 - Keir is not tied to a domain. Tasks belong to Daymark, the demo.
+- The demo's docs exist to show Keir and AI authoring. Do not document the task app's own features or API there.
 - Read the README and the page's current text before editing it.
