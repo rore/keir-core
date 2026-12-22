@@ -136,3 +136,11 @@ test('a correction may change only the reported program or case', () => {
     assert.ok(!correctsOnly(path, before, before));
   assert.ok(!correctsOnly('/programs/0/source', before, change(value => value.agreement.exclusions.push('Only on Mondays.'))));
 });
+
+test('a program can name only a published model and entrypoint', () => {
+  const entries = [{ model: { digest: 'sha256:b' }, entrypoints: { Second: {} } }, { model: { digest: 'sha256:a' }, entrypoints: { First: {}, Second: {} } }];
+  const program = value => prepareCandidateTool(isolation, value).parameters.properties.candidate.properties.programs.items.properties;
+  assert.deepEqual(program(entries).model.enum, ['sha256:a', 'sha256:b']);
+  assert.deepEqual(program(entries).entrypoint.enum, ['First', 'Second']);
+  assert.equal(Object.hasOwn(program([]).model, 'enum'), false);
+});

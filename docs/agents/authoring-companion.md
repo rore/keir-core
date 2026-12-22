@@ -41,7 +41,7 @@ git -c core.autocrlf=false archive --format=zip --output=keir-preparation-v3.zip
 
 Extract the archive without changing the paths or line endings. Point the host at the extracted root. Daymark uses `KEIR_PREPARATION_PACKET` and verifies the manifest against its own pin before enabling Send. The explicit Git setting preserves the pinned language reference bytes on Windows.
 
-Edition 3 replaces the single text argument of `prepare_candidate` with typed fields built from the host's case declarations. A host builds the tool with `prepareCandidateTool(isolation)`, decodes a call with `readCandidate(args, isolation)`, and limits a correction with `correctsOnly(path, before, after)`. Edition 2 stays unchanged for hosts that pin it: use the same command with `keir-authoring-skill-v2.json`, `keir-authoring-skill-v2.md` and `prepare-candidate.mjs`.
+Edition 3 replaces the single text argument of `prepare_candidate` with typed fields built from the host's case declarations. A host builds the tool with `prepareCandidateTool(isolation, entries)`, decodes a call with `readCandidate(args, isolation)`, and limits a correction with `correctsOnly(path, before, after)`. Pass the current catalog entries as `entries`, so a program can name only a published model and entrypoint. Edition 2 stays unchanged for hosts that pin it: use the same command with `keir-authoring-skill-v2.json`, `keir-authoring-skill-v2.md` and `prepare-candidate.mjs`.
 
 <a id="build-and-verify-the-effect4-authoring-companion"></a>
 <a id="build-and-verify-the-authoring-companion"></a>

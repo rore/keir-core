@@ -70,8 +70,15 @@ const declared = isolation => ({
     id: operation?.id, args: field(operation?.input, 'input'), facts: field(operation?.observation, 'observation') })),
 });
 
+// Offers exactly the published values, so nobody has to copy a long digest. Without a catalog the field stays free text.
+const published = (values, description) => {
+  const choices = [...new Set(values.filter(text))].sort();
+  return { type: 'string', description, ...(choices.length && { enum: choices }) };
+};
+
 // The host passes the isolation declaration of the current scope, so each case can use only its operations, arguments and facts.
-export function prepareCandidateTool(isolation) {
+// It also passes the current catalog entries, so each program can name only a published model and entrypoint.
+export function prepareCandidateTool(isolation, entries = []) {
   const { initial, operations } = declared(isolation), label = '^[A-Za-z][A-Za-z0-9.]*$';
   const row = (operation, args, facts) => object({
     id: string('An ID unique in this case.', label), operation, args,
@@ -87,8 +94,8 @@ export function prepareCandidateTool(isolation) {
         exclusions: list(string('One agreed exclusion or limit in plain language.'), 'Empty when there are none.'),
       }),
       programs: list(object({
-        model: string('The digest of the published model that declares this entrypoint.'),
-        entrypoint: string('The declared entrypoint ID.'),
+        model: published(entries.map(entry => entry?.model?.digest), 'The digest of the published model that declares this entrypoint.'),
+        entrypoint: published(entries.flatMap(entry => Object.keys(entry?.entrypoints ?? {})), 'The declared entrypoint ID.'),
         domain: object({ id: string('The domain ID of that model.'), version: string('The domain version of that model.') }),
         name: string('A short source label.', '^[a-z][a-z0-9-]*$'),
         steps: list(step, 'One to eight ordered Keir steps.'),

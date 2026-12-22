@@ -346,6 +346,20 @@ No case needed an extra turn or an automatic repair. Some examples lacked a near
 
 **Driver notes:** One read-only check used a wrong column name; the results were read from the log and nothing was repeated. The raw log omits the text of blocked API responses, so seven block messages rest on the driver's summaries.
 
+### Development runs after set 3: mini-apps and a second host
+
+These are exploratory development runs, not acceptance. They used the same Studio and authoring code with `gpt-5.6-terra`.
+
+- **Inventory (JVM) host, model alone:** The assistant could not tell that a mark affects release, so it did not promise the block.
+- **Inventory host with facts supplied by the test script:** One proposal with two rules passed its checks and ran correctly on the Java host, as did a revision adding a second label. The repository's inventory host does not publish these facts.
+- **Daymark mini-apps:** An incident process with three Team rules, including a revision, and an onboarding process with two Personal rules gave the requested task results.
+- **Open Demo defect:** A Team sign-off process with three rules handled its contract tasks, but completing an ordinary task returned 503. The rule skips `tasks.linkedTask` for such a task, and Daymark requires that lookup whenever the program contains it. The generated examples did not complete an ordinary task.
+- **Open design question:** The model has no place for the meaning of events, operations and the links between them. How a host should publish it is not decided.
+
+**Packet correction:** In one inventory run the assistant miscopied a model digest and the proposal was lost. `prepareCandidateTool` now also takes the current catalog entries and offers only published models and entrypoints. The host still resolves every model.
+
+**Host notes:** Daymark's notes now state facts only. Earlier wording also gave instructions, which the design forbids. They now say that a new task cannot be compared with existing titles and that a Team task keeps the rule version that was on when it was added.
+
 ### Cutover obligations found during discovery
 
 | Existing surface | Preserve and verify before removing generation |

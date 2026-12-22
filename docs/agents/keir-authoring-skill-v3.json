@@ -6,8 +6,8 @@
   "sha256": "21e655a2134a8d3a12855dab3c74047c5b1b58f4d935a6a262040998af377784",
   "tools": {
     "entry": "authoring/prepare-candidate-v3.mjs",
-    "bytes": 16001,
-    "sha256": "99a88591e815794e8ac8e65514911874663983b6909e8e8a3bb0b53cd8aceb99"
+    "bytes": 16556,
+    "sha256": "17ad3fbc204a2f94eb91998458ea91ad1310fc539e197578ed98c310eff1be81"
   },
   "reference": {
     "entry": "docs/specs/language.md",
