@@ -28,6 +28,7 @@ The [Keir specification](specs/README.md) is the complete technical reference.
 | What can an extension say? | [Language](specs/language.md) |
 | How do expressions, lists and time behave? | [Expressions](specs/workflow-expressions.md) |
 | What can an application expose? | [Application model](specs/domain-model.md) |
+| How does an application tell an assistant what its events and operations mean? | [Host semantics](specs/host-semantics.md) |
 | What does the compiler check and produce, and which versions work together? | [Compiler and artifacts](specs/compiler-artifact.md) |
 | What happens during execution, failure or timeout? | [Runtime](specs/runtime.md) |
 | How does an application call Keir? | [Java and Node.js API](specs/host-model-binding.md) |

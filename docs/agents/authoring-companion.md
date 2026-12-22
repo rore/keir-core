@@ -29,6 +29,7 @@ python scripts/authoring-companion.py verify "$ARCHIVE" --version "$EDITION" --s
 
 Verification checks the trusted digest, exact inventory, manifest and payload hashes. Match the manifest's contracts and producer to the host, then load only the named guide. Supply the model and tools separately; a packet grants no execution authority.
 
+<a id="stage-the-edition-2-preparation-packet"></a>
 ## Stage the edition-3 preparation packet
 
 The `keir-authoring-preparation/1` packet has its own edition numbers. To stage edition 3, run this from the Core repository with `REVISION` set to the commit your host pins:
@@ -41,7 +42,19 @@ git -c core.autocrlf=false archive --format=zip --output=keir-preparation-v3.zip
 
 Extract the archive without changing the paths or line endings. Point the host at the extracted root. Daymark uses `KEIR_PREPARATION_PACKET` and verifies the manifest against its own pin before enabling Send. The explicit Git setting preserves the pinned language reference bytes on Windows.
 
-Edition 3 replaces the single text argument of `prepare_candidate` with typed fields built from the host's case declarations. A host builds the tool with `prepareCandidateTool(isolation, entries)`, decodes a call with `readCandidate(args, isolation)`, and limits a correction with `correctsOnly(path, before, after)`. Pass the current catalog entries as `entries`, so a program can name only a published model and entrypoint. Pass only the entries that `readHostSemantics` returns, and give the assistant the host's [semantics document](../specs/host-semantics.md) as `semantics`. Edition 2 stays unchanged for hosts that pin it: use the same command with `keir-authoring-skill-v2.json`, `keir-authoring-skill-v2.md` and `prepare-candidate.mjs`.
+Edition 3 replaces the single text argument of `prepare_candidate` with typed fields built from the host's case declarations. A host builds the tool with `prepareCandidateTool(isolation, entries)`, decodes a call with `readCandidate(args, isolation)`, and limits a correction with `correctsOnly(path, before, after)`. Pass the current catalog entries as `entries`, so a program can name only a published model and entrypoint. Pass only the entries that `readHostSemantics` returns, and give the assistant the host's [semantics document](../specs/host-semantics.md) as `semantics`.
+
+The `isolation` declaration describes how the host runs a proposal's examples:
+
+| Field | Content |
+| --- | --- |
+| `initial` | A schema for the facts an example starts with. |
+| `operations` | For each action: its `id`, its `input` schema and the `observation` schema for what can be seen afterwards. |
+| `facts` | Plain statements about how these examples run, such as that a valid write always succeeds there. Facts about real use belong in the semantics document. |
+
+Use closed object schemas, so the assistant gets a typed field for each value. If an observation is either absent or complete, such as the details of a task that may not have been created, declare it as `anyOf` with an empty closed object and the full object. The assistant then can't leave out one field. A schema the tool can't express becomes a JSON text field.
+
+Edition 2 stays unchanged for hosts that pin it: use the same command with `keir-authoring-skill-v2.json`, `keir-authoring-skill-v2.md` and `prepare-candidate.mjs`.
 
 <a id="build-and-verify-the-effect4-authoring-companion"></a>
 <a id="build-and-verify-the-authoring-companion"></a>

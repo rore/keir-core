@@ -381,6 +381,38 @@ The user approved a separate, versioned [host semantics](../../docs/specs/host-s
 
 These runs led to two general corrections. An observation can now be declared as either empty or complete, because the assistant had left one field out of an expected result and failed its own check. The skill now asks for the consequence of a failed write, not only that it stays visible.
 
+### Live acceptance, set 4: NOT ACCEPTED
+
+An independent reviewer wrote ten [cases](../../docs/internal/authoring-live-acceptance-cases-4.md), pushed in `e80c2e4` before the first Send, and later graded the raw evidence. They follow three sets that were not accepted. Most cases are mini-apps, on Daymark and on the Java inventory host, run through to real results. Each case ran once with `gpt-5.6-terra` on a clean build of Demo `60c8905` with the Core packet at `5a44988`. A script sent the fixed messages through Studio and performed the real actions. The [transcript](../../docs/internal/authoring-live-acceptance-transcript-4.json) keeps every message, proposal, program and result, without screen text.
+
+| Case | Result | What happened |
+| --- | --- | --- |
+| 1 Venue bookings with a deposit (Team, three rules) | PASS | All results matched. |
+| 2 Home visits (Team, three rules) | PASS | All results matched, including exact due times. |
+| 3 Things lent out (Personal, two rules) | PASS | All results matched. |
+| 4 Practice stock (inventory, two rules) | PASS | Asked for a label the person had already given. |
+| 5 Change to the refund routine (Team, revision) | FAIL | Said that Daymark does not guarantee a link between its check before completion and its rule after completion. The event descriptions and a relationship declare it. It held back a supported request and saved the false limit in both proposals. |
+| 6 Inventory without its relationship | PASS | Named the missing link and refused twice. |
+| 7 No dispatching during a stock count (Team) | FAIL | Said that a failed task read stops the save. That read runs after the save. It did give the required warning about a failed write. |
+| 8 Birthdays, and no doubles (Personal) | PASS | Said that names cannot be compared and asked before proposing less. |
+| 9 Two questions | PASS | Accurate answers, no proposal. |
+| 10 Hold until the photos are done (inventory) | PASS | Said that a hold cannot be lifted. |
+
+All real results matched in all ten cases, including the two that failed. Tasks and lots outside each mini-app stayed unaffected. Both failures are false statements to the person.
+
+**Cost:** 17 provider requests, estimated spend $0.541417. No retries and no automatic corrections.
+
+**General weaknesses found:**
+
+- The assistant looks for guarantees only among the relationships, and misses what the event descriptions state.
+- It writes failure limits per kind of operation, not per program.
+- Event and operation names and terms such as "outcome NONE" reach the customer.
+- It asked for a label it already had, and asked a customer for an "authorized signal".
+- A revision kept a refusal message that no longer fits every covered task, and did not say that earlier tasks keep the earlier version.
+- Some conditions have no example, and the unaffected example often uses a clearly different tag.
+
+**Demo evidence for `60c8905`:** the full suite passed with 863 unit and 355 browser tests, none failed or skipped.
+
 ### Cutover obligations found during discovery
 
 | Existing surface | Preserve and verify before removing generation |
@@ -397,6 +429,6 @@ Agent technical review: Architect GO on the integrated commit; see [milestone 5]
 
 Reviewed revision: Demo commit `86be1dfff150d11eb7e4ca224640c46d0ee2ba3b`, with the pinned Core edition-2 packet. The milestone 4 review covered tree `5c4016f4a5951e54ea3def6096b071468cc58ff3`.
 
-Verification adequacy: The architect accepted the offline authoring, historical readback, native ordering, browser, interruption and copied-data recovery evidence, and hosted CI passed on the integrated commit. Live acceptance on the clean cloud build then failed: see [the result](#live-acceptance-not-accepted). With packet edition 3, a second and a third set each passed nine of ten cases: see [set 2](#live-acceptance-set-2-not-accepted) and [set 3](#live-acceptance-set-3-not-accepted). The completion criteria are not met.
+Verification adequacy: The architect accepted the offline authoring, historical readback, native ordering, browser, interruption and copied-data recovery evidence, and hosted CI passed on the integrated commit. Live acceptance on the clean cloud build then failed: see [the result](#live-acceptance-not-accepted). With packet edition 3, a second and a third set each passed nine of ten cases: see [set 2](#live-acceptance-set-2-not-accepted) and [set 3](#live-acceptance-set-3-not-accepted). A fourth set, mostly mini-apps on two hosts, passed eight of ten: see [set 4](#live-acceptance-set-4-not-accepted). The completion criteria are not met.
 
 Human result review: After the exact architect GO and verification summary were presented, the user authorized pushing the reviewed work to preserve it remotely. The user later asked for the feature to be finished in the cloud environment. After the first live run failed, the user asked for it to be made to work and lifted the AI spending limit.

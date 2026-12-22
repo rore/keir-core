@@ -9,6 +9,7 @@ The assistant proposes. The application checks the proposal and owns approval, a
 ## What it needs
 
 - Your exact model, and the [authoring packet](authoring-companion.md) that matches your Keir version.
+- Your [semantics document](../specs/host-semantics.md): what your events and operations mean, and how one affects another. The assistant can only promise what you declare there.
 - A fixed list of tools for looking things up, compiling, simulating and submitting. Each has strict arguments and works only within the current user's access.
 - The identity of the saved draft, and the expected examples.
 
@@ -19,11 +20,11 @@ Take syntax, types and number rules from that packet only. Don't copy language r
 <a id="business-user-interaction"></a>
 ## The conversation
 
-1. **Understand.** Ask for missing business choices. Look up real names and IDs; never invent them. If something isn't supported, ask before proposing something else.
+1. **Understand.** Ask for missing business choices. Look up real names and IDs; never invent them. If something isn't supported, or you haven't declared a guarantee that the request depends on, name the gap and ask before proposing something else.
 2. **Write and compile.** Compile against your model. Give the assistant the error codes and paths so it can fix the proposal. Compile again after any change to the source or model.
 3. **Agree on examples, then simulate.** Decide what should happen before seeing what does: a match, a non-match and a failure. Run the exact compiled artifact with simulated services. Nothing real is written.
 4. **Compare everything:** results, calls, decisions and write records. Keep a rejection, a skipped call and an uncertain write apart. One passing failure example doesn't prove that every failure is safe.
-5. **Hand over.** Show what the extension will do, its exact version, the example results and what they don't cover. The user approves it, and the application turns that version on separately. Any edit needs new checks and a new approval.
+5. **Hand over.** Show what the extension will do, its exact version, the example results and what they don't cover. If it relies on a write, say what happens when that write fails. The user approves it, and the application turns that version on separately. Any edit needs new checks and a new approval.
 
 The assistant can't approve or turn on its own work.
 
@@ -48,6 +49,7 @@ Tasks belong to this example application. They aren't part of Keir.
 - Bind either all real operations or all simulated ones.
 - Running an approved extension makes no AI request.
 - Test failed lookups and compiles, wrong examples, late replies, changed drafts and lost replies. Reloading must never repeat a paid request or a write.
+- Save the semantics version with each proposal. When a guarantee changes, [check every version still in use](../specs/host-semantics.md#when-the-meaning-changes).
 - <a id="author-a-pre-operation-decision"></a> For decisions before a save, compare the decision and the save separately. After `ALLOW`, the application still makes its own checks.
 
 <a id="earlier-examples"></a>

@@ -9,6 +9,7 @@ The Java and Node.js hosts run the same compiled bytes with simulated services. 
 | [Follow-up](node-host/follow-up/source.yaml) | After a task completion commits, read the task and request at most one follow-up write. |
 | [Pre-operation decision](node-host/pre-operation/source.yaml) | Read policy before a native operation, return ALLOW or DENY, and block continuation on evaluation failure. |
 | [Numeric stock and quote](numeric/README.md) | Request an exact Integer stock shortage or return a Decimal quote with explicit rounding. Includes commands for both hosts. |
+| [Two-hook inventory mini-app](java-host/README.md#observe-a-compiled-lot-mini-app-on-jvm-keir-dcm4) | Mark a lot on arrival and block its release, on a Java host. Includes the [semantics document](java-host/lot-verification/semantics.json) that an assistant needs to connect the two. |
 
 ## Run both hosts
 

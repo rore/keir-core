@@ -55,7 +55,7 @@ Pin the skill edition and digest, reference digests, tool protocol, source/model
 
 ## 4. What the host supplies
 
-Use the existing [domain capability model](../specs/domain-model.md) and [generic hook contract](../specs/generic-hook-capability-contract.md) as the authority for types, operations and grants. Attach missing descriptive and lifecycle facts by stable reference. Do not create a second catalog of allowed workflows.
+Use the existing [domain capability model](../specs/domain-model.md) and [generic hook contract](../specs/generic-hook-capability-contract.md) as the authority for types, operations and grants. Attach missing descriptive and lifecycle facts by stable reference. Do not create a second catalog of allowed workflows. The [host semantics](../specs/host-semantics.md) format now carries the event, operation, outcome and relationship facts in this table; the host still supplies the rest in its own form.
 
 | Discovery result | Required information |
 | --- | --- |

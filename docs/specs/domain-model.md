@@ -5,6 +5,8 @@ The domain capability model (DCM) is the host's contract for an extension: hooks
 
 The [`keir-dcm/3` schema](../../schemas/dcm-3/dcm.schema.json) stays unchanged; development `/4` uses a separate schema. Use the [version rules](compiler-artifact.md#source-and-artifact-identity) to select the exact schema and distinguish authoring, retained execution and package support.
 
+The model doesn't say what an event or operation means, or how one affects another. A host that offers AI authoring adds that in a separate [semantics document](host-semantics.md), which never changes the model or its fingerprint.
+
 ## Model fields and identity
 
 Every top-level field below is required. Objects are closed, with unique keys and no extra fields. Optional fields described below must be omitted or valid. A null value is invalid.

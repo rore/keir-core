@@ -19,6 +19,8 @@ The manifest contains only `format: "keir-mini-app/1"` and `hooks`. `hooks` is a
 
 Pass the artifact bytes and [bound model](host-model-binding.md) for each hook, keyed by the exact same hook set. Admission checks the bytes, entrypoint and existing artifact/model preparation rules for every hook. Invalid admission throws; it returns no partial bundle. On success it returns the manifest byte digest (`bundleDigest`) and an immutable map (`hooks`) of the prepared program handles. Invoke only the handle selected for the host operation, using normal runtime APIs and fresh host-owned invocation context.
 
+When one hook relies on what another hook did, the host declares that link in its [semantics document](host-semantics.md). Admission does not check it.
+
 The map does not define execution order. Admission does not grant permissions, activate a policy, dispatch a hook or validate a native effect. The host owns those decisions, native ordering and effect settlement.
 
 ## Compare a fixed case
