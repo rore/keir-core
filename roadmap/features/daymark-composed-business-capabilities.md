@@ -50,7 +50,7 @@ These requests illustrate the same authoring flow. They are not presets, a requi
 
 ### Remaining delivery order
 
-The [full authoring replacement](../../docs/internal/demo-authoring-rewrite.md) passed offline cutover review for Personal and Team, including historical readback, pinned settlement and rollback. The [Work Record](../../.agent-workflow/tasks/keir-authoring-rewrite.md) tracks integration, CI and preview verification. The configured Personal and catalog outcomes below remain open.
+The [full authoring replacement](../../docs/internal/demo-authoring-rewrite.md) passed offline cutover review for Personal and Team, including historical readback, pinned settlement and rollback. The [Work Record](../../.agent-workflow/tasks/keir-authoring-rewrite.md) records its integration and hosted CI; live acceptance remains open. The configured Personal and catalog outcomes below remain open.
 
 The [Studio journey and verification plan](../../docs/internal/daymark-studio-journey-and-verification.md) defines the user steps and exit tests.
 

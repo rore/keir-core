@@ -206,6 +206,39 @@ For rollback, pin an immutable compatible build, runtime, models and data format
 
 **Architect GO — combined milestone 4 accepted on `5c4016f4a5951e54ea3def6096b071468cc58ff3`.** The architect accepted the exact recovery correction and both focused regressions. Confirmed interrupted work can complete under its original authority. Unresolved attempts stay blocked without replay. All prior accepted evidence carries forward. The architect cleared integration and accepted this freeze as the local issuance-off rollback target. Milestone 5 still requires remote integration, CI provenance and verification of the running preview.
 
+### Milestone 5: integration findings and removal of the old path
+
+**Remote integration on `42f78bb`:** The pushed Demo commit has the accepted tree `5c4016f`. Its hosted run [51024173595](https://github.com/rore/keir-demo-app/actions/runs/51024173595) failed 57 of 1,101 Node tests from two defects. The prepared-check flag reused the `miniApp` name and changed the retained Team check path. A shadowed `scope` broke unscoped Team turns. Neither was reachable from the Studio screens; the unscoped Team API returned `500`. The architect accepted the correction in `73af08e`. `63ceaa9` changes only browser test setup, which had saved earlier work through routes the cutover closes. Hosted run [51039096741](https://github.com/rore/keir-demo-app/actions/runs/51039096741) passed on `63ceaa9`: 1,086 Node tests with 17 skipped, and 460 browser tests with 7 skipped. Demo `main` was fast-forwarded to it. Tree `5c4016f` is superseded and must not be promoted.
+
+**Clean consumer:** The packet staged from Core `8ec7fb3` matched every edition-2 pin. A clean checkout of `42f78bb` installed, built and started normally with the packet present, absent, corrupt and restored. Send was available only with the exact packet.
+
+**Preservation proof before deletion:** 32 databases were recorded from the last build with the earlier generator. They cover first-generation Personal work, shared completion, all shared-task-bundle formats and Team harnesses. The reduced app read all 32 identically across 11,083 recorded entries, masking only one hash derived from a random ID. A deliberately altered reader was detected. The databases and recorded readings are permanent tests.
+
+| Removed or changed coverage | What now holds the obligation |
+| --- | --- |
+| Generator prompts, offer formats, repairs, catalog paging, awareness and note excerpts | None. The behavior no longer exists. New requests use the pinned packet and `prepare_candidate`. |
+| Exact Send replay, spending limits, Stop, late replies, lost access and missing packet | `studio-turns.test.mjs` and `mini-app-preparation.test.mjs` |
+| Confirm interrupted by restart, Stop, lost access or a failed write | `studio-confirm.test.mjs`, at each of the three durable writes |
+| Saved discussions, reviews, sources, receipts and settlement in each earlier format | `retained-work.test.mjs`, plus the unchanged native settlement suites |
+| Lost Send and Confirm, history, drafts, concurrent admins, late activation and Stop in Shared Studio | `shared-completion-studio.spec.mjs`, on proposals prepared by a test packet through the real compiler, checks and database. Hosted CI runs these without the staged Core packet. |
+| Reading, reviewing, approving, turning on and deleting earlier Personal work | The `studio-*`, `lifecycle` and `customization-*` browser specs, starting from natively saved work |
+
+**Rollback on copied data:** Active Personal and Team rules made by the reduced app were copied and opened four ways: the reduced app without and with the packet, and Demo `42f78bb` with and without it. Saved discussions, reviews and receipts read identically with the packet present. Without it, only one presentation flag differed, in both builds. Active rules ran native effects in every case, and Send returned `503` without the packet and `200` with it. Data written by the reduced app can be opened by the earlier build.
+
+**Acceptance environment:** The user moved final acceptance from their local preview to a clean cloud build with fresh data, because the local machine is unavailable. The local preview is still recorded on `c67fe34`. It was not inspected or changed, and this record makes no claim about its data. Do not move it to `42f78bb`.
+
+**Architect review of the reduced tree:** HOLD on `9d3eab3`, for interrupted-Confirm obligations that had lost their checked-in tests and customer guides that still described the old flow. The architect found no product defect that blocked merge, confirmed that saved work reads the same and that no route can start earlier-format authoring. Both findings were corrected and `13608d1` received GO. The review of `13608d1` found that a very large unsaved proposal could block a later Send. That was fixed, and exact commit `86be1dfff150d11eb7e4ca224640c46d0ee2ba3b` (tree `534b9389217c1bb019c31a14f800ce189e7e1fe9`) received GO.
+
+**Integrated:** Hosted run [51067903281](https://github.com/rore/keir-demo-app/actions/runs/51067903281) passed on that commit: 831 Node tests with 17 skipped, and 350 browser tests with 5 skipped. Demo `main` was fast-forwarded to it and read back. With the staged Core packet, 90 focused Node tests passed on the same commit with none skipped. Live acceptance and verification of the running cloud build remain.
+
+Decisions from that review:
+
+- Functions that can still write earlier formats stay in `src` as retained-format support. No app route calls them; native settlement tests build their data with them. They can move to test support later.
+- Vendored authoring guides v3–v9 stay as historical records. The app does not load them.
+- The assistant could not see its own unsaved proposal on the next message. This predates the removal. The app now adds `unsavedProposal` to the current context, separate from the saved revision base, and drops it if the request would not fit. The Core skill needs no new edition; add a general sentence at the next planned one.
+
+**Follow-ups, not blocking:** The earlier Personal and Team editors still show a message box whose Send is always refused. Hide those controls and delete the browser tests that mock an accepted Send. The new review shows example results as raw fields such as `createdTitle`; decide on plain-language results. Hosted CI does not stage the Core packet, so packet-backed cases skip there.
+
 ### Cutover obligations found during discovery
 
 | Existing surface | Preserve and verify before removing generation |
@@ -218,10 +251,10 @@ These suites identify existing obligations and starting checks. The replacement 
 
 ## Result review
 
-Agent technical review: [Architect's combined milestone 4 GO](#implementation).
+Agent technical review: Architect GO on the integrated commit; see [milestone 5](#milestone-5-integration-findings-and-removal-of-the-old-path).
 
-Reviewed revision: Demo source tree `5c4016f4a5951e54ea3def6096b071468cc58ff3`, with the pinned Core edition-2 packet.
+Reviewed revision: Demo commit `86be1dfff150d11eb7e4ca224640c46d0ee2ba3b`, with the pinned Core edition-2 packet. The milestone 4 review covered tree `5c4016f4a5951e54ea3def6096b071468cc58ff3`.
 
-Verification adequacy: The architect accepted the offline authoring, historical readback, native ordering, browser, and copied-data recovery evidence, including the final committed and unresolved interruption controls. This clears offline cutover. CI and the designated running build remain to be verified; the scripted tests do not establish live authoring.
+Verification adequacy: The architect accepted the offline authoring, historical readback, native ordering, browser, interruption and copied-data recovery evidence, and hosted CI passed on the integrated commit. The running cloud build remains to be verified; the scripted tests do not establish live authoring.
 
-Human result review: After the exact architect GO and verification summary were presented, the user authorized pushing the reviewed work to preserve it remotely. CI and preview verification remain pending.
+Human result review: After the exact architect GO and verification summary were presented, the user authorized pushing the reviewed work to preserve it remotely. The user later asked for the feature to be finished in the cloud environment. Live acceptance remains pending.
