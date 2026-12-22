@@ -155,3 +155,10 @@ test('a program can name only a published model and entrypoint', () => {
   assert.deepEqual(program(entries).entrypoint.enum, ['First', 'Second']);
   assert.equal(Object.hasOwn(program([]).model, 'enum'), false);
 });
+
+test('offers only the current snapshot and base, so neither can be miscopied', () => {
+  const candidate = context => prepareCandidateTool(isolation, [], context).parameters.properties.candidate.properties;
+  const offered = candidate({ snapshot: 'catalog-1', base: 'sha256:base' });
+  assert.deepEqual([offered.snapshot.enum, offered.base.enum], [['catalog-1'], ['sha256:base']]);
+  assert.deepEqual([candidate().snapshot.enum, candidate().base.enum], [undefined, undefined]);
+});

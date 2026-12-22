@@ -33,6 +33,8 @@ The [Keir specification](specs/README.md) is the complete technical reference.
 | What happens during execution, failure or timeout? | [Runtime](specs/runtime.md) |
 | How does an application call Keir? | [Java and Node.js API](specs/host-model-binding.md) |
 | How does an extension check an operation before it's saved? | [Pre-operation decisions](specs/pre-operation-decisions.md) |
+| How do several extensions work together as one mini-app? | [Mini-app contract](specs/mini-app.md) |
+| How are example results checked? | [Simulation protocol](specs/single-effect.md#ordered-simulation-protocol-and-acceptance) |
 | What do the files look like? | [JSON schemas](../schemas/) |
 
 ## For contributors

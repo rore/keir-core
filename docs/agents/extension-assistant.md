@@ -57,4 +57,4 @@ Tasks belong to this example application. They aren't part of Keir.
 <a id="implementation-reference-earlier-task-examples"></a>
 Older examples are kept for reference: [read-only source](../internal/history/compatibility-reference.md#original-read-source), [simulated-write scenarios](../../conformance/single-effect/README.md), and a [catalog-bound follow-up](../internal/history/compatibility-reference.md#earlier-follow-up).
 
-[Embed Keir](../embedding.md) · [Simulation contract](../specs/single-effect.md#ordered-simulation-protocol-and-acceptance) · [Before-save decisions](../specs/pre-operation-decisions.md)
+[Embed Keir](../embedding.md) · [Several extensions as one mini-app](../specs/mini-app.md) · [Simulation contract](../specs/single-effect.md#ordered-simulation-protocol-and-acceptance) · [Before-save decisions](../specs/pre-operation-decisions.md)

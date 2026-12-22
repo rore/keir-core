@@ -413,6 +413,24 @@ All real results matched in all ten cases, including the two that failed. Tasks 
 
 **Demo evidence for `60c8905`:** the full suite passed with 863 unit and 355 browser tests, none failed or skipped.
 
+### Changes after set 4
+
+The user approved three general fixes to the skill and a fifth independent set. None names a host.
+
+- **Guarantees:** look for them in every declaration, not only in `relationships`, and raise no doubt about a settled one.
+- **Failure limits:** work them out for each program. A write that always succeeds in the examples can still fail in real use.
+- **Wording:** use the person's words, leave out identifiers, and do not ask again after the person said to go ahead.
+
+Development runs, not acceptance, included the retired set 4 stories. They exposed more problems:
+
+| Finding | Fix |
+| --- | --- |
+| The assistant miscopied the base identifier and the proposal was lost. | `prepareCandidateTool` takes the current snapshot and base and offers only those. |
+| Daymark stopped waiting after 60 seconds, and allowed 4,096 output tokens including reasoning. Proposals with three rules took up to 98 seconds and 5,142 tokens. | Daymark waits up to three minutes, allows 12,288 output tokens and uses high reasoning effort. The hold per OpenAI request rises from $0.387072 to $0.485376. |
+| Expected results left out a tag of an untouched task, so the check failed. | The skill asks to compare the parts before submitting. Daymark's example facts now say that a completed task keeps its values. |
+
+With medium effort the assistant also refused one supported request and dropped part of another. In the last round, eight stories and two revisions all passed their checks. An unrequested link to the original task still appears in some follow-ups; the proposal states it.
+
 ### Cutover obligations found during discovery
 
 | Existing surface | Preserve and verify before removing generation |

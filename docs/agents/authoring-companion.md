@@ -10,7 +10,7 @@ An authoring packet gives an AI assistant what it needs to write Keir extensions
 | Core 0.5.0 and 0.5.1, numeric source/model `3/4` or retained `2/3` | [Edition 9](customer-authoring-guide-v9.md) | Corrected packet published with [Core 0.5.0](https://github.com/rore/keir-core/releases/tag/v0.5.0). Core 0.5.1 uses the same compiler contract and has no packet of its own. [Exact packet/source record](../releases/core-0.5.0.md). |
 | <a id="development-edition-8"></a> <a id="edition-8"></a> <a id="qualified-candidate-edition-8"></a> Core 0.4.0 | [Edition 8](customer-authoring-guide-v8.md) | Archive published with [Core 0.4.0](https://github.com/rore/keir-core/releases/tag/v0.4.0). |
 | <a id="licensed-candidate-edition-7"></a> Core 0.3.1 | [Edition 7](customer-authoring-guide-v7.md) | Archive published with [Core 0.3.1](https://github.com/rore/keir-core/releases/tag/v0.3.1). |
-| Core 0.3.0 | [Edition 5](customer-authoring-guide-v5.md) | Published with [Core 0.3.0](https://github.com/rore/keir-core/releases/tag/v0.3.0). <a id="licensed-candidate-edition-6"></a> Edition 6 is a separate unpublished licensed source candidate. |
+| Core 0.3.0 | [Edition 5](customer-authoring-guide-v5.md) | Published with [Core 0.3.0](https://github.com/rore/keir-core/releases/tag/v0.3.0). <a id="licensed-candidate-edition-6"></a> [Edition 6](customer-authoring-guide-v6.md) is a separate unpublished licensed source candidate. |
 | Core 0.2.0 | [Edition 4](customer-authoring-guide-v4.md) | Published; matching historical contract. |
 | Core 0.1.0 | [Edition 3](customer-authoring-guide-v3.md) | Historical; use only with that host contract. |
 
@@ -42,7 +42,17 @@ git -c core.autocrlf=false archive --format=zip --output=keir-preparation-v3.zip
 
 Extract the archive without changing the paths or line endings. Point the host at the extracted root. Daymark uses `KEIR_PREPARATION_PACKET` and verifies the manifest against its own pin before enabling Send. The explicit Git setting preserves the pinned language reference bytes on Windows.
 
-Edition 3 replaces the single text argument of `prepare_candidate` with typed fields built from the host's case declarations. A host builds the tool with `prepareCandidateTool(isolation, entries)`, decodes a call with `readCandidate(args, isolation)`, and limits a correction with `correctsOnly(path, before, after)`. Pass the current catalog entries as `entries`, so a program can name only a published model and entrypoint. Pass only the entries that `readHostSemantics` returns, and give the assistant the host's [semantics document](../specs/host-semantics.md) as `semantics`.
+The packet contains:
+
+| File | Purpose |
+| --- | --- |
+| [keir-authoring-skill-v3.md](keir-authoring-skill-v3.md) | The instructions for the assistant. They are the same for every host. |
+| [keir-authoring-skill-v3.json](keir-authoring-skill-v3.json) | The manifest: the size and digest of each file, and the supported versions. |
+| [language.md](../specs/language.md) | The language reference that the assistant receives with the instructions. |
+| [prepare-candidate-v3.mjs](../../authoring/prepare-candidate-v3.mjs) | Builds and reads the `prepare_candidate` tool. |
+| [host-semantics.mjs](../../authoring/host-semantics.mjs) | Checks the host's semantics document. |
+
+Edition 3 replaces the single text argument of `prepare_candidate` with typed fields built from the host's case declarations. A host builds the tool with `prepareCandidateTool(isolation, entries, { snapshot, base })`, decodes a call with `readCandidate(args, isolation)`, and limits a correction with `correctsOnly(path, before, after)`. Pass the current catalog entries as `entries`, so a program can name only a published model and entrypoint. With the current `snapshot` and `base`, the assistant doesn't have to copy those identifiers either. Pass only the entries that `readHostSemantics` returns, and give the assistant the host's [semantics document](../specs/host-semantics.md) as `semantics`.
 
 The `isolation` declaration describes how the host runs a proposal's examples:
 
@@ -54,7 +64,7 @@ The `isolation` declaration describes how the host runs a proposal's examples:
 
 Use closed object schemas, so the assistant gets a typed field for each value. If an observation is either absent or complete, such as the details of a task that may not have been created, declare it as `anyOf` with an empty closed object and the full object. The assistant then can't leave out one field. A schema the tool can't express becomes a JSON text field.
 
-Edition 2 stays unchanged for hosts that pin it: use the same command with `keir-authoring-skill-v2.json`, `keir-authoring-skill-v2.md` and `prepare-candidate.mjs`.
+[Edition 2](keir-authoring-skill-v2.md) stays unchanged for hosts that pin it: use the same command with `keir-authoring-skill-v2.json`, `keir-authoring-skill-v2.md` and `prepare-candidate.mjs`, and leave out `host-semantics.mjs`. [Edition 1](keir-authoring-skill-v1.md) only handled discussion.
 
 <a id="build-and-verify-the-effect4-authoring-companion"></a>
 <a id="build-and-verify-the-authoring-companion"></a>

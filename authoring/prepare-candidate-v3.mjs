@@ -86,8 +86,9 @@ const published = (values, description) => {
 };
 
 // The host passes the isolation declaration of the current scope, so each case can use only its operations, arguments and facts.
-// It also passes the current catalog entries, so each program can name only a published model and entrypoint.
-export function prepareCandidateTool(isolation, entries = []) {
+// It also passes the current catalog entries, so each program can name only a published model and entrypoint,
+// and the current snapshot and base, so neither has to be copied.
+export function prepareCandidateTool(isolation, entries = [], { snapshot, base } = {}) {
   const { initial, operations } = declared(isolation), label = '^[A-Za-z][A-Za-z0-9.]*$';
   const row = (operation, args, facts) => object({
     id: string('An ID unique in this case.', label), operation, args,
@@ -96,8 +97,8 @@ export function prepareCandidateTool(isolation, entries = []) {
   return { name: 'prepare_candidate',
     description: 'Prepare a proposal from the agreed scope, declared programs and independent cases. Does not save or check it.',
     parameters: object({ candidate: object({
-      snapshot: string('The current catalog snapshot, copied exactly.'),
-      base: string('The current base, copied exactly.'),
+      snapshot: published([snapshot], 'The current catalog snapshot, copied exactly.'),
+      base: published([base], 'The current base, copied exactly.'),
       agreement: object({
         outcomes: list(string('One agreed outcome in plain language.'), 'At least one.'),
         exclusions: list(string('One agreed exclusion or limit in plain language.'), 'Empty when there are none.'),

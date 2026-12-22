@@ -2,12 +2,12 @@
   "edition": 3,
   "protocol": "keir-authoring-preparation/1",
   "entry": "docs/agents/keir-authoring-skill-v3.md",
-  "bytes": 5102,
-  "sha256": "f48e3497269caae644ef91bba3ee8a5836ebccb2a37bd2dde56a2d32f14a2421",
+  "bytes": 6580,
+  "sha256": "731b4cb76127275b6c4e7b90e73cb5fed8ca8adf7cd96792066f48d198f6e025",
   "tools": {
     "entry": "authoring/prepare-candidate-v3.mjs",
-    "bytes": 17361,
-    "sha256": "2049b6d126fc54407966b39063102520719c43431acc85415217bd1d0b7f98a2"
+    "bytes": 17479,
+    "sha256": "f5219c9cfaaf3e4c19e8ef971f03035c05640a4bd2b95fa8428056ecb4b69bed"
   },
   "semantics": {
     "entry": "authoring/host-semantics.mjs",

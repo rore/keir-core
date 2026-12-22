@@ -17,6 +17,7 @@ Use these references when implementing or checking Keir behavior. For a runnable
 | How does an application bind operations and invoke an extension? | [Host API](host-model-binding.md) |
 | What happens during execution, failure or timeout? | [Runtime contract](runtime.md) |
 | How can a rule check an operation before it is saved? | [Pre-operation decisions](pre-operation-decisions.md) |
+| How do several extensions work together as one mini-app? | [Mini-app contract](mini-app.md) |
 | How are independent simulation cases checked? | [Simulation protocol](single-effect.md#ordered-simulation-protocol-and-acceptance) |
 
 ## Compatibility
@@ -28,4 +29,4 @@ Use the [exact profile matrix](compiler-artifact.md#source-and-artifact-identity
 See [installation](../installation.md) and the [companion catalog](../agents/authoring-companion.md) to select packages and an authoring guide.
 
 <a id="maintaining-a-contract"></a>
-For contribution and verification requirements, see [Contributing](../../CONTRIBUTING.md). Earlier contracts and design rationale are in [documentation history](../internal/history/README.md).
+For contribution and verification requirements, see [Contributing](../../CONTRIBUTING.md). Earlier contracts and design rationale are in [documentation history](../internal/history/README.md). The [generic hook page](generic-hook-capability-contract.md) only keeps older links working; its rules now live in the pages above.
