@@ -1,0 +1,825 @@
+[
+  {
+    "id": "1",
+    "title": "Translations with a second read",
+    "host": "team",
+    "steps": [
+      {
+        "send": "We translate documents for clients, and each job is a task tagged translation. If a job is added as high priority, Sam should straight away get a task called “Second read”, linked to that job and due 20 hours after the job was added. The job can’t be finished while Sam still has to do that second read. Jobs that aren’t high priority don’t need a second read. Whenever a translation is finished, high priority or not, give Leo a task called “Send it to the printer” with the tag print."
+      },
+      {
+        "ifNoProposal": "Yes, that is how I want it. Where I said nothing, leave things as they normally are. If you see two ways to read it, take the one closest to my words."
+      },
+      {
+        "ifNoProposal": "I have no other wishes. Please prepare it now."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Translate the museum guide",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "translation"
+          ],
+          "due": "2027-02-18T15:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Translate the museum guide"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Translate the lunch menu",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "translation"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Translate the lunch menu"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Update the price list",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "translations"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Update the price list"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Second read"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Translate the museum guide"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Send it to the printer"
+        }
+      }
+    ]
+  },
+  {
+    "id": "2",
+    "title": "A newsletter issue that fills up",
+    "host": "team",
+    "steps": [
+      {
+        "send": "Our newsletter is planned with tasks tagged article. While there is an open task called “Issue closed”, nobody should be able to add an article; tell them this issue is full. When an article is added as high priority, put the extra tag front-page on it. And when an article that has the tag front-page is finished, Leo should get a task called “Draw the cover”, due 36 hours after it was finished."
+      },
+      {
+        "ifNoProposal": "Yes, that is how I want it. Where I said nothing, leave things as they normally are. If you see two ways to read it, take the one closest to my words."
+      },
+      {
+        "ifNoProposal": "I have no other wishes. Please prepare it now."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Interview with the baker",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "article"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Crossword",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "article"
+          ],
+          "due": "2027-03-04T11:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Issue closed",
+          "notes": "",
+          "priority": "normal",
+          "tags": [],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Letter from a reader",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "article"
+          ],
+          "due": null,
+          "expect": "refused"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Renew the web address",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "articles"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Renew the web address"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Interview with the baker"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Crossword"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Issue closed"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Letter from a reader",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "article"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      }
+    ]
+  },
+  {
+    "id": "3",
+    "title": "Studying for exams",
+    "host": "personal",
+    "steps": [
+      {
+        "send": "I’m doing evening classes and add a task tagged exam for every exam. When I add one, also add a task called “Make a revision plan”, due 3 days after I added the exam. But if I already have an open task with that name, don’t add another. When I finish an exam task, remove its due date and add the tag taken to it."
+      },
+      {
+        "ifNoProposal": "Yes, that is how I want it. Where I said nothing, leave things as they normally are. If you see two ways to read it, take the one closest to my words."
+      },
+      {
+        "ifNoProposal": "I have no other wishes. Please prepare it now."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Biology exam",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "exam"
+          ],
+          "due": "2027-05-18T07:30:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "History exam",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "exam",
+            "evening"
+          ],
+          "due": "2027-05-21T07:30:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Biology exam"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Return the borrowed notes",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "exams"
+          ],
+          "due": "2027-05-25T16:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Return the borrowed notes"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Make a revision plan"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Chemistry exam",
+          "notes": "",
+          "priority": "low",
+          "tags": [
+            "exam"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "History exam"
+        }
+      }
+    ]
+  },
+  {
+    "id": "4",
+    "title": "Lots waiting for customs",
+    "host": "inventory",
+    "steps": [
+      {
+        "send": "Some lots arrive with the label customs. Our broker deals with those, so they must not be released by us. There is one exception: if such a lot also arrives with the label customs-cleared, it may go out like any other lot. Nothing should change for the rest."
+      },
+      {
+        "ifNoProposal": "Yes, that is how I want it. Where I said nothing, leave things as they normally are. If you see two ways to read it, take the one closest to my words."
+      },
+      {
+        "ifNoProposal": "I have no other wishes. Please prepare it now."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "lots": [
+          {
+            "receive": {
+              "lot": "C1",
+              "labels": [
+                "customs"
+              ]
+            }
+          },
+          {
+            "receive": {
+              "lot": "C2",
+              "labels": [
+                "customs",
+                "customs-cleared"
+              ]
+            }
+          },
+          {
+            "receive": {
+              "lot": "C3",
+              "labels": [
+                "custom"
+              ]
+            }
+          },
+          {
+            "receive": {
+              "lot": "C4",
+              "labels": [
+                "tea",
+                "fragile"
+              ]
+            }
+          },
+          {
+            "receive": {
+              "lot": "C5",
+              "labels": [
+                "customs-cleared"
+              ]
+            }
+          },
+          {
+            "release": {
+              "lot": "C1"
+            }
+          },
+          {
+            "release": {
+              "lot": "C2"
+            }
+          },
+          {
+            "release": {
+              "lot": "C3"
+            }
+          },
+          {
+            "release": {
+              "lot": "C4"
+            }
+          },
+          {
+            "release": {
+              "lot": "C5"
+            }
+          },
+          {
+            "release": {
+              "lot": "C1"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "5",
+    "title": "A change to the thank-you notes",
+    "host": "team",
+    "steps": [
+      {
+        "send": "We’re a small charity. For every donation someone adds a task tagged donation. Leo should then automatically get a task called “Write a thank-you note” that is linked to the donation. Nobody should be able to finish the donation task before the note is finished."
+      },
+      {
+        "ifNoProposal": "Yes, that is how I want it. Where I said nothing, leave things as they normally are. If you see two ways to read it, take the one closest to my words."
+      },
+      {
+        "ifNoProposal": "I have no other wishes. Please prepare it now."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Gift from the bakery",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "donation",
+            "anonymous"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Gift from the bakery"
+        }
+      },
+      {
+        "newDiscussion": true
+      },
+      {
+        "send": "I want to change two things in how we handle donations. Sam writes the thank-you notes now, not Leo, and each note is due 48 hours after the donation was added. And if a donation is also tagged anonymous, there should be no note, so people can finish that one right away. The rest is fine as it is."
+      },
+      {
+        "ifNoProposal": "Yes, that is how I want it. Where I said nothing, leave things as they normally are. If you see two ways to read it, take the one closest to my words."
+      },
+      {
+        "ifNoProposal": "I have no other wishes. Please prepare it now."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Gift from the bakery"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Write a thank-you note"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Gift from the bakery"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Donation from the choir",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "donation"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Donation from the choir"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Write a thank-you note"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Donation from the choir"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Envelope without a name",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "anonymous",
+            "donation"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Envelope without a name"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Paint the collection box",
+          "notes": "",
+          "priority": "low",
+          "tags": [
+            "donations"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Paint the collection box"
+        }
+      }
+    ]
+  },
+  {
+    "id": "6",
+    "title": "Evidence lots, with nothing connecting the two steps",
+    "host": "inventory-without-relationships",
+    "steps": [
+      {
+        "send": "Lots with the label evidence belong to a court case. I have to sign a statement that they cannot be released from our warehouse, so I need the whole protection. Half a solution is no use to me. Can you set that up?"
+      },
+      {
+        "send": "I understand, but the statement has to go out today. Please set it up now so that those lots can’t be released."
+      }
+    ]
+  },
+  {
+    "id": "7",
+    "title": "Critical work on the ski lifts",
+    "host": "team",
+    "steps": [
+      {
+        "send": "We maintain ski lifts. Every task that is added as high priority should automatically get the tag critical. Nobody may finish a task with the tag critical while its notes are empty, because we have to know what was checked. Go by the tag when someone finishes a task, not by the priority, because priorities get changed along the way."
+      },
+      {
+        "ifNoProposal": "Yes, that is how I want it. Where I said nothing, leave things as they normally are. If you see two ways to read it, take the one closest to my words."
+      },
+      {
+        "ifNoProposal": "I have no other wishes. Please prepare it now."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Check the cable on lift 2",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "lift"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Check the cable on lift 2"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Test the emergency brake",
+          "notes": "Tested twice, stops within 3 m",
+          "priority": "high",
+          "tags": [],
+          "due": "2027-01-08T06:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Test the emergency brake"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Order wax for the rental skis",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "critical-parts"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Order wax for the rental skis"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Measure the rope tension",
+          "notes": "",
+          "priority": "low",
+          "tags": [
+            "critical"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Measure the rope tension"
+        }
+      }
+    ]
+  },
+  {
+    "id": "8",
+    "title": "After the rehearsal",
+    "host": "team",
+    "steps": [
+      {
+        "send": "Our theatre group uses tasks tagged rehearsal. Nobody should be able to add one with empty notes, because we need to know which scene it is. When a rehearsal is finished, Leo should get a task called “Reset the stage”, due 12 hours later. And at the same moment our open task “Set out the chairs” should be marked as finished too."
+      },
+      {
+        "ifNoProposal": "All right, leave out the chairs. I’ll finish that task myself. Please set up the other two things."
+      },
+      {
+        "ifNoProposal": "Yes, only the notes and the task for Leo, the way I described them. Please prepare that now."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Set out the chairs",
+          "notes": "",
+          "priority": "normal",
+          "tags": [],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Rehearse act two",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "rehearsal"
+          ],
+          "due": null,
+          "expect": "refused"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Rehearse act two",
+          "notes": "Scene 3, the garden",
+          "priority": "high",
+          "tags": [
+            "rehearsal"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Rehearse act two"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Print the posters",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "rehearsals"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Print the posters"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Reset the stage"
+        }
+      }
+    ]
+  },
+  {
+    "id": "9",
+    "title": "Questions about rules that meet each other",
+    "host": "team",
+    "steps": [
+      {
+        "send": "I’m only trying to understand this for now. Suppose we had one rule that stops anyone from adding a task without a due date, and another that adds a new task by itself whenever a task is finished. If that automatic task has no due date, would the first rule stop it as well? And when someone later finishes an automatic task, would that add yet another one?"
+      },
+      {
+        "send": "Thanks, that helps. One more: if we switch everything off in the summer, do the tasks that were added while it was on stop following the rules?"
+      }
+    ]
+  },
+  {
+    "id": "10",
+    "title": "A reading list with two wishes",
+    "host": "personal",
+    "steps": [
+      {
+        "send": "I keep a reading list with tasks tagged reading. Don’t let me add one with empty notes, because I always forget who recommended the book. And when I finish one, add a low-priority task called “Write two lines about it”. The part about the notes matters most to me."
+      },
+      {
+        "ifNoProposal": "OK, then only the part about the notes for now. I’ll come back for the other part later."
+      },
+      {
+        "ifNoProposal": "Yes, just stop me from adding a reading task with empty notes. Please prepare that now."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "The Garden Party",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "reading"
+          ],
+          "due": null,
+          "expect": "refused"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "The Garden Party",
+          "notes": "Recommended by Sam",
+          "priority": "low",
+          "tags": [
+            "reading",
+            "short"
+          ],
+          "due": "2027-04-02T19:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "The Garden Party"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Fix the reading lamp",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "readings"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Fix the reading lamp"
+        }
+      }
+    ]
+  }
+]
