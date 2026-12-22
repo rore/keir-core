@@ -1,62 +1,51 @@
-<a id="how-keir-works-a-guided-tour"></a>
-<a id="what-keir-does"></a>
-<a id="how-keir-works"></a>
 # How Keir works
 
-Follow a request through a proposed change, simulated checks, approval, activation and a saved result. The screens below show Daymark, an example application built around Keir. Daymark supplies the assistant, screens, review and activation flow, and task services. Keir supplies the compiler and runtimes that check and execute the extension.
+Keir lets people add their own rules to an app, safely, by asking for them in plain language.
 
-These screenshots show Daymark's working-document design with its usability correction and fictional, disposable data. The assistant's replies were scripted by an offline test fixture; compilation, simulation, approval, activation and task saves were real. See [image provenance and license](images/daymark-walkthrough/README.md).
+This page follows one rule from request to result. The screenshots show [Daymark](https://github.com/rore/keir-demo-app), a small task app built to demonstrate Keir.
 
-<a id="customer-extension-design"></a>
-<a id="what-the-extension-chooses"></a>
-<a id="write-and-review-a-rule"></a>
-## 1. Describe and review the change
+## 1. Someone asks for a rule
 
-A user asks:
+Maya wants a reminder to follow up on finished work. She types:
 
-> When a task in this project is completed, create a follow-up.
+> When I complete a task tagged ready, create a task titled Follow up in the same project.
 
-The assistant turns the request into a proposed extension using the operations the application exposes. Keir's compiler checks it against the application's model. The user chooses **Proposed behavior** to open Daymark's full **Summary**, which separates **When**, **Only when** and **Then**. The full explanation remains available under **Rule details**. **Chat** returns to the conversation without approving the proposal.
+An AI assistant writes the rule in the Keir language. It can only use what the app offers. Here, that includes reading a task and creating one.
 
-![Daymark's proposed Summary separates When, Only when and Then, while the customization is marked Not on.](images/daymark-walkthrough/02-summary.png)
+Then **Keir's compiler checks the rule**. If the rule uses something the app doesn't offer, it is rejected.
 
-*The application presents the checked behavior in terms the user can review. Keir supplies the compiler checks behind it.*
+![The proposal says what the rule does and what it leaves alone.](images/daymark-walkthrough/01-proposal.png)
 
-## 2. Check examples and approve the version
+## 2. The app tries it out
 
-The application runs the compiled extension with example data and simulated service responses. The user compares expected and observed behavior, including cases where the extension should do nothing or cannot read the data it needs. These checks leave real saved tasks unchanged.
-
-![Daymark's simulation shows the triggering task beside the separate created task, recorded values and expandable checked examples.](images/daymark-walkthrough/03-simulation.png)
-
-*Keir executes the extension; Daymark supplies the example data and presents the results. This example records the new task's title, project and tags, and explicitly says that its other details were not checked.*
-
-The user reads the examples and their coverage limits, then chooses **Go to approval**. When the behavior is right, **Approve this change** records agreement to this exact version and its saved checks. Changing the extension requires new checks and approval.
-
-## 3. Turn it on separately
-
-Approval does not turn the extension on. Daymark shows **Approved · Not on yet**, with a separate **Turn on for tasks completed** action. Turning it on selects the approved version for future events; it does not replay earlier task completions.
-
-![Daymark shows Approved · Not on yet and a separate Turn on for tasks completed button.](images/daymark-walkthrough/04-approved.png)
-
-*The application owns which approved version is active. Approval and activation are separate decisions.*
+The app runs the rule on made-up tasks and compares the results with what Maya expects. Her real tasks aren't touched.
 
 <a id="run-the-approved-rule"></a>
-<a id="runtime"></a>
-<a id="what-happens-when-it-runs"></a>
-## 4. Run it and inspect the saved result
+## 3. Maya decides
 
-After the application saves a matching task completion, it invokes Keir's runtime with the selected compiled extension. The runtime calls the application's task service, which checks permissions and business rules before saving the follow-up. No further AI request is needed.
+She approves the rule, then turns it on. These are separate steps, so nothing starts running by accident.
 
-Daymark shows the customization's outcome separately from the original completion. The user can open the created task in the ordinary task editor and inspect the saved result.
+![The approved rule, still off, with a Turn on button.](images/daymark-walkthrough/03-approved.png)
 
-![The follow-up is open in Daymark's normal Task details form.](images/daymark-walkthrough/06-saved-task.png)
+## 4. The rule runs
 
-*In this run, the follow-up is saved application data that the user can open and edit. It is no longer just a simulated result.*
+Maya completes a task tagged **ready**. **Keir's runtime runs the rule**, and the rule asks the app to create the follow-up. The app checks that Maya is allowed to do that, then saves the task.
 
-<a id="define-what-a-rule-can-do"></a>
-<a id="developer-deep-dive"></a>
-<a id="host-design-time"></a>
-<a id="what-the-application-exposes"></a>
-## Build this into an application
+No AI is involved at this point. The rule does the same thing every time.
 
-[Run and change the small example](quickstart.md), then use the [embedding guide](embedding.md) to connect your own data and operations. The tour's task services belong to Daymark; Keir can use the operations another application exposes.
+![The completed task shows that it created Follow up, which is now in the task list.](images/daymark-walkthrough/04-runtime.png)
+
+## Who does what
+
+| | |
+| --- | --- |
+| **The AI assistant** | Writes the rule. |
+| **Keir** | Checks the rule and runs it. |
+| **The app** | Decides what rules may do, checks permissions, and saves the data. |
+| **The person** | Decides what they want, and when to turn it on. |
+
+## Next
+
+- [Run a small example yourself](quickstart.md)
+- [See more rules](customizations.md)
+- [Add Keir to your app](embedding.md)
