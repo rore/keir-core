@@ -21,6 +21,16 @@ The command compiles [receive](inventory/receive.json) and [release](../node-hos
 
 The fixture uses isolated in-memory lot state. It proves refusal while the exact lot is marked, after the marker has settled. An unavailable read leaves release unavailable and makes no native commit. Release while marking is pending is outside this check. The command needs only Java and artifacts built in this Core checkout.
 
+## Observe a compiled lot mini-app on JVM (`keir-dcm/4`)
+
+[LotVerification.java](lot-verification/LotVerification.java) consumes compiled artifacts for the [receipt](lot-verification/receive-dcm.json) and [release](lot-verification/release-dcm.json) models. Run it with Java 21, the Keir runtime and its dependencies:
+
+```powershell
+Get-Content -Raw case-input.json | java -cp 'keir-runtime-java.jar;keir-compiler-java-cli.jar' examples/java-host/lot-verification/LotVerification.java examples/java-host/lot-verification bundle test-actor normal
+```
+
+The bundle directory contains the canonical `manifest.json` and each selected hook's exact artifact as `<entrypoint>.json`. The input contains `caseDigest`, `initial: {}`, and ordered `actions`. `lots.receive` takes `lot`, `labels`, and `receivedAt` (UTC with milliseconds); `lots.release` takes `lot`. The surrounding host supplies the authorized actor and holds the expectations separately. The fixture emits `{bundleDigest, caseDigest, rows}` for comparison and an `invocations` list of `{step, entrypoint}` receipts for coverage. A skipped hook, such as release on an absent lot, produces no invocation receipt. Each case starts with fresh native state. The `without-marker` test mode suppresses only the receipt marker so the same release assertion can be checked against the same bundle and case.
+
 <a id="examples-for-earlier-profiles"></a>
 <a id="implementation-reference-for-earlier-examples"></a>
 <a id="read1-example"></a>

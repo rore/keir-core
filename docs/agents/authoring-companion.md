@@ -29,6 +29,18 @@ python scripts/authoring-companion.py verify "$ARCHIVE" --version "$EDITION" --s
 
 Verification checks the trusted digest, exact inventory, manifest and payload hashes. Match the manifest's contracts and producer to the host, then load only the named guide. Supply the model and tools separately; a packet grants no execution authority.
 
+## Stage the edition-2 preparation packet
+
+The `keir-authoring-preparation/1` packet has its own edition numbers. To stage edition 2, run this from the Core repository with `REVISION` set to the commit your host pins:
+
+```sh
+git -c core.autocrlf=false archive --format=zip --output=keir-preparation-v2.zip "$REVISION" -- \
+  docs/agents/keir-authoring-skill-v2.json docs/agents/keir-authoring-skill-v2.md \
+  docs/specs/language.md authoring/prepare-candidate.mjs
+```
+
+Extract the archive without changing the paths or line endings. Point the host at the extracted root. Daymark uses `KEIR_PREPARATION_PACKET` and verifies the manifest against its own pin before enabling Send. The explicit Git setting preserves the pinned language reference bytes on Windows.
+
 <a id="build-and-verify-the-effect4-authoring-companion"></a>
 <a id="build-and-verify-the-authoring-companion"></a>
 <a id="build-from-committed-inputs"></a>

@@ -1,0 +1,23 @@
+{
+  "edition": 2,
+  "protocol": "keir-authoring-preparation/1",
+  "entry": "docs/agents/keir-authoring-skill-v2.md",
+  "bytes": 2540,
+  "sha256": "272e0cb2c0392db28bcee485957391189430cbc2cc78e3b50a83d7fe4e3c2708",
+  "tools": {
+    "entry": "authoring/prepare-candidate.mjs",
+    "bytes": 3471,
+    "sha256": "acfc00db378a65ff0081d6343cc4cb378bf4a4abeb6bf02c96aa5270085f0c84"
+  },
+  "reference": {
+    "entry": "docs/specs/language.md",
+    "bytes": 21283,
+    "sha256": "1e51c6380609efdb745684f84d66e5223f8141f55aed39e13480d59120a86136"
+  },
+  "profile": {
+    "language": "keir/3",
+    "model": "keir-dcm/4",
+    "producer": "keir-compiler-java/0.5.0",
+    "bundle": "keir-mini-app/1"
+  }
+}

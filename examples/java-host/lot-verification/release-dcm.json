@@ -1,0 +1,24 @@
+{
+  "format": "keir-dcm/4",
+  "domain": {"id": "example.lot.release", "version": "1"},
+  "hostKey": {"source": "requestKey", "type": "example.LotReleaseKey"},
+  "types": {
+    "ActorId": {"kind": "nominal", "base": "String"},
+    "AttemptId": {"kind": "nominal", "base": "String"},
+    "LotId": {"kind": "nominal", "base": "String"},
+    "Release": {"kind": "record", "fields": {"lot": "LotId"}},
+    "LotPolicy": {"kind": "record", "fields": {"restricted": "Boolean"}},
+    "Decision": {"kind": "enum", "values": ["ALLOW", "DENY"]},
+    "ReleaseDecision": {"kind": "record", "fields": {"decision": "Decision", "message": {"type": "String", "optional": true}}}
+  },
+  "capabilities": {
+    "policy.get": {"version": "1", "effect": "READ", "parameters": {
+      "actorId": {"type": "ActorId", "binding": "host"}
+    }, "result": "LotPolicy", "errors": ["ACCESS_DENIED"]}
+  },
+  "entrypoints": {"BeforeLotRelease": {
+    "input": "Release", "output": "ReleaseDecision", "trigger": "REQUEST", "placement": "BEFORE_COMMIT",
+    "consumer": {"id": "example.lot.release.decision", "version": "1", "kind": "DECISION"},
+    "event": {"idType": "AttemptId", "sourceType": "LotId"}
+  }}
+}

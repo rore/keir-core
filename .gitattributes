@@ -20,3 +20,9 @@
 /conformance/keir-4/host-boundaries-artifact.json -text
 /conformance/keir-4/descriptors.json -text
 /conformance/keir-4/acceptance-artifacts.json -text
+
+# The authoring skill manifest pins these bytes independently of checkout settings.
+/docs/agents/keir-authoring-skill-v1.md -text
+/docs/agents/keir-authoring-skill-v2.md -text
+/docs/agents/keir-authoring-skill-v2.json -text
+/authoring/prepare-candidate.mjs -text

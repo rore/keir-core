@@ -1,0 +1,27 @@
+{
+  "format": "keir-dcm/4",
+  "domain": {"id": "example.lot.intake", "version": "1"},
+  "hostKey": {"source": "requestKey", "type": "example.LotIntakeKey"},
+  "types": {
+    "ActorId": {"kind": "nominal", "base": "String"},
+    "ReceiptId": {"kind": "nominal", "base": "String"},
+    "LotId": {"kind": "nominal", "base": "String"},
+    "Label": {"kind": "nominal", "base": "String"},
+    "Labels": {"kind": "list", "element": "Label", "maxItems": 16},
+    "Intake": {"kind": "record", "fields": {"lot": "LotId", "labels": "Labels", "receivedAt": "Timestamp"}},
+    "MarkedLot": {"kind": "record", "fields": {"lot": "LotId"}},
+    "IntakeReport": {"kind": "record", "fields": {"flagged": "Boolean"}}
+  },
+  "capabilities": {
+    "lot.mark": {"version": "1", "effect": "WRITE", "parameters": {
+      "actorId": {"type": "ActorId", "binding": "host"},
+      "lot": {"type": "LotId", "binding": "agent"},
+      "at": {"type": "Timestamp", "binding": "agent"}
+    }, "result": "MarkedLot", "errors": ["ACCESS_DENIED"]}
+  },
+  "entrypoints": {"LotReceived": {
+    "input": "Intake", "output": "IntakeReport", "trigger": "EVENT", "placement": "AFTER_COMMIT",
+    "consumer": {"id": "example.lot.intake.report", "version": "1", "kind": "EVENT_REPORT"},
+    "event": {"idType": "ReceiptId", "sourceType": "LotId"}
+  }}
+}
