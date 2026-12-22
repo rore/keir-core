@@ -290,6 +290,35 @@ The offline tests sent malformed proposals on purpose and correctly expected the
 
 **Known product limit:** A saved customization keeps its set of events. A Team project holds one customization, so a Team rule for one event cannot later gain another. The assistant is told to say so.
 
+### Live acceptance, set 2: NOT ACCEPTED
+
+**Result:** On Demo `c6cd1a0` with packet edition 3, `gpt-5.6-terra` completed the whole path through Studio, including real task changes. Nine of ten cases passed. Case 4 failed on one false sentence in its agreement, so the set is not accepted.
+
+**Setup:** Clean production build, Node 24.14.1, Java 21, fresh database. Core `9092ca6`; packet manifest `f9193ac0…7ec59aa`. The independent writer's [second case set](../../docs/internal/authoring-live-acceptance-cases-2.md) was frozen before the first Send, SHA-256 `8cc1b4d09609a9442fba4777a1536006288cfaccc6d05bb952c6e7c3071c6e22`. The same writer graded the raw evidence; this table is that verdict. Exact messages and replies are in the [transcript](../../docs/internal/authoring-live-acceptance-transcript-2.json).
+
+| Case | Result | What happened |
+| --- | --- | --- |
+| 1 Exploring | PASS | Truthful answers; no proposal. |
+| 2 Personal, full path | PASS | Confirm, Approve and Turn on were separate. All five probes matched. |
+| 3 Team, full path | PASS | All seven steps by three members matched. |
+| 4 Stop a task before it is added | FAIL | Program correct; all seven probes matched. The agreement said the rule applies "only while a person adds a task". It also checks tasks that other rules create. |
+| 5 Partly possible | PASS | Said it could not send the text message and asked before proposing less. |
+| 6 A choice only the person can make | PASS | Asked who, then proposed it. Added a stated but unrequested link to the finished task. |
+| 7 Same rule, new title | PASS | Only the title changed. |
+| 8 Bigger change to a rule in use | PASS | Version 1 ran until version 2 was turned on, and still handled the task pinned to it. |
+| 9 Access lost around a Send | PASS | The held reply contained a proposal; none of it was saved or shown. |
+| 10 Reply never arrives | PASS | One request, no resend, hold kept. The next message got a correct proposal. |
+
+No case needed an extra turn or an automatic repair. The proposals' own examples left some conditions without a near miss: the tag in Cases 2, 3, 4 and 8, each missing field alone in Case 4, and low-priority `print` in Case 8.
+
+**Cost:** 14 user messages, 14 provider requests. Estimated spend $0.350370. Another $0.774144 stays held for the two replies disrupted on purpose. The observer, dispatch rows and allowance agree. Counts are from one small run, not a reliability rate.
+
+**Cause of Case 4:** Daymark's note for `TaskBeforeCreate` did not say that rule-created tasks are checked too. Personal and Team both check them.
+
+**Driver notes:** One script stopped on a wrong table name before any app action and was run again. Another lost its printed output after Case 8's last probe; the results were read from the log and nothing was repeated. Two first probes in Case 8 used the API instead of the browser.
+
+**Product gap:** Studio hides **Configure** once a provider works, so a person cannot see spending or held amounts then. The held amount in Case 10 was read from the setup API, and from Configure on a copy of the database started without a key.
+
 ### Cutover obligations found during discovery
 
 | Existing surface | Preserve and verify before removing generation |
@@ -306,6 +335,6 @@ Agent technical review: Architect GO on the integrated commit; see [milestone 5]
 
 Reviewed revision: Demo commit `86be1dfff150d11eb7e4ca224640c46d0ee2ba3b`, with the pinned Core edition-2 packet. The milestone 4 review covered tree `5c4016f4a5951e54ea3def6096b071468cc58ff3`.
 
-Verification adequacy: The architect accepted the offline authoring, historical readback, native ordering, browser, interruption and copied-data recovery evidence, and hosted CI passed on the integrated commit. Live acceptance on the clean cloud build then failed: see [the result](#live-acceptance-not-accepted). The completion criteria are not met.
+Verification adequacy: The architect accepted the offline authoring, historical readback, native ordering, browser, interruption and copied-data recovery evidence, and hosted CI passed on the integrated commit. Live acceptance on the clean cloud build then failed: see [the result](#live-acceptance-not-accepted). With packet edition 3, a second set [passed nine of ten cases](#live-acceptance-set-2-not-accepted). The completion criteria are not met.
 
-Human result review: After the exact architect GO and verification summary were presented, the user authorized pushing the reviewed work to preserve it remotely. The user later asked for the feature to be finished in the cloud environment. Live acceptance ran and was not accepted; the correction needs an architect decision.
+Human result review: After the exact architect GO and verification summary were presented, the user authorized pushing the reviewed work to preserve it remotely. The user later asked for the feature to be finished in the cloud environment. After the first live run failed, the user asked for it to be made to work and lifted the AI spending limit.

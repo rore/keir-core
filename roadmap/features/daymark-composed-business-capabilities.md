@@ -50,7 +50,7 @@ These requests illustrate the same authoring flow. They are not presets, a requi
 
 ### Remaining delivery order
 
-The [full authoring replacement](../../docs/internal/demo-authoring-rewrite.md) passed offline cutover review for Personal and Team, including historical readback, pinned settlement and rollback. The [Work Record](../../.agent-workflow/tasks/keir-authoring-rewrite.md) records its integration and hosted CI. [Live acceptance](../../.agent-workflow/tasks/keir-authoring-rewrite.md#live-acceptance-not-accepted) was not accepted: the model's proposals did not match the required format, so no rule could be confirmed. It needs a corrected packet edition and a fresh run. The configured Personal and catalog outcomes below remain open.
+The [full authoring replacement](../../docs/internal/demo-authoring-rewrite.md) passed offline cutover review for Personal and Team, including historical readback, pinned settlement and rollback. The [Work Record](../../.agent-workflow/tasks/keir-authoring-rewrite.md) records its integration and hosted CI. The first live run produced no usable proposal. Packet edition 3 fixed the format, and the [second live run](../../.agent-workflow/tasks/keir-authoring-rewrite.md#live-acceptance-set-2-not-accepted) passed nine of ten cases, through to real task changes. It was not accepted because one agreement contained a false statement. It needs that correction and a fresh run. The configured Personal and catalog outcomes below remain open.
 
 The [Studio journey and verification plan](../../docs/internal/daymark-studio-journey-and-verification.md) defines the user steps and exit tests.
 

@@ -1,0 +1,2108 @@
+{
+ "demoRevision": "c6cd1a058f64513bfc03a967863f668926d32256",
+ "packetManifest": "sha256:f9193ac088a576d67d86a35f0bb4c9afad60ddaae0a42b5d4325926cc7ec59aa",
+ "casesSha256": "8cc1b4d09609a9442fba4777a1536006288cfaccc6d05bb952c6e7c3071c6e22",
+ "model": "gpt-5.6-terra",
+ "attempts": [
+  {
+   "attempt": 1,
+   "case": "C1 step 1",
+   "at": "2026-12-22T15:16:44.723Z",
+   "user": "I keep forgetting to chase things up once I've ticked them off. Is there anything you could do about that? Only wondering for now, please don't set anything up.",
+   "assistantOutput": [
+    {
+     "text": "Yes. After a task is completed, a customization could read that task and create one new open follow-up task in the same project.\n\nThe follow-up could preserve selected details such as its priority or due date only where the declared task data and create operation support that. Its title would need a chosen wording—for example, “Follow up: [original title]”. There is no published scheduling capability, so it could create the follow-up immediately on completion, but not wait until a later date.\n\nI haven’t set anything up."
+    }
+   ],
+   "providerMs": 4788,
+   "usage": {
+    "input": 10402,
+    "output": 187
+   },
+   "daymark": {
+    "status": "IDLE",
+    "seconds": 4.89,
+    "dispatches": [
+     "provider:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 2,
+   "case": "C1 step 2",
+   "at": "2026-12-22T15:16:51.029Z",
+   "user": "And could it look through my email to see who hasn't answered me?",
+   "assistantOutput": [
+    {
+     "text": "There’s no declared email access, mailbox data, or email-triggered event here, so I can’t set up something that looks through your email or identifies unanswered messages.\n\nThe available customization scope is limited to task events and task operations. It also cannot run later on a schedule. I haven’t set anything up."
+    }
+   ],
+   "providerMs": 3890,
+   "usage": {
+    "input": 10561,
+    "output": 67
+   },
+   "daymark": {
+    "status": "IDLE",
+    "seconds": 4.007,
+    "dispatches": [
+     "provider:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 3,
+   "case": "C2 step 1",
+   "at": "2026-12-22T15:16:57.676Z",
+   "user": "Whenever I add a task tagged deposit that has no due date, make it high priority and add the tag chase to it. If it already has a due date, leave it alone.",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "1baf52130010bc3512472cca99068bcb09798696a97de53173cdc6741ca92d2f",
+       "base": "sha256:f782b2589569f25396ec3afe4185f7c5be2c6f495c76188ced21725ba9a32c1a",
+       "agreement": {
+        "outcomes": [
+         "After a task is added, if that task has the tag \"deposit\" and no due date, set its priority to high and add the tag \"chase\".",
+         "If the added task has a due date, do not change it."
+        ],
+        "exclusions": [
+         "This applies only after a task is added; no scheduled or later follow-up is available.",
+         "Tasks without the \"deposit\" tag are left unchanged.",
+         "The rule does not create tasks or change due dates."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:47f1dfac4f9310db51539d3a50173080e0ef9420c4b4656386916d2dbb58f535",
+         "entrypoint": "TaskCreated",
+         "domain": {
+          "id": "daymark.shared-task-created.personal",
+          "version": "2"
+         },
+         "name": "prioritize-deposit-chase",
+         "steps": [
+          {
+           "id": "task",
+           "call": "tasks.get",
+           "args": [
+            {
+             "name": "taskId",
+             "value": {
+              "cel": "input.taskId"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "eligible",
+           "let": {
+            "cel": "('deposit' in task.tags) && !has(task.dueAt)"
+           }
+          },
+          {
+           "id": "update",
+           "call": "tasks.update",
+           "args": [
+            {
+             "name": "addTag",
+             "value": {
+              "literal": "chase"
+             }
+            },
+            {
+             "name": "priority",
+             "value": {
+              "literal": "high"
+             }
+            }
+           ],
+           "when": "eligible",
+           "onError": []
+          }
+         ],
+         "return": [
+          {
+           "name": "status",
+           "value": {
+            "cel": "eligible ? 'UPDATED' : 'NO_OP'"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "DepositWithoutDueDate",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "SaveDeposit",
+           "args": {
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "deposit"
+            ],
+            "title": "Send deposit"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "UPDATED",
+            "priority": "high",
+            "status": "OPEN",
+            "tags": [
+             "deposit",
+             "chase"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "DepositWithDueDate",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "SaveDatedDeposit",
+           "args": {
+            "dueAt": "2026-01-05T09:00:00.000Z",
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "deposit"
+            ],
+            "title": "Send deposit"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "2026-01-05T09:00:00.000Z",
+            "effect": "NONE",
+            "priority": "normal",
+            "status": "OPEN",
+            "tags": [
+             "deposit"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 10571,
+   "usage": {
+    "input": 10405,
+    "output": 939
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 11.449,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 4,
+   "case": "C3 step 1",
+   "at": "2026-12-22T15:17:41.994Z",
+   "user": "When anyone on the team finishes a task tagged print, create a low-priority task called “Put the samples away” for Sam. If there's already one of those open, don't add another.",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "33fdac9cb20647e10ebf43add7a0d91fcd498b592945f16e5cf8da455629177d",
+       "base": "sha256:f02ea20a14c4daf2c1c6ae1ec219285510fbb4b15ceac4741e59446ad4513115",
+       "agreement": {
+        "outcomes": [
+         "After anyone completes a task whose tags include print, create one low-priority task titled \"Put the samples away\" and assign it to Sam, unless an open task with that exact title already exists in the same project."
+        ],
+        "exclusions": [
+         "This runs only after completion; it does not block completion.",
+         "The new task is not linked to the completed task, and no due date, notes, or tags are supplied.",
+         "Matching is the published exact-title, case-sensitive open-task match; completed tasks do not prevent a new task."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:e8a2e57d59c3f58fc4096987340b7b7d09729a9ac10470b900f29fd82724c3dd",
+         "entrypoint": "TaskCompleted",
+         "domain": {
+          "id": "daymark.shared-task.team",
+          "version": "6"
+         },
+         "name": "create-sample-putaway",
+         "steps": [
+          {
+           "id": "task",
+           "call": "tasks.get",
+           "args": [
+            {
+             "name": "taskId",
+             "value": {
+              "cel": "input.taskId"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "existing",
+           "call": "tasks.openMatch",
+           "args": [
+            {
+             "name": "projectId",
+             "value": {
+              "cel": "task.projectId"
+             }
+            },
+            {
+             "name": "title",
+             "value": {
+              "literal": "Put the samples away"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "shouldCreate",
+           "let": {
+            "cel": "'print' in task.tags && !existing.matches"
+           }
+          },
+          {
+           "id": "putaway",
+           "call": "tasks.create",
+           "args": [
+            {
+             "name": "assigneeId",
+             "value": {
+              "literal": "sam",
+              "type": "UserId"
+             }
+            },
+            {
+             "name": "priority",
+             "value": {
+              "literal": "low"
+             }
+            },
+            {
+             "name": "projectId",
+             "value": {
+              "cel": "task.projectId"
+             }
+            },
+            {
+             "name": "title",
+             "value": {
+              "literal": "Put the samples away"
+             }
+            }
+           ],
+           "when": "shouldCreate",
+           "onError": []
+          }
+         ],
+         "return": [
+          {
+           "name": "status",
+           "value": {
+            "cel": "shouldCreate ? 'CREATED' : 'NO_OP'"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "CreatesForPrint",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "savedPrint",
+           "args": {
+            "by": "leo",
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "print"
+            ],
+            "title": "Print samples"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "print"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completePrint",
+           "args": {
+            "by": "leo",
+            "savedStep": "savedPrint"
+           },
+           "facts": {
+            "createdDetails": {
+             "assigneeId": "sam",
+             "dueAt": "",
+             "notes": "",
+             "priority": "low",
+             "tags": []
+            },
+            "createdTitle": "Put the samples away",
+            "dueAt": "",
+            "effect": "CREATED",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "statusCode": 200,
+            "tags": [
+             "print"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "ExistingOpenPutaway",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "existingPutaway",
+           "args": {
+            "by": "maya",
+            "dueAt": null,
+            "notes": "",
+            "priority": "low",
+            "tags": [],
+            "title": "Put the samples away"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "low",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": []
+           }
+          },
+          {
+           "operation": "tasks.save",
+           "id": "savedPrint",
+           "args": {
+            "by": "leo",
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "print"
+            ],
+            "title": "Print samples"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "print"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completePrint",
+           "args": {
+            "by": "leo",
+            "savedStep": "savedPrint"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "statusCode": 200,
+            "tags": [
+             "print"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 23848,
+   "usage": {
+    "input": 16292,
+    "output": 1940
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 24.587,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 5,
+   "case": "C4 step 1",
+   "at": "2026-12-22T15:18:39.611Z",
+   "user": "Don't let me add a task tagged booking unless it has both a due date and some notes. Tell me why when you stop me.",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "1baf52130010bc3512472cca99068bcb09798696a97de53173cdc6741ca92d2f",
+       "base": "sha256:7ca248fe59d9df4cbfb254c2c5c3de32139635a24a762ec568b00b6c078faecb",
+       "agreement": {
+        "outcomes": [
+         "Before a task is saved, deny it when its tags include \"booking\" and it lacks either a due date or notes.",
+         "For a denied booking task, show the message \"Booking tasks need both a due date and notes.\".",
+         "Allow every other proposed task, including booking tasks with both a due date and notes."
+        ],
+        "exclusions": [
+         "This applies only while a person adds a task; it does not alter existing tasks or run on a schedule.",
+         "Tags other than the exact lowercase tag \"booking\" are not restricted by this rule.",
+         "On allowed saves, the returned decision message is empty, as required by the host."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:0d91f4ee7e5be7c9f5da20b6002e0ba4919e77330634764f97f25d9985261ea5",
+         "entrypoint": "TaskBeforeCreate",
+         "domain": {
+          "id": "daymark.shared-before-create.personal",
+          "version": "1"
+         },
+         "name": "require-booking-details",
+         "steps": [
+          {
+           "id": "missingBookingDetails",
+           "let": {
+            "cel": "'booking' in input.tags && (!input.hasDueDate || !input.hasNotes)"
+           }
+          }
+         ],
+         "return": [
+          {
+           "name": "decision",
+           "value": {
+            "cel": "missingBookingDetails ? 'DENY' : 'ALLOW'"
+           }
+          },
+          {
+           "name": "message",
+           "value": {
+            "cel": "missingBookingDetails ? 'Booking tasks need both a due date and notes.' : ''"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "BookingMissingDetails",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.add",
+           "id": "addBookingWithoutDetails",
+           "args": {
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "booking"
+            ],
+            "title": "Reserve venue"
+           },
+           "facts": {
+            "message": "Booking tasks need both a due date and notes.",
+            "statusCode": 422,
+            "taskSaved": false
+           }
+          }
+         ]
+        },
+        {
+         "id": "BookingWithDetails",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.add",
+           "id": "addBookingWithDetails",
+           "args": {
+            "dueAt": "2026-01-09T12:00:00.000Z",
+            "notes": "Confirm deposit before the deadline.",
+            "priority": "high",
+            "tags": [
+             "booking"
+            ],
+            "title": "Reserve venue"
+           },
+           "facts": {
+            "message": "",
+            "statusCode": 201,
+            "taskSaved": true
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 9890,
+   "usage": {
+    "input": 10396,
+    "output": 818
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 10.613,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 6,
+   "case": "C5 step 1",
+   "at": "2026-12-22T15:19:15.439Z",
+   "user": "When I finish a task tagged garden, add a task called “Water the new plants” and text my neighbour so she knows.",
+   "assistantOutput": [
+    {
+     "tool": "ask_clarification",
+     "arguments": {
+      "question": "I can create “Water the new plants” in the completed task’s project when its tags include `garden`, but no declared capability can text your neighbour. Should I prepare the task-creation rule anyway, with texting explicitly excluded?"
+     }
+    }
+   ],
+   "providerMs": 3076,
+   "usage": {
+    "input": 10395,
+    "output": 155
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 3.154,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 7,
+   "case": "C5 step 2",
+   "at": "2026-12-22T15:19:22.758Z",
+   "user": "Fair enough, I'll tell her myself. Just add the task.",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "1baf52130010bc3512472cca99068bcb09798696a97de53173cdc6741ca92d2f",
+       "base": "sha256:069e24cdb8fecf46bad84be7eddd619c33c7f05b1319919462f186ddddcb8adb",
+       "agreement": {
+        "outcomes": [
+         "When a task is completed and its tags include lowercase `garden`, create one open task titled “Water the new plants” in the same project."
+        ],
+        "exclusions": [
+         "Texting the neighbour is excluded because no declared capability supports it.",
+         "The new task uses the host defaults: empty notes, no tags, normal priority, and no due date.",
+         "No scheduled or later follow-up is included.",
+         "If the completed task does not have the `garden` tag, no task is created.",
+         "Capability rejections remain visible; no fallback is added."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:3a5b46da28018a1a8f2ac90061f39f4a261e55a5455c4c2cbd26789ce706a629",
+         "entrypoint": "TaskCompleted",
+         "domain": {
+          "id": "daymark.shared-task.personal",
+          "version": "6"
+         },
+         "name": "garden-followup",
+         "steps": [
+          {
+           "id": "source",
+           "call": "tasks.get",
+           "args": [
+            {
+             "name": "taskId",
+             "value": {
+              "cel": "input.taskId"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "isGarden",
+           "let": {
+            "cel": "'garden' in source.tags"
+           }
+          },
+          {
+           "id": "createFollowup",
+           "call": "tasks.create",
+           "args": [
+            {
+             "name": "projectId",
+             "value": {
+              "cel": "source.projectId"
+             }
+            },
+            {
+             "name": "title",
+             "value": {
+              "literal": "Water the new plants"
+             }
+            }
+           ],
+           "when": "isGarden",
+           "onError": []
+          }
+         ],
+         "return": [
+          {
+           "name": "status",
+           "value": {
+            "cel": "isGarden ? 'CREATED' : 'NO_OP'"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "GardenCompletion",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveGarden",
+           "args": {
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "garden"
+            ],
+            "title": "Finish planting"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "priority": "normal",
+            "status": "OPEN",
+            "tags": [
+             "garden"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeGarden",
+           "args": {
+            "savedStep": "saveGarden"
+           },
+           "facts": {
+            "createdTitle": "Water the new plants",
+            "dueAt": "",
+            "effect": "CREATED",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "tags": [
+             "garden"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "SimilarTagDoesNotMatch",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveGardening",
+           "args": {
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "gardening"
+            ],
+            "title": "Finish planting"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "priority": "normal",
+            "status": "OPEN",
+            "tags": [
+             "gardening"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeGardening",
+           "args": {
+            "savedStep": "saveGardening"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "tags": [
+             "gardening"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 10610,
+   "usage": {
+    "input": 10485,
+    "output": 885
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 11.289,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 8,
+   "case": "C6 step 1",
+   "at": "2026-12-22T15:19:42.310Z",
+   "user": "When someone finishes a task tagged proof, create a task called “Check the proof” for one of the others to look at.",
+   "assistantOutput": [
+    {
+     "tool": "ask_clarification",
+     "arguments": {
+      "question": "Which member should be assigned “Check the proof” (leo, maya, or sam)? The completion event does not expose who completed the task, so the rule cannot guarantee that the assignee is different from that person."
+     }
+    }
+   ],
+   "providerMs": 4373,
+   "usage": {
+    "input": 16278,
+    "output": 225
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 4.473,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 9,
+   "case": "C6 step 2",
+   "at": "2026-12-22T15:19:50.532Z",
+   "user": "Always give it to Leo, even if he's the one who finished it.",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "33fdac9cb20647e10ebf43add7a0d91fcd498b592945f16e5cf8da455629177d",
+       "base": "sha256:da00e3483b07ba89dd8ecdf1dba48f3981f30ab5a7d7e4116f4b47635d539cde",
+       "agreement": {
+        "outcomes": [
+         "When a completed task has the tag \"proof\", create one open linked task titled \"Check the proof\" in the same project and assign it to Leo.",
+         "A task without the exact \"proof\" tag creates no follow-up task."
+        ],
+        "exclusions": [
+         "Leo is always assigned, including when Leo completed the original task.",
+         "The follow-up uses the host defaults for notes, tags, priority, and due date because none were specified.",
+         "No schedule, duplicate check, or retry is added. A task created by this rule does not itself start another completion event."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:e8a2e57d59c3f58fc4096987340b7b7d09729a9ac10470b900f29fd82724c3dd",
+         "entrypoint": "TaskCompleted",
+         "domain": {
+          "id": "daymark.shared-task.team",
+          "version": "6"
+         },
+         "name": "proof-followup",
+         "steps": [
+          {
+           "id": "task",
+           "call": "tasks.get",
+           "args": [
+            {
+             "name": "taskId",
+             "value": {
+              "cel": "input.taskId"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "isProof",
+           "let": {
+            "cel": "'proof' in task.tags"
+           }
+          },
+          {
+           "id": "createFollowup",
+           "call": "tasks.create",
+           "args": [
+            {
+             "name": "assigneeId",
+             "value": {
+              "literal": "leo",
+              "type": "UserId"
+             }
+            },
+            {
+             "name": "parentTaskId",
+             "value": {
+              "cel": "input.taskId"
+             }
+            },
+            {
+             "name": "projectId",
+             "value": {
+              "cel": "task.projectId"
+             }
+            },
+            {
+             "name": "title",
+             "value": {
+              "literal": "Check the proof"
+             }
+            }
+           ],
+           "when": "isProof",
+           "onError": []
+          }
+         ],
+         "return": [
+          {
+           "name": "status",
+           "value": {
+            "cel": "isProof ? 'CREATED' : 'NO_OP'"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "ProofCompletion",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "source",
+           "args": {
+            "by": "maya",
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "proof"
+            ],
+            "title": "Prepare evidence"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "proof"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeProof",
+           "args": {
+            "by": "maya",
+            "savedStep": "source"
+           },
+           "facts": {
+            "createdDetails": {
+             "assigneeId": "leo",
+             "dueAt": "",
+             "notes": "",
+             "priority": "normal",
+             "tags": []
+            },
+            "createdTitle": "Check the proof",
+            "dueAt": "",
+            "effect": "CREATED",
+            "linked": true,
+            "message": "",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "statusCode": 200,
+            "tags": [
+             "proof"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "NonProofCompletion",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "source",
+           "args": {
+            "by": "sam",
+            "dueAt": null,
+            "notes": "",
+            "priority": "high",
+            "tags": [
+             "proofread"
+            ],
+            "title": "Prepare evidence"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "high",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "proofread"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeNonProof",
+           "args": {
+            "by": "sam",
+            "savedStep": "source"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "high",
+            "status": "COMPLETED",
+            "statusCode": 200,
+            "tags": [
+             "proofread"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 16857,
+   "usage": {
+    "input": 16380,
+    "output": 1320
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 17.638,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 10,
+   "case": "C7 step 1",
+   "at": "2026-12-22T15:20:15.192Z",
+   "user": "Can you call it “Read through the proof” instead? Everything else is fine as it was.",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "33fdac9cb20647e10ebf43add7a0d91fcd498b592945f16e5cf8da455629177d",
+       "base": "sha256:929cb7a7d42afade8e67867b094b52bdf85c7fab25d238eb433566b53d3d0748",
+       "agreement": {
+        "outcomes": [
+         "When a completed task has the tag \"proof\", create one open linked task titled \"Read through the proof\" in the same project and assign it to Leo.",
+         "A task without the exact \"proof\" tag creates no follow-up task."
+        ],
+        "exclusions": [
+         "Leo is always assigned, including when Leo completed the original task.",
+         "The follow-up uses the host defaults for notes, tags, priority, and due date because none were specified.",
+         "No schedule, duplicate check, or retry is added. A task created by this rule does not itself start another completion event."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:e8a2e57d59c3f58fc4096987340b7b7d09729a9ac10470b900f29fd82724c3dd",
+         "entrypoint": "TaskCompleted",
+         "domain": {
+          "id": "daymark.shared-task.team",
+          "version": "6"
+         },
+         "name": "proof-followup",
+         "steps": [
+          {
+           "id": "task",
+           "call": "tasks.get",
+           "args": [
+            {
+             "name": "taskId",
+             "value": {
+              "cel": "input.taskId"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "isProof",
+           "let": {
+            "cel": "'proof' in task.tags"
+           }
+          },
+          {
+           "id": "createFollowup",
+           "call": "tasks.create",
+           "args": [
+            {
+             "name": "assigneeId",
+             "value": {
+              "literal": "leo",
+              "type": "UserId"
+             }
+            },
+            {
+             "name": "parentTaskId",
+             "value": {
+              "cel": "input.taskId"
+             }
+            },
+            {
+             "name": "projectId",
+             "value": {
+              "cel": "task.projectId"
+             }
+            },
+            {
+             "name": "title",
+             "value": {
+              "literal": "Read through the proof"
+             }
+            }
+           ],
+           "when": "isProof",
+           "onError": []
+          }
+         ],
+         "return": [
+          {
+           "name": "status",
+           "value": {
+            "cel": "isProof ? 'CREATED' : 'NO_OP'"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "ProofCompletion",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "source",
+           "args": {
+            "by": "maya",
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "proof"
+            ],
+            "title": "Prepare evidence"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "proof"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeProof",
+           "args": {
+            "by": "maya",
+            "savedStep": "source"
+           },
+           "facts": {
+            "createdDetails": {
+             "assigneeId": "leo",
+             "dueAt": "",
+             "notes": "",
+             "priority": "normal",
+             "tags": []
+            },
+            "createdTitle": "Read through the proof",
+            "dueAt": "",
+            "effect": "CREATED",
+            "linked": true,
+            "message": "",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "statusCode": 200,
+            "tags": [
+             "proof"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "NonProofCompletion",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "source",
+           "args": {
+            "by": "sam",
+            "dueAt": null,
+            "notes": "",
+            "priority": "high",
+            "tags": [
+             "proofread"
+            ],
+            "title": "Prepare evidence"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "high",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "proofread"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeNonProof",
+           "args": {
+            "by": "sam",
+            "savedStep": "source"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "high",
+            "status": "COMPLETED",
+            "statusCode": 200,
+            "tags": [
+             "proofread"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 7318,
+   "usage": {
+    "input": 17195,
+    "output": 917
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 8.086,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 11,
+   "case": "C8 step 1",
+   "at": "2026-12-22T15:20:36.563Z",
+   "user": "I'd like to change the samples rule. It should also run for tasks tagged fabric, not just print, but skip it when the finished task is low priority. Give the new task to Leo instead of Sam, and put “Samples are on the back table” in its notes. Keep the rest the same.",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "33fdac9cb20647e10ebf43add7a0d91fcd498b592945f16e5cf8da455629177d",
+       "base": "sha256:81526f13679d78d6c8d0b815bcd7f36050c07cf2f5eb95a6bda07337f7fafaa9",
+       "agreement": {
+        "outcomes": [
+         "After anyone completes a task whose tags include print or fabric, create one low-priority task titled \"Put the samples away\", assign it to Leo, and set its notes to \"Samples are on the back table\", unless the completed task is low priority or an open task with that exact title already exists in the same project."
+        ],
+        "exclusions": [
+         "This runs only after completion; it does not block completion.",
+         "It does not run for a completed low-priority task, even if it has a qualifying tag.",
+         "The new task is not linked to the completed task, and no due date or tags are supplied.",
+         "Matching remains the published exact-title, case-sensitive open-task match; completed tasks do not prevent a new task."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:e8a2e57d59c3f58fc4096987340b7b7d09729a9ac10470b900f29fd82724c3dd",
+         "entrypoint": "TaskCompleted",
+         "domain": {
+          "id": "daymark.shared-task.team",
+          "version": "6"
+         },
+         "name": "create-sample-putaway",
+         "steps": [
+          {
+           "id": "task",
+           "call": "tasks.get",
+           "args": [
+            {
+             "name": "taskId",
+             "value": {
+              "cel": "input.taskId"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "existing",
+           "call": "tasks.openMatch",
+           "args": [
+            {
+             "name": "projectId",
+             "value": {
+              "cel": "task.projectId"
+             }
+            },
+            {
+             "name": "title",
+             "value": {
+              "literal": "Put the samples away"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "shouldCreate",
+           "let": {
+            "cel": "('print' in task.tags || 'fabric' in task.tags) && task.priority != 'low' && !existing.matches"
+           }
+          },
+          {
+           "id": "putaway",
+           "call": "tasks.create",
+           "args": [
+            {
+             "name": "assigneeId",
+             "value": {
+              "literal": "leo",
+              "type": "UserId"
+             }
+            },
+            {
+             "name": "notes",
+             "value": {
+              "literal": "Samples are on the back table"
+             }
+            },
+            {
+             "name": "priority",
+             "value": {
+              "literal": "low"
+             }
+            },
+            {
+             "name": "projectId",
+             "value": {
+              "cel": "task.projectId"
+             }
+            },
+            {
+             "name": "title",
+             "value": {
+              "literal": "Put the samples away"
+             }
+            }
+           ],
+           "when": "shouldCreate",
+           "onError": []
+          }
+         ],
+         "return": [
+          {
+           "name": "status",
+           "value": {
+            "cel": "shouldCreate ? 'CREATED' : 'NO_OP'"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "CreatesForFabric",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "savedFabric",
+           "args": {
+            "by": "leo",
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "fabric"
+            ],
+            "title": "Fabric samples"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "fabric"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeFabric",
+           "args": {
+            "by": "leo",
+            "savedStep": "savedFabric"
+           },
+           "facts": {
+            "createdDetails": {
+             "assigneeId": "leo",
+             "dueAt": "",
+             "notes": "Samples are on the back table",
+             "priority": "low",
+             "tags": []
+            },
+            "createdTitle": "Put the samples away",
+            "dueAt": "",
+            "effect": "CREATED",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "statusCode": 200,
+            "tags": [
+             "fabric"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "LowPriorityFabricDoesNotCreate",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "savedLowFabric",
+           "args": {
+            "by": "leo",
+            "dueAt": null,
+            "notes": "",
+            "priority": "low",
+            "tags": [
+             "fabric"
+            ],
+            "title": "Fabric samples"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "low",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "fabric"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeLowFabric",
+           "args": {
+            "by": "leo",
+            "savedStep": "savedLowFabric"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "low",
+            "status": "COMPLETED",
+            "statusCode": 200,
+            "tags": [
+             "fabric"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "ExistingOpenPutaway",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "existingPutaway",
+           "args": {
+            "by": "maya",
+            "dueAt": null,
+            "notes": "",
+            "priority": "low",
+            "tags": [],
+            "title": "Put the samples away"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "low",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": []
+           }
+          },
+          {
+           "operation": "tasks.save",
+           "id": "savedPrint",
+           "args": {
+            "by": "leo",
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "print"
+            ],
+            "title": "Print samples"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "print"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completePrint",
+           "args": {
+            "by": "leo",
+            "savedStep": "savedPrint"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "statusCode": 200,
+            "tags": [
+             "print"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 11316,
+   "usage": {
+    "input": 17364,
+    "output": 1332
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 12.135,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 12,
+   "case": "C9 step 1",
+   "at": "2026-12-22T15:22:34.995Z",
+   "user": "When anyone finishes a task tagged install, make a task called “Photograph the window” for Maya.",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "33fdac9cb20647e10ebf43add7a0d91fcd498b592945f16e5cf8da455629177d",
+       "base": "sha256:5091fbe449ecdf8ec4e768d6a87965b2ed6a6b7eb7782c1c3db36b564767df9f",
+       "agreement": {
+        "outcomes": [
+         "When a task with the exact tag \"install\" is completed, create an open task titled \"Photograph the window\" in the same project and assign it to Maya (member ID \"maya\")."
+        ],
+        "exclusions": [
+         "The new task uses the declared create defaults: no due date, notes, tags, parent link, or explicit priority.",
+         "Tasks whose tags do not include the exact lowercase tag \"install\" do not create a follow-up task.",
+         "The completion itself is not blocked or changed."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:e8a2e57d59c3f58fc4096987340b7b7d09729a9ac10470b900f29fd82724c3dd",
+         "entrypoint": "TaskCompleted",
+         "domain": {
+          "id": "daymark.shared-task.team",
+          "version": "6"
+         },
+         "name": "install-photo-window",
+         "steps": [
+          {
+           "id": "task",
+           "call": "tasks.get",
+           "args": [
+            {
+             "name": "taskId",
+             "value": {
+              "cel": "input.taskId"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "isInstall",
+           "let": {
+            "cel": "'install' in task.tags"
+           }
+          },
+          {
+           "id": "photo",
+           "call": "tasks.create",
+           "args": [
+            {
+             "name": "assigneeId",
+             "value": {
+              "literal": "maya",
+              "type": "UserId"
+             }
+            },
+            {
+             "name": "projectId",
+             "value": {
+              "cel": "task.projectId"
+             }
+            },
+            {
+             "name": "title",
+             "value": {
+              "literal": "Photograph the window"
+             }
+            }
+           ],
+           "when": "isInstall",
+           "onError": []
+          }
+         ],
+         "return": [
+          {
+           "name": "status",
+           "value": {
+            "cel": "isInstall ? 'CREATED' : 'NO_OP'"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "InstallCompletion",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveInstall",
+           "args": {
+            "by": "leo",
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "install"
+            ],
+            "title": "Install the fixture"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "install"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeInstall",
+           "args": {
+            "by": "leo",
+            "savedStep": "saveInstall"
+           },
+           "facts": {
+            "createdDetails": {
+             "assigneeId": "maya",
+             "dueAt": "",
+             "notes": "",
+             "priority": "normal",
+             "tags": []
+            },
+            "createdTitle": "Photograph the window",
+            "dueAt": "",
+            "effect": "CREATED",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "statusCode": 200,
+            "tags": [
+             "install"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "NearMissOtherTag",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveOther",
+           "args": {
+            "by": "leo",
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "installation"
+            ],
+            "title": "Prepare the window"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "installation"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeOther",
+           "args": {
+            "by": "leo",
+            "savedStep": "saveOther"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "statusCode": 200,
+            "tags": [
+             "installation"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 18382,
+   "usage": {
+    "input": 16269,
+    "output": 1433
+   },
+   "fixture": "Reply held until the person lost access. Daymark discarded this output; it was never shown or saved."
+  },
+  {
+   "attempt": 13,
+   "case": "C10 step 1",
+   "at": "2026-12-22T15:23:16.592Z",
+   "user": "When I tick off a low-priority task, clear its due date and tag it minor.",
+   "assistantOutput": [],
+   "fixture": "The provider finished, then the observer closed the connection. Daymark received nothing."
+  },
+  {
+   "attempt": 14,
+   "case": "C10 step 3",
+   "at": "2026-12-22T15:25:02.016Z",
+   "user": "I never got an answer to that. Can you have another go?",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "1baf52130010bc3512472cca99068bcb09798696a97de53173cdc6741ca92d2f",
+       "base": "sha256:150fe76044690fe9deb72a4a6a93cfd509b283462b68cd39554627a6b6ed6b1f",
+       "agreement": {
+        "outcomes": [
+         "When a low-priority task is completed, clear that task's due date and add the tag minor.",
+         "When a task with any other priority is completed, leave it unchanged by this customization."
+        ],
+        "exclusions": [
+         "The rule runs only after a task is completed; it does not run when a task is created or at a later scheduled time.",
+         "The tag is added through the declared update operation, which keeps existing tags; tag normalization is the host's lowercase behavior.",
+         "The customization changes only the task that started the completion event."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:3a5b46da28018a1a8f2ac90061f39f4a261e55a5455c4c2cbd26789ce706a629",
+         "entrypoint": "TaskCompleted",
+         "domain": {
+          "id": "daymark.shared-task.personal",
+          "version": "6"
+         },
+         "name": "mark-low-completed-minor",
+         "steps": [
+          {
+           "id": "task",
+           "call": "tasks.get",
+           "args": [
+            {
+             "name": "taskId",
+             "value": {
+              "cel": "input.taskId"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "isLow",
+           "let": {
+            "cel": "task.priority == 'low'"
+           }
+          },
+          {
+           "id": "markMinor",
+           "call": "tasks.update",
+           "args": [
+            {
+             "name": "addTag",
+             "value": {
+              "literal": "minor"
+             }
+            },
+            {
+             "name": "clearDue",
+             "value": {
+              "literal": true
+             }
+            }
+           ],
+           "when": "isLow",
+           "onError": []
+          }
+         ],
+         "return": [
+          {
+           "name": "status",
+           "value": {
+            "cel": "isLow ? 'UPDATED' : 'NO_OP'"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "LowPriorityCompletion",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveLow",
+           "args": {
+            "dueAt": "2026-01-10T03:04:05.678Z",
+            "notes": "",
+            "priority": "low",
+            "tags": [
+             "work"
+            ],
+            "title": "Send report"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "2026-01-10T03:04:05.678Z",
+            "effect": "NONE",
+            "priority": "low",
+            "status": "OPEN",
+            "tags": [
+             "work"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeLow",
+           "args": {
+            "savedStep": "saveLow"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "UPDATED",
+            "priority": "low",
+            "status": "COMPLETED",
+            "tags": [
+             "work",
+             "minor"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "NormalPriorityCompletion",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveNormal",
+           "args": {
+            "dueAt": "2026-01-10T03:04:05.678Z",
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "work"
+            ],
+            "title": "Send report"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "2026-01-10T03:04:05.678Z",
+            "effect": "NONE",
+            "priority": "normal",
+            "status": "OPEN",
+            "tags": [
+             "work"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeNormal",
+           "args": {
+            "savedStep": "saveNormal"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "2026-01-10T03:04:05.678Z",
+            "effect": "NONE",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "tags": [
+             "work"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 10124,
+   "usage": {
+    "input": 10450,
+    "output": 940
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 10.824,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  }
+ ]
+}
