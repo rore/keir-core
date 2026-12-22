@@ -373,6 +373,14 @@ The user approved a separate, versioned [host semantics](../../docs/specs/host-s
 
 **Finding while testing the relationships:** When a Daymark Team rule fails to create its linked task, a completion rule that looks up that task cannot get an answer, so the original task stays open. Daymark's semantics now say so.
 
+**Development runs with the semantics documents:** Real `gpt-5.6-terra` runs through Studio, not acceptance.
+
+- **Inventory host:** The two-rule mini-app and its revision ran correctly on the Java host. The proposal said that a lot whose mark fails may not be blocked.
+- **Inventory host without its relationship:** The assistant named the missing link and refused to promise the block.
+- **Daymark sign-off:** The three-rule process worked for contract tasks, and an ordinary task completed normally.
+
+These runs led to two general corrections. An observation can now be declared as either empty or complete, because the assistant had left one field out of an expected result and failed its own check. The skill now asks for the consequence of a failed write, not only that it stays visible.
+
 ### Cutover obligations found during discovery
 
 | Existing surface | Preserve and verify before removing generation |

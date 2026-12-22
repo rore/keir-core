@@ -64,6 +64,17 @@ test('an object without required fields accepts its empty choice in every positi
   assert.equal(readCandidate({ candidate: value }, scope).problem.expected, 'at least one expected fact');
 });
 
+test('an object declared as empty or complete cannot be sent half filled', () => {
+  const details = { anyOf: [record({}), record({ note: { type: 'string' }, owner: { type: 'string' } })], description: 'What was made.' };
+  const scope = { initial: record({}), operations: [{ id: 'note', input: record({}), observation: record({ details }) }] };
+  const row = prepareCandidateTool(scope).parameters.properties.candidate.properties.cases.items.properties.actions.items.anyOf[0];
+  assert.deepEqual(row.properties.facts.properties.details.anyOf[1].required, ['note', 'owner']);
+  const facts = value => readCandidate({ candidate: { ...wire(), cases: [{ id: 'one', initial: {},
+    actions: [{ id: 'first', operation: 'note', args: {}, facts: { details: value } }] }] } }, scope).candidate.cases[0].expected[0].facts;
+  assert.deepEqual(facts(null), { details: {} });
+  assert.deepEqual(facts({ note: 'a', owner: 'b' }), { details: { note: 'a', owner: 'b' } });
+});
+
 test('each malformed part is reported at its location', () => {
   for (const [mutate, path] of [
     [value => value.target = 'foreign', '/candidate'],

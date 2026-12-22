@@ -34,7 +34,16 @@ const typeOf = value => value === null ? 'null' : typeof value;
 
 // Restates a declared case schema in the closed subset a provider can enforce, or returns null when it cannot.
 // An optional field becomes a nullable one, and read() drops it again. The host still validates the full schema.
+// `anyOf` is supported for one case: an object that is either empty or complete.
+const closedEmpty = value => record(value) && value.type === 'object' && value.additionalProperties === false
+  && Object.keys(value.properties ?? {}).length === 0;
 function enforced(schema) {
+  if (record(schema) && Array.isArray(schema.anyOf)) {
+    const { anyOf, description, ...rest } = schema, filled = anyOf.find(value => !closedEmpty(value)), part = enforced(filled);
+    if (Object.keys(rest).length || anyOf.length !== 2 || !anyOf.some(closedEmpty) || filled?.type !== 'object' || !part) return null;
+    return { schema: { anyOf: [{ type: 'null', description: 'An empty object: no field applies.' }, part.schema],
+      ...(typeof description === 'string' && { description }) }, read: value => value === null ? {} : part.read(value) };
+  }
   if (!record(schema) || Object.keys(schema).some(key => !keywords.includes(key))) return null;
   const same = value => value, described = typeof schema.description === 'string' ? { description: schema.description } : {};
   const values = Object.hasOwn(schema, 'const') ? [schema.const] : schema.enum;
