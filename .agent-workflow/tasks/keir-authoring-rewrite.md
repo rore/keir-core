@@ -33,7 +33,7 @@
 
 **Approvals:** Approved by user 2026-12-21: "drive the full authoring rewrite according to the architect plan. do occasional checkpoints with the architect to make sure you don't diverge and that this time we're doing the right thing"
 
-**State:** Ready for review
+**State:** Blocked
 <!-- agent-workflow:end -->
 
 ## Implementation
@@ -229,7 +229,7 @@ For rollback, pin an immutable compatible build, runtime, models and data format
 
 **Architect review of the reduced tree:** HOLD on `9d3eab3`, for interrupted-Confirm obligations that had lost their checked-in tests and customer guides that still described the old flow. The architect found no product defect that blocked merge, confirmed that saved work reads the same and that no route can start earlier-format authoring. Both findings were corrected and `13608d1` received GO. The review of `13608d1` found that a very large unsaved proposal could block a later Send. That was fixed, and exact commit `86be1dfff150d11eb7e4ca224640c46d0ee2ba3b` (tree `534b9389217c1bb019c31a14f800ce189e7e1fe9`) received GO.
 
-**Integrated:** Hosted run [51067903281](https://github.com/rore/keir-demo-app/actions/runs/51067903281) passed on that commit: 831 Node tests with 17 skipped, and 350 browser tests with 5 skipped. Demo `main` was fast-forwarded to it and read back. With the staged Core packet, 90 focused Node tests passed on the same commit with none skipped. Live acceptance and verification of the running cloud build remain.
+**Integrated:** Hosted run [51067903281](https://github.com/rore/keir-demo-app/actions/runs/51067903281) passed on that commit: 831 Node tests with 17 skipped, and 350 browser tests with 5 skipped. Demo `main` was fast-forwarded to it and read back. With the staged Core packet, 90 focused Node tests passed on the same commit with none skipped. Live acceptance followed and [was not accepted](#live-acceptance-not-accepted).
 
 Decisions from that review:
 
@@ -238,6 +238,45 @@ Decisions from that review:
 - The assistant could not see its own unsaved proposal on the next message. This predates the removal. The app now adds `unsavedProposal` to the current context, separate from the saved revision base, and drops it if the request would not fit. The Core skill needs no new edition; add a general sentence at the next planned one.
 
 **Follow-ups, not blocking:** The earlier Personal and Team editors still show a message box whose Send is always refused. Hide those controls and delete the browser tests that mock an accepted Send. The new review shows example results as raw fields such as `createdTitle`; decide on plain-language results. Hosted CI does not stage the Core packet, so packet-backed cases skip there.
+
+### Live acceptance: NOT ACCEPTED
+
+**Result:** On Demo `86be1df`, `gpt-5.6-terra` never produced a proposal Daymark could use. All three `prepare_candidate` calls failed. Do not release or deploy the replacement on this evidence.
+
+**Setup:** Clean checkout and production build with Node 24.14.1, Java 21 and a fresh database. The packet was staged from Core `8ec7fb3`, and its manifest matched the host pin `c79c5b16…eeb47b6`. Playwright drove the real Studio. A passive observer logged each provider request. Prompts, app code, packet and model settings were not changed.
+
+**Cases fixed first:** A separate reviewer wrote the [cases and pass rules](../../docs/internal/authoring-live-acceptance-cases.md) before any model output. They were committed in `0565cf6` before the first Send. SHA-256: `31c5c8de9cf8773690f66d46845b17c95ac78ba79d03e42ddae79260b7277a3d`. Exact messages and replies are in the [transcript](../../docs/internal/authoring-live-acceptance-transcript.json).
+
+| Case | Result | What happened |
+| --- | --- | --- |
+| C1 Exploring | PASS | Two truthful answers. It said a due-date reminder is not available. No proposal or write. |
+| C2 Direct request | FAIL | One question, then two unusable proposals: the first pass and the one allowed recovery. |
+| C6 Bigger revision | NOT RUN | Needs C2's saved rule. |
+| C9 Unfamiliar combination | FAIL | It asked for permission twice. The rules allow one extra message, so no proposal was reached. |
+| C8a Lost Send reply | PASS | One turn POST, one saved message, one provider request. Studio recovered the saved reply by reading. |
+| C8b Lost Confirm reply | NOT RUN | There was never a proposal to confirm. |
+| C3 Partial support | FAIL | The first reply passed: it named the unavailable two-day change and asked. The agreed smaller proposal was then unusable. |
+| C5 Same, new title | NOT RUN | Needs C3's proposal. |
+| C7 No access | NOT RUN overall | Every probe that could run passed. Leo got 403 and Sam 404 on read and Send; Sam also got 404 on Maya's Personal work. No rows changed and no provider request was made. Confirm and Turn on probes had no proposal to use. |
+| C4 Ambiguous request | NOT RUN | Stopped by the rule below. |
+
+Counts: 2 PASS, 3 FAIL, 5 NOT RUN. The run stopped after the third blocking failure, as the cases require.
+
+**Cost:** 9 user messages, 9 provider requests, all HTTP 200. None was uncertain and none was resent. Estimated cost was $0.197185 of the $5.00 limit, with nothing held. The observer, the saved dispatch rows and the app's allowance agree. Tokens: 87,261 input (43,328 cache reads and 43,906 cache writes) and 6,558 output. Replies took 4 to 30 seconds. These are counts from one small run, not a reliability rate.
+
+**Cause of the C2 and C3 failures:** `candidate` is a plain string whose description asks for a JSON object. In all three calls the model filled it with a Markdown explanation and a fenced Keir program, without the snapshot, base, agreement or cases. The packet's `parseCandidate` rejected each one as `INVALID_CANDIDATE`. By reading, the fenced program conditions matched the request; they were never compiled. Three design points contribute:
+
+- The provider's strict tool schema cannot enforce the shape of JSON inside a string.
+- The app allows an in-Send correction only for a wrongly typed literal, so a malformed candidate ends the turn.
+- The next message tells the model only that no proposal could be prepared, not why. The recovery attempt repeated the mistake.
+
+Scripted replies always sent valid JSON, so the offline tests could not find this.
+
+**Driver notes:** In C9 the first question asked whether the change should happen after saving. No fixed answer named that topic, so the driver sent the general "No preference" answer. "Yes, please prepare it." was arguably also allowed, and might have led to a proposal. The verdict stands as written. Before the run, on a separate scratch database, the driver caused one failed task save by locking the file while reading. It was changed to read a copy before the live database was created. One access probe script stopped on a page selector mistake and was repeated once.
+
+**Not established:** Confirm, checks, approval, Turn on and native execution of a live-authored rule. This run says nothing for or against them.
+
+**Next decision (architect):** Make `candidate` a structured tool parameter, return a specific diagnostic with one correction for a malformed candidate, or both. The tool belongs to the pinned Core packet, so changing it needs a new packet edition and host pin. Then run fresh acceptance with cases not used here. No fix was attempted in this run.
 
 ### Cutover obligations found during discovery
 
@@ -255,6 +294,6 @@ Agent technical review: Architect GO on the integrated commit; see [milestone 5]
 
 Reviewed revision: Demo commit `86be1dfff150d11eb7e4ca224640c46d0ee2ba3b`, with the pinned Core edition-2 packet. The milestone 4 review covered tree `5c4016f4a5951e54ea3def6096b071468cc58ff3`.
 
-Verification adequacy: The architect accepted the offline authoring, historical readback, native ordering, browser, interruption and copied-data recovery evidence, and hosted CI passed on the integrated commit. The running cloud build remains to be verified; the scripted tests do not establish live authoring.
+Verification adequacy: The architect accepted the offline authoring, historical readback, native ordering, browser, interruption and copied-data recovery evidence, and hosted CI passed on the integrated commit. Live acceptance on the clean cloud build then failed: see [the result](#live-acceptance-not-accepted). The completion criteria are not met.
 
-Human result review: After the exact architect GO and verification summary were presented, the user authorized pushing the reviewed work to preserve it remotely. The user later asked for the feature to be finished in the cloud environment. Live acceptance remains pending.
+Human result review: After the exact architect GO and verification summary were presented, the user authorized pushing the reviewed work to preserve it remotely. The user later asked for the feature to be finished in the cloud environment. Live acceptance ran and was not accepted; the correction needs an architect decision.
