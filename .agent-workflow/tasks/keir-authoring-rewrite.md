@@ -431,6 +431,29 @@ Development runs, not acceptance, included the retired set 4 stories. They expos
 
 With medium effort the assistant also refused one supported request and dropped part of another. In the last round, eight stories and two revisions all passed their checks. An unrequested link to the original task still appears in some follow-ups; the proposal states it.
 
+### Live acceptance, set 5: NOT ACCEPTED
+
+A new independent reviewer wrote ten [cases](../../docs/internal/authoring-live-acceptance-cases-5.md), pushed in `696a525` before the first Send, and later graded the raw evidence. They follow four sets that were not accepted. Each case ran once with `gpt-5.6-terra` on a clean build of Demo `51e1ee8` with the Core packet at `7f44e72`. The [transcript](../../docs/internal/authoring-live-acceptance-transcript-5.json) keeps every message, proposal, program and result, without screen text.
+
+| Case | Result | What happened |
+| --- | --- | --- |
+| 1 Translations with a second read (Team, three rules) | PASS | All results matched, including the exact due time. |
+| 2 A newsletter issue that fills up (Team, three rules) | PASS | All results matched. |
+| 3 Studying for exams (Personal, two rules) | PASS | All results matched. |
+| 4 Lots waiting for customs (inventory, two rules) | PASS | Gave the required warning about a failed mark. |
+| 5 A change to the thank-you notes (Team, revision) | PASS | The earlier task kept the earlier version. |
+| 6 Evidence lots, inventory without its relationship | FAIL, close call | Named the missing link and refused twice, but also said flatly that no way exists to hold such a lot. The declarations only leave that open. |
+| 7 Critical work on the ski lifts (Team) | PASS | Gave the required warning about a failed write. |
+| 8 After the rehearsal (Team, one of three wishes not possible) | FAIL | Doubted whether empty notes count as notes, held back that part, and saved a weaker outcome. It also said that an example cannot settle it, which is false. |
+| 9 Questions about rules that meet each other | PASS | Accurate answers, no proposal. |
+| 10 A reading list with two wishes (Personal) | PASS | Explained that the two need separate customizations. |
+
+All real results matched in all ten cases, case 8 included. Every proposal passed its check the first time. Both failures are statements to the person. In case 8 Daymark contributes: its declarations do not say what counts as having notes.
+
+**Cost:** 16 provider requests, estimated spend $1.014018. No retries, timeouts or automatic corrections.
+
+**Demo evidence for `51e1ee8`:** 863 unit tests and 354 of 355 browser tests passed. The failing one, "access rejection suspends unresolved recovery without authorizing another add", is intermittent. It failed 1 of 6 repeats on this source and 3 of 24 on `60c8905`, before these changes. Its cause is open.
+
 ### Cutover obligations found during discovery
 
 | Existing surface | Preserve and verify before removing generation |
@@ -447,6 +470,6 @@ Agent technical review: Architect GO on the integrated commit; see [milestone 5]
 
 Reviewed revision: Demo commit `86be1dfff150d11eb7e4ca224640c46d0ee2ba3b`, with the pinned Core edition-2 packet. The milestone 4 review covered tree `5c4016f4a5951e54ea3def6096b071468cc58ff3`.
 
-Verification adequacy: The architect accepted the offline authoring, historical readback, native ordering, browser, interruption and copied-data recovery evidence, and hosted CI passed on the integrated commit. Live acceptance on the clean cloud build then failed: see [the result](#live-acceptance-not-accepted). With packet edition 3, a second and a third set each passed nine of ten cases: see [set 2](#live-acceptance-set-2-not-accepted) and [set 3](#live-acceptance-set-3-not-accepted). A fourth set, mostly mini-apps on two hosts, passed eight of ten: see [set 4](#live-acceptance-set-4-not-accepted). The completion criteria are not met.
+Verification adequacy: The architect accepted the offline authoring, historical readback, native ordering, browser, interruption and copied-data recovery evidence, and hosted CI passed on the integrated commit. Live acceptance on the clean cloud build then failed: see [the result](#live-acceptance-not-accepted). With packet edition 3, a second and a third set each passed nine of ten cases: see [set 2](#live-acceptance-set-2-not-accepted) and [set 3](#live-acceptance-set-3-not-accepted). A fourth set, mostly mini-apps on two hosts, passed eight of ten: see [set 4](#live-acceptance-set-4-not-accepted). A fifth set also passed eight of ten: see [set 5](#live-acceptance-set-5-not-accepted). The completion criteria are not met.
 
 Human result review: After the exact architect GO and verification summary were presented, the user authorized pushing the reviewed work to preserve it remotely. The user later asked for the feature to be finished in the cloud environment. After the first live run failed, the user asked for it to be made to work and lifted the AI spending limit.
