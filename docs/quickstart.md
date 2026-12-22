@@ -1,12 +1,12 @@
-# Run your first rule
+# Getting started with Keir
 
-You'll run a rule that creates a follow-up when a task is completed. Then you'll change it. It takes about ten minutes.
+Run an extension that creates a follow-up whenever someone completes a task in one project. Then change it and compile your version.
 
 **You need:**
 
 - a copy of this repository
 - Node.js 24, which includes npm
-- JDK 21, for changing the rule or running it in Java
+- JDK 21, for changing the extension or running it in Java
 
 Run every command from the top folder of the repository. The first run downloads some packages.
 
@@ -33,18 +33,17 @@ task2 NO_OP -
 task3 UNCERTAIN UNKNOWN
 ```
 
-The first word is the rule's result, and the second says what happened to the write. Three tasks were completed:
+The first word is the extension's result, and the second says what happened to the write. Three tasks were completed:
 
-- **task1** is in the chosen project, so the rule created a follow-up.
+- **task1** is in the chosen project, so the extension created a follow-up.
 - **task2** is in another project, so nothing happened.
 - **task3** shows a lost connection. The follow-up may or may not have been created, and Keir says so instead of guessing.
 
 This example uses a pretend task app, so nothing real is saved.
 
-<a id="change-the-extension-and-compile-it"></a>
-## Change the rule and compile it
+## Change the extension and compile it
 
-Here is the rule: [source.yaml](../examples/node-host/follow-up/source.yaml). [Inside Keir](inside-keir.md#2-the-source-the-rule-itself) explains it line by line.
+Here is the extension: [source.yaml](../examples/node-host/follow-up/source.yaml). [Inside Keir](inside-keir.md#2-the-source-the-extension-itself) explains it line by line.
 
 1. Copy it:
 
@@ -55,7 +54,7 @@ Here is the rule: [source.yaml](../examples/node-host/follow-up/source.yaml). [I
 
 2. Open the copy and change `Follow up` to `Review launch task`.
 
-3. Build the compiler, compile your rule and run it:
+3. Build the compiler, compile your extension and run it:
 
    ```sh
    MAVEN_USER_HOME="$PWD/.tools/maven" ./mvnw -Dmaven.repo.local=.tools/maven/repository -pl compiler-java -am -DskipTests package &&
@@ -90,12 +89,12 @@ task1 CREATED CONFIRMED | Review launch task
 
 If you make a mistake, the compiler tells you what's wrong and nothing runs. Try it: change `tasks.create` to `tasks.delete`.
 
-**That's it.** You've changed a rule, and Keir checked it and ran it.
+You've now changed an extension, compiled it and run it.
 
 <a id="run-in-java"></a>
 ## Optional: run it in Java
 
-The same compiled rule runs in Java. You need JDK 21.
+The same compiled extension runs in Java. You need JDK 21.
 
 ```sh
 MAVEN_USER_HOME="$PWD/.tools/maven" ./mvnw -Dmaven.repo.local=.tools/maven/repository -pl runtime-java -am -Dmaven.test.skip=true package org.apache.maven.plugins:maven-dependency-plugin:3.11.0:copy-dependencies -DincludeScope=runtime
@@ -114,12 +113,12 @@ java -cp 'runtime-java/target/keir-runtime-java-0.1.0-SNAPSHOT.jar;runtime-java/
 
 </details>
 
-It prints the same three lines. To run your changed rule, add `.tools/follow-up/artifact.json` to the end of the last command.
+It prints the same three lines. To run your changed extension, add `.tools/follow-up/artifact.json` to the end of the last command.
 
 <a id="try-a-pre-operation-decision"></a>
-## Optional: a rule that runs before saving
+## Optional: try a pre-operation decision
 
-This rule decides whether something may be saved. Here are its [source](../examples/node-host/pre-operation/source.yaml) and [model](../examples/node-host/pre-operation/dcm.json).
+This extension checks an operation before the application saves it, and returns ALLOW or DENY. Here are its [source](../examples/node-host/pre-operation/source.yaml) and [model](../examples/node-host/pre-operation/dcm.json).
 
 ```sh
 node examples/node-host/pre-operation/run.mjs
@@ -134,8 +133,8 @@ unavailable BLOCKED | native attempts=0
 ```
 
 - **allow:** the app may go on to its own checks and save.
-- **deny:** the rule said no and gave a reason.
-- **unavailable:** the rule couldn't read what it needed, so the app didn't save.
+- **deny:** the extension said no and gave a reason.
+- **unavailable:** the extension couldn't read what it needed, so the app didn't save.
 
 <details>
 <summary>Run it in Java</summary>
@@ -153,6 +152,6 @@ In PowerShell, replace the `:` between the two paths with `;`.
 ## Next
 
 - [Look inside Keir](inside-keir.md) to understand what just happened.
-- [Install Keir](installation.md) in your own project.
-- [Add Keir to your app](embedding.md).
+- [Install the packages](installation.md) in your own project.
+- [Embed Keir](embedding.md) in your application.
 - [See all examples](../examples/README.md).

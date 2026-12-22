@@ -1,77 +1,98 @@
-# What rules can do
+# Keir rules by example
 
-Here are five kinds of rules, in plain words. The apps are made up, except Daymark, which is [the demo app](guided-tour.md).
+An extension is a custom rule in an application. Keir's language lets it combine inputs, conditions and calls to operations the app exposes. The app supplies its business data and actions, plus any AI assistant and review screens.
 
-The examples show the logic, not the Keir language. To see a real rule, read [Inside Keir](inside-keir.md).
+These are **logic sketches, not Keir syntax**. The booking, support, expense and quoting apps are made up. Daymark is a real **task-management demo app**; its tasks belong to Daymark, not to Keir.
 
-## 1. Check something before it's saved
+## 1. Choose an answer from input
 
-A booking app wants to stop guest bookings in some rooms.
+A booking app supplies whether a room permits guest bookings.
 
 ```text
 Before a guest booking is saved:
-  if the room allows guests:  allow it
-  otherwise:                  block it and say "Choose a room that allows guests"
+
+  allowed ← room permits guest bookings
+
+  IF allowed:
+    ALLOW continuation
+  ELSE:
+    DENY with "Choose a room that allows guests"
 ```
 
-The rule only decides. The app still checks permissions and saves the booking.
+**Shows:** name a yes/no value and use it to choose a decision and message. No service call is needed here. ALLOW lets the app continue its own checks; the app still handles permissions, availability and saving the reservation.
 
-## 2. Look something up first
+## 2. Use an operation's returned value
 
-A support app accepts priority requests only from some customers.
+A support app could expose its customer-plan lookup before accepting a priority request.
 
 ```text
-Before a priority request is saved:
-  look up the customer's plan
-  if the plan includes priority support:  allow it
-  otherwise:                              block it and say "Priority support is not included"
+plan ← READ the customer's plan from the app
+
+IF plan includes priority support:
+  ALLOW the priority request
+ELSE:
+  DENY with "Priority support is not included"
 ```
 
-If the lookup fails, the request is blocked. The rule never guesses.
+**Shows:** an earlier operation's result can supply a value for a later condition. This read always runs, so its successful result is available afterward. A failed required lookup blocks continuation instead of producing an ALLOW.
 
-## 3. Do something afterwards
+## 3. Call an operation only when needed
 
-Daymark adds a follow-up when a task is finished.
+Daymark exposes task completion and its task-reading and creation services.
 
 ```text
-After a task is completed:
-  read the task
-  if it's tagged "ready":  create a follow-up task
+After Daymark saves a task completion:
+
+  task ← READ the triggering task from Daymark
+  makeFollowup ← task is completed in the selected project
+
+  CREATE a follow-up task ONLY WHEN makeFollowup
 ```
 
-The completed task is already saved. If creating the follow-up fails, the completion stays.
+**Shows:** save a condition, then use it to control whether an operation runs. A false condition skips creation. This sketch does not use the creation's returned value. The original completion is already saved; failure to create the follow-up does not undo it. The [Daymark walkthrough](guided-tour.md) shows this implemented demo flow.
 
-## 4. Look something up only when needed
+## 4. Use the result of a conditional lookup
 
-An expense app needs a manager's approval for some claims.
+An expense app could supply a yes/no fact saying whether a claim needs an approval check, plus a lookup returning one of two approval statuses: "approved" or "not approved".
 
 ```text
-Before a claim is saved:
-  if the claim needs approval:
-    look up the approval
-    if it isn't approved:  block it and say "Manager approval is required"
-  otherwise:  allow it, without any lookup
+needsCheck ← claim needs an approval check
+
+approval ← LOOK UP employee approval
+           ONLY WHEN needsCheck
+
+Decision:
+  IF needsCheck:
+    IF approval.status is "not approved":
+      DENY with "Manager approval is required"
+    ELSE:
+      ALLOW continuation
+  ELSE:
+    ALLOW continuation without reading approval
 ```
 
-## 5. Calculate
+**Shows:** use the result of a lookup that doesn't always run. The same condition, `needsCheck`, controls both the lookup and the decision, so the compiler can tell that the result is always there when it's read.
 
-A quoting app applies a discount.
+If the lookup runs but fails, the app blocks continuation. It never falls through to ALLOW.
+
+## 5. Apply a percentage with explicit rounding
+
+A quoting app supplies an amount and a discount rate. This needs Core 0.5.0 or later.
 
 ```text
-100 with 7.5% off = 92.5
+subtotal ← 199.95
+discountRate ← 0.075 (7.5%)
+amount ← subtotal × (1 − discountRate)
+amount ← round to two decimal places, ties to even
+Result: 184.95
 ```
 
-Keir calculates decimals exactly and rounds the way the rule says. This needs Core 0.5.0 or later. [See this example](../examples/numeric/README.md) (it needs some setup).
+**Shows:** exact Decimal arithmetic and a chosen rounding rule, not binary floating-point or silent rounding. Currencies, units and accounting policy belong to the app. See the [stock and quote examples](../examples/numeric/README.md).
 
-## What rules can't do
+## From a sketch to a running extension
 
-Limits keep rules safe and predictable:
+The app's assistant can help draft the extension. Keir compiles it against the app's declared capabilities. The app supplies example inputs and simulated service responses for review, records approval and controls activation. Keir then runs the compiled version through the app's services without another AI request. 
 
-- They use only what the app offers. There is no internet access and no other code.
-- They have no loops, and they're short: up to 8 steps, with up to 4 calls to the app.
-- A rule that runs before saving can only allow or block. It can't change anything.
-- A rule that runs afterwards can make one change at most.
+Before-save decisions are read-only. An extension responding after an event may contain at most one call that can change data. The app still enforces permissions and current business facts when saving, and checks uncertain outcomes before retrying.
 
-## Next
-
-[See a rule in a real app](guided-tour.md) · [Run your first rule](quickstart.md) · [Look inside Keir](inside-keir.md)
+Next: [follow the guided tour](guided-tour.md), [run and change an extension](quickstart.md), or [look inside Keir](inside-keir.md).

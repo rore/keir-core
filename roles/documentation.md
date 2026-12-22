@@ -26,3 +26,14 @@ Link down a level for detail instead of adding it to the page. For all levels:
 - Keep hashes, commit IDs, test counts and review history out of levels 1 and 2. They belong in release and provenance records.
 - Move alternative commands, such as PowerShell, into a collapsed section.
 - Before publishing, ask what can be removed.
+
+## Messaging
+
+The Core [README](../README.md) defines how Keir is described. The owner has restored it twice after rewrites changed it.
+
+- Do not change the README's message, its diagrams or its terms without the owner's approval. Simplifying a page means changing its structure, length and sentences, not what it says Keir is.
+- Keir is a **language, compiler and runtime for AI-assisted application customization**. Do not reduce it to a tool for adding rules, automations or settings.
+- Business users describe behavior. AI composes **extensions** from the building blocks that the application exposes. The application keeps authority.
+- Say "extension" for what Keir compiles and runs. Daymark's own screens may say "customization" or "rule".
+- Keir is not tied to a domain. Tasks belong to Daymark, the demo.
+- Read the README and the page's current text before editing it.

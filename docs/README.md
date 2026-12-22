@@ -1,42 +1,39 @@
 # Keir documentation
 
-Start at the top. Go further down only when you need more detail.
+The pages are in four levels. Start at the top, and go deeper when you need more detail.
 
-## 1. Get the idea
+## 1. Understand what Keir is
 
-No technical background needed.
+- [What Keir is and how it works](../README.md)
+- [Guided tour](guided-tour.md): follow a request until it's a running extension
+- [Keir rules by example](customizations.md): what extensions can express
 
-- [How Keir works](guided-tour.md): one rule, from request to result.
-- [What rules can do](customizations.md): five examples in plain words.
+## 2. Build with Keir
 
-## 2. Try it and use it
+- [Getting started](quickstart.md): run and change an extension
+- [Install the packages](installation.md) in your application
+- [Embed Keir](embedding.md): connect your application's data and operations
+- [Build an authoring assistant](agents/README.md)
 
-For developers.
+## 3. Look inside
 
-- [Run your first rule](quickstart.md)
-- [Install Keir](installation.md) in your own project
-- [Add Keir to your app](embedding.md)
-- [Build an AI assistant that writes rules](agents/README.md)
-
-## 3. Understand how it works
-
-Start with [Inside Keir](inside-keir.md). It explains the model, the language, the compiler and the runtime, using one real rule. It's the best way into the reference below.
+- [Inside Keir](inside-keir.md): the model, the language, the compiler and the runtime, followed through one real extension
 
 ## 4. Look up exact behavior
 
-The [specification](specs/README.md) is precise and complete. It's meant for looking things up, not for reading from start to finish.
+The [Keir specification](specs/README.md) is the complete technical reference.
 
-| I need the exact rules for… | Read |
+| Question | Reference |
 | --- | --- |
-| Writing a rule | [Language](specs/language.md) |
-| Expressions, lists and time | [Expressions](specs/workflow-expressions.md) |
-| Describing what an app offers | [Model](specs/domain-model.md) |
-| What the compiler checks and produces, and which versions fit together | [Compiler](specs/compiler-artifact.md) |
-| Running a rule, limits and failures | [Runtime](specs/runtime.md) |
-| Calling Keir from Java or Node.js | [API](specs/host-model-binding.md) |
-| Rules that run before something is saved | [Decisions before saving](specs/pre-operation-decisions.md) |
-| File formats | [JSON schemas](../schemas/) |
+| What can an extension say? | [Language](specs/language.md) |
+| How do expressions, lists and time behave? | [Expressions](specs/workflow-expressions.md) |
+| What can an application expose? | [Application model](specs/domain-model.md) |
+| What does the compiler check and produce, and which versions work together? | [Compiler and artifacts](specs/compiler-artifact.md) |
+| What happens during execution, failure or timeout? | [Runtime](specs/runtime.md) |
+| How does an application call Keir? | [Java and Node.js API](specs/host-model-binding.md) |
+| How does an extension check an operation before it's saved? | [Pre-operation decisions](specs/pre-operation-decisions.md) |
+| What do the files look like? | [JSON schemas](../schemas/) |
 
-## For people working on Keir
+## For contributors
 
-[Contributing](../CONTRIBUTING.md) · [Roadmap](../roadmap/scope.md) · [Release records](releases/) · [Design notes and history](internal/README.md)
+[Contributing](../CONTRIBUTING.md) · [Roadmap](../roadmap/scope.md) · [Release records](releases/) · [Engineering records](internal/README.md)

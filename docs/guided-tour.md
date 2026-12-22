@@ -1,51 +1,48 @@
-# How Keir works
+<a id="how-keir-works"></a>
+# How Keir works: a guided tour
 
-Keir lets people add their own rules to an app, safely, by asking for them in plain language.
+Follow one request from a user's words to a running extension.
 
-This page follows one rule from request to result. The screenshots show [Daymark](https://github.com/rore/keir-demo-app), a small task app built to demonstrate Keir.
+The screens show [Daymark](https://github.com/rore/keir-demo-app), a task-management demo built with Keir. Daymark supplies the assistant, the screens, the approval flow and the task services. Keir supplies the language, the compiler and the runtime.
 
-## 1. Someone asks for a rule
-
-Maya wants a reminder to follow up on finished work. She types:
+## 1. A user describes the behavior
 
 > When I complete a task tagged ready, create a task titled Follow up in the same project.
 
-An AI assistant writes the rule in the Keir language. It can only use what the app offers. Here, that includes reading a task and creating one.
+An AI assistant turns the request into an extension, written in the Keir language. It composes the extension from the data and operations that the application exposes. Here, those include reading a task and creating one.
 
-Then **Keir's compiler checks the rule**. If the rule uses something the app doesn't offer, it is rejected.
+Keir's compiler checks the extension against the application's model. Only an extension that compiles can go further.
 
-![The proposal says what the rule does and what it leaves alone.](images/daymark-walkthrough/01-proposal.png)
+![Daymark's proposal: the agreed behavior, what stays outside it, and a Confirm and check button.](images/daymark-walkthrough/01-proposal.png)
 
-## 2. The app tries it out
+*The application presents the proposed behavior in terms the user can review.*
 
-The app runs the rule on made-up tasks and compares the results with what Maya expects. Her real tasks aren't touched.
+## 2. The application tests it
+
+The application runs the compiled extension on example data and compares the results with what was expected. The examples include cases where the extension should do nothing. The user's real tasks aren't touched.
 
 <a id="run-the-approved-rule"></a>
-## 3. Maya decides
+## 3. The user approves it, then turns it on
 
-She approves the rule, then turns it on. These are separate steps, so nothing starts running by accident.
+Approval covers this exact compiled extension. Any change means new checks and a new approval.
 
-![The approved rule, still off, with a Turn on button.](images/daymark-walkthrough/03-approved.png)
+Turning it on is a separate decision.
 
-## 4. The rule runs
+![The approved extension, still off, with a separate Turn on button.](images/daymark-walkthrough/03-approved.png)
 
-Maya completes a task tagged **ready**. **Keir's runtime runs the rule**, and the rule asks the app to create the follow-up. The app checks that Maya is allowed to do that, then saves the task.
+## 4. It runs inside the application
 
-No AI is involved at this point. The rule does the same thing every time.
+When a matching task is completed, the application calls the Keir runtime with the activated extension. The extension asks for a follow-up task. The application's own task service checks permissions and creates it.
+
+No AI request is made while it runs.
 
 ![The completed task shows that it created Follow up, which is now in the task list.](images/daymark-walkthrough/04-runtime.png)
 
-## Who does what
-
-| | |
-| --- | --- |
-| **The AI assistant** | Writes the rule. |
-| **Keir** | Checks the rule and runs it. |
-| **The app** | Decides what rules may do, checks permissions, and saves the data. |
-| **The person** | Decides what they want, and when to turn it on. |
+*Follow up is an ordinary saved task that the user can open and edit.*
 
 ## Next
 
-- [Run a small example yourself](quickstart.md)
-- [See more rules](customizations.md)
-- [Add Keir to your app](embedding.md)
+- [Run and change a small extension](quickstart.md).
+- [See what extensions can express](customizations.md).
+- [Look inside Keir](inside-keir.md): the model, the language, the compiler and the runtime.
+- [Embed Keir](embedding.md) to connect your own data and operations.
