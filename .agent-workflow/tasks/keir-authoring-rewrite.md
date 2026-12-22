@@ -33,7 +33,7 @@
 
 **Approvals:** Approved by user 2026-12-21: "drive the full authoring rewrite according to the architect plan. do occasional checkpoints with the architect to make sure you don't diverge and that this time we're doing the right thing"
 
-**State:** Blocked
+**State:** Ready to implement
 <!-- agent-workflow:end -->
 
 ## Implementation
@@ -270,13 +270,25 @@ Counts: 2 PASS, 3 FAIL, 5 NOT RUN. The run stopped after the third blocking fail
 - The app allows an in-Send correction only for a wrongly typed literal, so a malformed candidate ends the turn.
 - The next message tells the model only that no proposal could be prepared, not why. The recovery attempt repeated the mistake.
 
-Scripted replies always sent valid JSON, so the offline tests could not find this.
+The offline tests sent malformed proposals on purpose and correctly expected their rejection. Every scripted reply that was meant to succeed was written by hand in the right format, so no test showed whether the real model could produce it.
 
 **Driver notes:** In C9 the first question asked whether the change should happen after saving. No fixed answer named that topic, so the driver sent the general "No preference" answer. "Yes, please prepare it." was arguably also allowed, and might have led to a proposal. The verdict stands as written. Before the run, on a separate scratch database, the driver caused one failed task save by locking the file while reading. It was changed to read a copy before the live database was created. One access probe script stopped on a page selector mistake and was repeated once.
 
 **Not established:** Confirm, checks, approval, Turn on and native execution of a live-authored rule. This run says nothing for or against them.
 
 **Next decision (architect):** Make `candidate` a structured tool parameter, return a specific diagnostic with one correction for a malformed candidate, or both. The tool belongs to the pinned Core packet, so changing it needs a new packet edition and host pin. Then run fresh acceptance with cases not used here. No fix was attempted in this run.
+
+### Packet edition 3: a format the live model can fill in
+
+**Authorization:** After the failed acceptance run, the user asked for this to work and lifted the AI spending limit. This work replaces the next decision above.
+
+**Causes found:** `prepare_candidate` had one free-text argument, which the live model filled with prose. With a structured tool that still took each program as JSON text, the model dropped closing quotes. Small live checks on development requests, separate from the acceptance cases, found both.
+
+**Change:** Core edition 3 is a new skill, tool and manifest; edition 2 is unchanged. Every part of a proposal is a typed field. The tool writes the Keir source and pins its model fingerprint. The host's case declarations type the arguments and expected facts. Daymark also supplies factual `notes` about events, defaults and what the checks observe, and its isolated checks run at fixed times so an exact relative due date can be expected. One rejected program or case can be corrected once per Send. The correction cannot change another part, or the program's entrypoint or model.
+
+**Independent technical review:** An agent reviewer that did not write the change accepted it after fixes. It found that a correction could swap a program for another event, that an all-optional object rejected its own empty choice, three inaccurate notes, and staging instructions for the old edition. All are fixed, with tests for the first two. The reviewer did not recheck the fixes. Only OpenAI has accepted this tool's strict schema; Anthropic is untested.
+
+**Known product limit:** A saved customization keeps its set of events. A Team project holds one customization, so a Team rule for one event cannot later gain another. The assistant is told to say so.
 
 ### Cutover obligations found during discovery
 

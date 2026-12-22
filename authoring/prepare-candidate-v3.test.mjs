@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { correctsOnly, prepareCandidateTool, readCandidate } from './prepare-candidate-v3.mjs';
+
+const record = (properties, required = Object.keys(properties)) => ({ type: 'object', properties, required, additionalProperties: false });
+const isolation = {
+  initial: record({ score: { type: 'string', maxLength: 8 } }),
+  operations: [
+    { id: 'change', input: record({ by: { type: 'string' }, note: { type: ['string', 'null'] } }, ['note']),
+      observation: record({ changed: { type: 'boolean' }, effect: { enum: ['NONE', 'UPDATED'] },
+        details: record({ tags: { type: 'array', maxItems: 8, items: { type: 'string', minLength: 1 } } }, []) }) },
+    { id: 'clear', input: record({}), observation: record({ details: record({ tags: { type: 'array', items: { type: 'string' } } }, []) }) },
+    { id: 'observe', input: true, observation: { oneOf: [record({ score: { type: 'string' } })] } },
+  ],
+};
+const read = args => readCandidate(args, isolation);
+const wire = () => ({
+  snapshot: 'current', base: 'base',
+  agreement: { outcomes: ['Keep the record open unless the condition is met.'], exclusions: [] },
+  programs: [{ model: `sha256:${'a'.repeat(64)}`, entrypoint: 'Check.Record',
+    domain: { id: 'example.records', version: '1' }, name: 'check', steps: [
+      { id: 'low', let: { cel: 'input.score == "2"' } },
+      { id: 'change', call: 'records.change', args: [{ name: 'note', value: { literal: 'A "quoted" note' } }], when: 'low',
+        onError: [{ code: 'DENIED', record: [{ name: 'status', value: { literal: 'NO_OP' } }] }] },
+      { id: 'read', call: 'records.read', args: [{ name: 'id', value: { literal: 'r1', type: 'RecordId' } }], when: null, onError: [] },
+    ], return: [{ name: 'status', value: { cel: 'low ? "UPDATED" : "NO_OP"' } }] }],
+  cases: [{
+    id: 'ordered', initial: { score: '2' },
+    actions: [
+      { id: 'first', operation: 'change', args: { by: null, note: null }, facts: { changed: true, effect: 'UPDATED', details: { tags: null } } },
+      { id: 'second', operation: 'observe', args: '{}', facts: '{"score":"3"}' },
+      { id: 'third', operation: 'clear', args: {}, facts: { details: null } },
+    ],
+  }],
+});
+
+test('the structured wire writes Keir source, decodes facts and keeps ordered expectations', () => {
+  const { candidate } = read({ candidate: wire() });
+  assert.deepEqual(Object.keys(candidate.programs[0]), ['model', 'entrypoint', 'source']);
+  assert.deepEqual(JSON.parse(candidate.programs[0].source), {
+    language: 'keir/3', domain: { id: 'example.records', version: '1', fingerprint: `sha256:${'a'.repeat(64)}` },
+    entrypoint: 'Check.Record', name: 'check', steps: [
+      { id: 'low', let: { cel: 'input.score == "2"' } },
+      { id: 'change', call: 'records.change', args: { note: { literal: 'A "quoted" note' } }, when: 'low',
+        onError: { DENIED: { record: { status: { literal: 'NO_OP' } } } } },
+      { id: 'read', call: 'records.read', args: { id: { literal: 'r1', type: 'RecordId' } } },
+    ], return: { record: { status: { cel: 'low ? "UPDATED" : "NO_OP"' } } },
+  });
+  assert.deepEqual(candidate.cases, [{ id: 'ordered', initial: { score: '2' },
+    actions: [{ id: 'first', operation: 'change', args: { note: null } }, { id: 'second', operation: 'observe', args: {} },
+      { id: 'third', operation: 'clear', args: {} }],
+    expected: [{ step: 'first', facts: { changed: true, effect: 'UPDATED', details: {} } }, { step: 'second', facts: { score: '3' } },
+      { step: 'third', facts: { details: {} } }],
+  }]);
+});
+
+test('an object without required fields accepts its empty choice in every position', () => {
+  const optional = record({ note: { type: 'string' } }, []), scope = { initial: optional, operations: [{ id: 'note', input: optional, observation: optional }] };
+  const value = wire();
+  value.cases = [{ id: 'empty', initial: null, actions: [{ id: 'first', operation: 'note', args: null, facts: { note: 'kept' } }] }];
+  assert.deepEqual(readCandidate({ candidate: value }, scope).candidate.cases[0],
+    { id: 'empty', initial: {}, actions: [{ id: 'first', operation: 'note', args: {} }], expected: [{ step: 'first', facts: { note: 'kept' } }] });
+  value.cases[0].actions[0].facts = null;
+  assert.equal(readCandidate({ candidate: value }, scope).problem.expected, 'at least one expected fact');
+});
+
+test('each malformed part is reported at its location', () => {
+  for (const [mutate, path] of [
+    [value => value.target = 'foreign', '/candidate'],
+    [value => delete value.cases, '/candidate/cases'],
+    [value => value.agreement.outcomes = [], '/candidate/agreement/outcomes'],
+    [value => value.programs[0].model = 'untrusted', '/candidate/programs/0/model'],
+    [value => value.programs.push(value.programs[0]), '/candidate/programs'],
+    [value => value.programs[0].source = '{}', '/candidate/programs/0'],
+    [value => value.programs[0].steps = [], '/candidate/programs/0/steps'],
+    [value => value.programs[0].steps[0].let = { cel: 'true', literal: true }, '/candidate/programs/0/steps/0/let'],
+    [value => delete value.programs[0].steps[1].when, '/candidate/programs/0/steps/1/when'],
+    [value => value.programs[0].steps[1].args.push(value.programs[0].steps[1].args[0]), '/candidate/programs/0/steps/1/args'],
+    [value => value.programs[0].return[0].value = 'NO_OP', '/candidate/programs/0/return/0/value'],
+    [value => value.cases[0].id = 'not-allowed', '/candidate/cases/0/id'],
+    [value => value.cases[0].initial = 'A new record', '/candidate/cases/0/initial'],
+    [value => value.cases[0].actions[0].operation = 'erase', '/candidate/cases/0/actions/0/operation'],
+    [value => value.cases[0].actions[0].args = '{}', '/candidate/cases/0/actions/0/args'],
+    [value => value.cases[0].actions[1].args = '[]', '/candidate/cases/0/actions/1/args'],
+    [value => value.cases[0].actions[1].id = 'first', '/candidate/cases/0/actions'],
+    [value => delete value.cases[0].actions[1].facts, '/candidate/cases/0/actions/1/facts'],
+    [value => value.cases[0].actions[1].facts = '{}', '/candidate/cases/0/actions/1/facts'],
+    [value => value.cases[0].actions[1].facts = '{"score":1e999}', '/candidate/cases/0/actions/1/facts'],
+    [value => value.cases[0].initial = { score: '🌳'.repeat(8100) }, '/candidate/cases/0'],
+    [value => value.programs[0].name = '🌳'.repeat(17000), '/candidate'],
+  ]) {
+    const changed = wire();
+    mutate(changed);
+    const { candidate, problem } = read({ candidate: changed });
+    assert.equal(candidate, undefined);
+    assert.equal(problem.path, path);
+    assert.ok(problem.expected);
+  }
+  for (const args of [{}, { candidate: 'Create a task after completion.' }, { candidate: '{}' }, { candidate: wire(), scope: 'other' }])
+    assert.ok(read(args).problem);
+});
+
+test('every object in the tool schema is closed, so a provider can enforce it', () => {
+  const visit = schema => {
+    if (schema.anyOf) return schema.anyOf.forEach(visit);
+    if (schema.type === 'array') return visit(schema.items);
+    if (schema.type !== 'object') return assert.ok([schema.type].flat().every(type => ['string', 'boolean', 'null'].includes(type)));
+    assert.equal(schema.additionalProperties, false);
+    assert.deepEqual(schema.required, Object.keys(schema.properties));
+    Object.values(schema.properties).forEach(visit);
+  };
+  for (const declaration of [isolation, null, { initial: true, operations: [] }]) visit(prepareCandidateTool(declaration).parameters);
+  const [change, , observe] = prepareCandidateTool(isolation).parameters.properties.candidate.properties.cases.items.properties.actions.items.anyOf;
+  assert.deepEqual(change.properties.operation.enum, ['change']);
+  assert.deepEqual(change.properties.facts.properties.effect.enum, ['NONE', 'UPDATED']);
+  assert.equal(observe.properties.facts.type, 'string');
+});
+
+test('a correction may change only the reported program or case', () => {
+  const before = { candidate: wire() }, change = mutate => {
+    const after = structuredClone(before);
+    mutate(after.candidate);
+    return after;
+  };
+  const program = change(value => value.programs[0].steps[0].let.cel = 'true'), scenario = change(value => value.cases[0].initial.score = '4');
+  assert.ok(correctsOnly('/programs/0/source/steps/0/let', before, program));
+  assert.ok(correctsOnly('/candidate/cases/0/initial', before, scenario));
+  for (const [field, value] of [['entrypoint', 'Check.Other'], ['model', `sha256:${'b'.repeat(64)}`]]) {
+    const swapped = change(candidate => candidate.programs[0][field] = value);
+    assert.ok(!correctsOnly('/programs/0/source/return', before, swapped));
+    assert.ok(correctsOnly(`/candidate/programs/0/${field}`, before, swapped));
+  }
+  assert.ok(!correctsOnly('/programs/0/source', before, scenario));
+  assert.ok(!correctsOnly('/candidate/cases/0', before, program));
+  for (const path of ['/candidate', '/', '/base', '/programs/1/source', '/cases'])
+    assert.ok(!correctsOnly(path, before, before));
+  assert.ok(!correctsOnly('/programs/0/source', before, change(value => value.agreement.exclusions.push('Only on Mondays.'))));
+});

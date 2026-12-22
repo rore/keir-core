@@ -26,3 +26,6 @@
 /docs/agents/keir-authoring-skill-v2.md -text
 /docs/agents/keir-authoring-skill-v2.json -text
 /authoring/prepare-candidate.mjs -text
+/docs/agents/keir-authoring-skill-v3.md -text
+/docs/agents/keir-authoring-skill-v3.json -text
+/authoring/prepare-candidate-v3.mjs -text
