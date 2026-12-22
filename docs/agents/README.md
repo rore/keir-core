@@ -1,10 +1,10 @@
 <a id="agents-using-keir"></a>
 # Use Keir with an assistant
 
-Choose the task you are implementing:
+| I want to | Read |
+| --- | --- |
+| Have a coding assistant add Keir to my application | [Integration checklist](host-integration-assistant.md) |
+| <a id="integrate-an-authoring-assistant"></a> Build an assistant that writes extensions inside my application | [Build an authoring assistant](extension-assistant.md) |
+| Give that assistant the right instructions for my Keir version | [Choose an authoring packet](authoring-companion.md) |
 
-- [Connect Keir to an application](host-integration-assistant.md): model, adapters and execution boundaries.
-- <a id="integrate-an-authoring-assistant"></a> [Build an in-app authoring assistant](extension-assistant.md): tools, compilation, examples and review.
-- [Select an authoring packet](authoring-companion.md): match the host's actual compiler, runtime and model.
-
-The host supplies its own model, scoped tools and approval flow. A guide or assistant does not grant permissions or upgrade an installed host.
+Your application supplies the model, the tools and the approval flow. A guide or an assistant never grants permissions.

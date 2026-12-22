@@ -1,22 +1,29 @@
-# Install the released compiler and runtimes
+# Install Keir
 
-Keir packages are distributed through [GitHub Releases](https://github.com/rore/keir-core/releases). Choose and pin a release for your application. Its notes identify prerequisites, supported contracts, assets and any matching authoring companion. Keir packages are downloaded from GitHub; their third-party dependencies come from the normal npm and Maven repositories.
+Add a released version of Keir to your own application. To try Keir first, use [Getting started](quickstart.md) instead.
 
-Install the runtime your application uses and the compiler if you need to compile extensions. The authoring companion is optional; it is not needed to install a runtime.
+Keir packages come from [GitHub Releases](https://github.com/rore/keir-core/releases), not from npm or Maven Central. Their third-party dependencies still come from the usual npm and Maven repositories.
+
+| Package | Install it if |
+| --- | --- |
+| Node.js runtime | your application runs extensions in Node.js |
+| Java runtime | your application runs extensions in Java |
+| Compiler | you need to compile extensions |
+| [Authoring companion](#optional-authoring-companion) | you're building an AI assistant that writes extensions |
 
 ## Choose a release
 
-[Core 0.5.0](releases/core-0.5.0.md) includes Integer/Decimal support and companion edition 9. Its release record identifies exact assets, prerequisites, supported profiles and dependency-advisory limits. Older releases remain available for hosts that retain their original contracts.
+[Core 0.5.1](https://github.com/rore/keir-core/releases/tag/v0.5.1) is the latest release. The compiler and the Java runtime need JDK 21. The Node.js runtime needs Node.js 24.
 
-Read the selected release's notes before installing. Use its required Java, Node.js and build tools, and check the [contract matrix](specs/compiler-artifact.md#source-and-artifact-identity) against your application's model. Record the release tag, exact asset names and checksums with your dependency configuration. Update these pins deliberately when adopting another release.
+For another release, read its notes for what it needs. Check that it [supports your application's model format](specs/compiler-artifact.md#source-and-artifact-identity). Then keep a record of the release tag, file names and checksums with your dependencies.
 
-A published capability does not upgrade an installed host. Existing artifact/model approvals stay tied to their bytes; adopting packages does not automatically recompile, migrate or approve extensions.
+Installing a new release doesn't change your existing extensions. They keep their approved, compiled versions. Nothing is recompiled, migrated or approved automatically.
 
-The PowerShell examples below use one explicit release throughout. Start in an empty consumer directory outside the Keir source checkout.
+The commands below are for PowerShell. Start in an empty folder outside the Keir repository.
 
 ## Download and verify
 
-Enter the version from the release tag, without its leading `v`. The asset names follow the published package convention.
+This script asks for a version, downloads the packages and checks them against the published checksums. Enter the version without the leading `v`, for example `0.5.1`.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -45,11 +52,11 @@ foreach ($name in $assets) {
 }
 ```
 
-This downloads both runtimes and the compiler. Omit unneeded entries from `$assets` when installing only one component. Obtain `SHA256SUMS` from the selected release you trust, retain it with the archives, and verify before extracting or loading packages. Keep the included licenses and third-party notices when redistributing.
+Remove the lines you don't need from `$assets`. Keep `SHA256SUMS` with the packages, and check the files before you extract or load them. If you redistribute Keir, include its license and third-party notices.
 
 ## Use the compiler
 
-With the Java prerequisite from the release notes available:
+You need the Java version named in the release notes.
 
 ```powershell
 Expand-Archive "keir-compiler-cli-$version.zip" compiler
@@ -57,30 +64,34 @@ java -jar "./compiler/keir-compiler-java-$version-cli.jar" source.yaml dcm.json
 if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
 ```
 
-Supply your extension source and the application's trusted model. The compiler writes artifact bytes to stdout, or diagnostics to stderr with a nonzero exit code. Preserve stdout as bytes when saving an artifact; the [versioned runnable example](examples/installation-core-0.3.0.md#compile-the-bundled-rule) demonstrates this in PowerShell.
+Pass your extension's source and your application's model. The compiler writes the compiled extension to standard output. If there's a problem, it writes the error to standard error and exits with a nonzero code.
+
+Save the output as raw bytes, because PowerShell can change text. The [full example](examples/installation-core-0.3.0.md#compile-the-bundled-rule) shows how.
 
 <a id="install-and-run-in-nodejs"></a>
 ## Install the Node.js runtime
 
-From your consumer application directory, with the verified tarball present:
+Run this in your application's folder, with the checked package in it:
 
 ```powershell
 npm install --cache .npm-cache --no-audit --no-fund "./keir-runtime-node-$version.tgz"
 if ($LASTEXITCODE -ne 0) { throw 'npm installation failed' }
 ```
 
-npm records the local Keir package and resolves its third-party dependencies into the application's lockfile. Keep the verified archive at the recorded path for reproducible installs. Import `bindModel`, `prepareProgram` and `invokeProgram` from `@keir/runtime-node`; [embedding](embedding.md) explains the host implementations and trusted context they require.
+Keep the package file where it is, because your lockfile points to it.
+
+Import `bindModel`, `prepareProgram` and `invokeProgram` from `@keir/runtime-node`. [Embed Keir](embedding.md) explains how to use them.
 
 <a id="configure-and-run-in-java"></a>
-## Configure the Java runtime
+## Install the Java runtime
 
-The Java ZIP contains a Maven repository with the runtime JAR and its POMs. Extract it into your consumer project directory:
+The ZIP contains a small Maven repository. Extract it into your project:
 
 ```powershell
 Expand-Archive "keir-java-runtime-maven-$version.zip" java-runtime
 ```
 
-Add the repository and dependency to your application's POM. Replace `SELECTED_VERSION` with the same release version chosen above:
+Add it to your POM. Replace `SELECTED_VERSION` with your version:
 
 ```xml
 <repositories>
@@ -98,19 +109,18 @@ Add the repository and dependency to your application's POM. Replace `SELECTED_V
 </dependencies>
 ```
 
-Build the application with Maven as usual. Maven obtains Keir from the extracted repository and resolves third-party dependencies from their normal repositories. Retain the extracted repository with your build inputs. The runtime JAR alone does not include every dependency.
+Then build as usual. Keep the extracted folder with your project. The runtime JAR doesn't include its dependencies; Maven downloads them.
 
-Maven may report missing individual checksum sidecars for the extracted Keir files; verify the containing ZIP against the release's published checksum before extraction. See the [Java consumer example](examples/installation-core-0.3.0.md#configure-and-run-in-java) for a complete POM, classpath and host.
+Maven may warn that checksum files are missing for the Keir packages. That's why you check the ZIP before extracting it. The [full Java example](examples/installation-core-0.3.0.md#configure-and-run-in-java) has a complete POM and host.
 
 ## Optional authoring companion
 
-For an authoring assistant, select the companion matching the host's packages and model using the [companion compatibility table](agents/authoring-companion.md#choose-an-edition). Download that edition's archive and its separately published checksum from its release record. The Core `SHA256SUMS` file covers Core packages; do not assume it includes the companion.
+The companion gives an AI assistant the language instructions, schemas and examples it needs to write extensions. It isn't needed to run them, and it gives the assistant no permissions.
 
-Supply your application's model and authorized tools separately. The companion provides authoring guidance, schemas and examples, rather than runtime installation or host authority.
+[Choose the edition](agents/authoring-companion.md#choose-an-edition) that matches your Keir version, and check it against its own published checksum. The Core `SHA256SUMS` file may not include it.
 
 <a id="verification-boundary"></a>
-## Verified example and next steps
+## Next
 
-The [versioned installation example](examples/installation-core-0.3.0.md) records an actual outside-repository installation and compiler, Node and Java checks, including its exact hashes, tools and cache limitations. That evidence applies to those package bytes; it does not qualify every future release.
-
-This page describes the installation process. Check each release's notes for its supported package layout, prerequisites and compatibility. Continue with [embedding](embedding.md) for your application, or the [source-checkout quickstart](quickstart.md) to build and change the repository examples.
+- [Embed Keir in your application](embedding.md)
+- [A complete installation, step by step](examples/installation-core-0.3.0.md), recorded with Core 0.3.0. It proves only that release.

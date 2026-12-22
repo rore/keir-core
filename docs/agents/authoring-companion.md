@@ -1,13 +1,13 @@
-# Choose and verify an authoring packet
+# Choose an authoring packet
 
 <a id="semantic-references"></a>
-Use the packet matching the host's actual compiler, runtime and model. The packet supplies language instructions, schemas and examples; the host separately supplies its trusted model, authorized tools and approval flow.
+An authoring packet gives an AI assistant what it needs to write Keir extensions: language instructions, schemas and examples. Use the one that matches your Keir version. Your application supplies the model, tools and approval flow.
 
 ## Choose an edition
 
 | Host packages/profile | Guide | Availability |
 | --- | --- | --- |
-| Core 0.5.0, numeric source/model `3/4` or retained `2/3` | [Edition 9](customer-authoring-guide-v9.md) | Corrected packet published with [Core 0.5.0](https://github.com/rore/keir-core/releases/tag/v0.5.0). [Exact packet/source record](../releases/core-0.5.0.md). |
+| Core 0.5.0 and 0.5.1, numeric source/model `3/4` or retained `2/3` | [Edition 9](customer-authoring-guide-v9.md) | Corrected packet published with [Core 0.5.0](https://github.com/rore/keir-core/releases/tag/v0.5.0). Core 0.5.1 uses the same compiler contract and has no packet of its own. [Exact packet/source record](../releases/core-0.5.0.md). |
 | <a id="development-edition-8"></a> <a id="edition-8"></a> <a id="qualified-candidate-edition-8"></a> Core 0.4.0 | [Edition 8](customer-authoring-guide-v8.md) | Archive published with [Core 0.4.0](https://github.com/rore/keir-core/releases/tag/v0.4.0). |
 | <a id="licensed-candidate-edition-7"></a> Core 0.3.1 | [Edition 7](customer-authoring-guide-v7.md) | Archive published with [Core 0.3.1](https://github.com/rore/keir-core/releases/tag/v0.3.1). |
 | Core 0.3.0 | [Edition 5](customer-authoring-guide-v5.md) | Published with [Core 0.3.0](https://github.com/rore/keir-core/releases/tag/v0.3.0). <a id="licensed-candidate-edition-6"></a> Edition 6 is a separate unpublished licensed source candidate. |

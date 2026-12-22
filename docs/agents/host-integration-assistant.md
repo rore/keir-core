@@ -1,71 +1,78 @@
 <a id="host-integration-assistant"></a>
 <a id="design-a-host-integration-with-a-coding-assistant"></a>
-# Connect Keir to a host application
+# Integration checklist for a coding assistant
 
-Use this checklist with a coding assistant when implementing a host. Keep application data, services and authority in the host; Keir supplies constrained rule compilation and execution.
+Give this checklist to a coding assistant that adds Keir to an application. For the explanation behind each step, read [Embed Keir](../embedding.md).
+
+Data, services and permissions stay in the application, called the **host**. Keir compiles extensions and runs them within limits.
 
 <a id="task-and-inputs"></a>
-## Inputs
+## Find out first
 
-- The actual operation/event boundary and desired user customization.
-- Native authentication, authorization, transaction, replay and deadline contracts.
-- The installed package pins and supported [compiler/runtime profile](../specs/compiler-artifact.md#source-and-artifact-identity).
-- Existing host services and a model describing approved hooks, inputs, types and operations.
+- When should extensions run, and what should users be able to customize?
+- How does the application handle sign-in, permissions, transactions, repeated requests and deadlines?
+- Which Keir packages are installed, and which [formats do they support](../specs/compiler-artifact.md#source-and-artifact-identity)?
+- Which existing services will do the work?
 
 <a id="workflow"></a>
-## Implement
+## Steps
 
-1. Choose the lifecycle. After-commit event rules may make at most one possible write. Before-save decisions are read-only; ALLOW permits native checks to continue rather than proving a save.
-2. Expose [reusable native operations](../embedding.md#1-define-what-the-host-exposes); keep eligibility and follow-up composition in the extension, while retaining genuine host-guaranteed atomic operations. Review [data flow between capabilities](#capability-composition) before publishing the model for the customer's scope. Keep event facts, customer-authored choices and protected host authority distinct. Adding an operation changes model identity; choosing another already-published operation does not.
-3. <a id="authority-and-tools"></a> Implement adapters with actual native services. Authorize each call, preserve the original key and report NONE, CONFIRMED or UNKNOWN according to what the service can establish. A READ declaration is a promise of a real read, not a sandbox around arbitrary host code.
-4. Bind the complete implementation set, verify the approved artifact's trusted bytes and prepare it. Reuse preparation only for the same exact model/artifact; supply fresh input, actor, event/attempt, original key and absolute deadline on each invocation.
-5. Keep simulation separate from real adapters. Compare the same compiler-produced bytes in Java and Node with independent expected outcomes, ordered calls, protected arguments, traces and receipts.
-6. Add host-owned review, separate activation and saved-result recovery. Recompilation creates a new revision; it never transfers an earlier approval or silently replaces active bytes.
+1. **Choose the moment.** After an event, an extension can make at most one write. Before a save, it can only read, and `ALLOW` only lets the host's own checks continue.
+2. **Describe the operations.** Expose [general operations](../embedding.md#1-define-what-the-host-exposes) and leave conditions and wording to the extension. Keep genuine all-or-nothing operations whole. Keep event data, the user's choices and protected host values separate. [Review how operations combine](#capability-composition) before publishing the model.
+3. <a id="authority-and-tools"></a> **Connect the real services.** Check permission on every call and keep the original request key. Report `NONE`, `CONFIRMED` or `UNKNOWN` only as far as the service can really tell. `READ` in the model is your promise that the code only reads. Keir can't enforce it.
+4. **Bind, verify and prepare.** Connect every operation, check that the artifact is the approved one, then prepare it. Reuse a prepared artifact only for the same model and artifact. Pass fresh input, user, event or attempt, request key and absolute deadline each time.
+5. **Simulate separately.** Run the same compiled artifact in Java and Node.js if you support both. Compare results, call order, protected arguments, traces and write records with expectations written beforehand.
+6. **Add review, activation and recovery.** Compiling again makes a new version. It never inherits an approval or replaces the active version by itself.
 
 <a id="capability-composition"></a>
-## Review capability composition
+## Review how operations combine
 
-Review combinations of operations, not just each operation separately. A permitted customer-details read followed by a permitted notification write could disclose data to an unintended recipient without escaping the language. Compilation checks the declared contract; it does not infer the application's disclosure policy.
+Two operations can each be fine and still be harmful together. For example, reading customer details and sending a notification could send those details to the wrong person. The compiler checks the model. It doesn't know your privacy rules.
 
-Before exposing a capability catalog, record:
+Before publishing the operations, write down:
 
-- Which returned fields an extension needs, and which sensitive fields the host must omit.
-- Where returned data can flow through operation arguments into messages or stored records, and which recipients, destinations and tenant scopes are permitted.
-- Which native control enforces each restriction: protected host-bound arguments, destination authorization in the adapter/service, or a narrower operation/result. Do not rely only on authoring instructions, simulation or user approval.
-- Whether combining individually allowed calls requires additional host-owned limits on message volume or other effects across invocations.
+- which returned fields an extension needs, and which sensitive ones to leave out
+- where returned data can end up, such as in messages or saved records, and who may receive it
+- what enforces each limit: a protected host value, a check in the service, or a narrower operation. Instructions to the AI, simulation and user approval aren't enough
+- whether you need limits across runs, such as a maximum number of messages
 
-### Illustrative negative host-conformance case
+### A test to include
 
-Use a test host with a customer-details READ and a notification WRITE. The actor may read the selected customer and send notifications to approved internal recipients, but not to an external destination. Let an otherwise valid extension pass a returned customer field into a notification addressed to that external destination.
+Use a host with a "read customer" operation and a "send notification" operation. The user may read the customer and notify approved colleagues, but not an outside address. Write a valid extension that sends a customer field to the outside address.
 
-The notification adapter/service must check the destination against the actor's current permissions and tenant scope **before native notification dispatch**. Verify that it rejects the request, makes no notification dispatch and records no confirmed write. Report NONE only when the native service can establish that no effect occurred; an uncertain dispatch still requires UNKNOWN and reconciliation. Include a permitted-recipient control case so a blanket denial does not satisfy the test.
+The notification service must refuse **before sending**. Check that nothing is sent and no confirmed write is recorded. Report `NONE` only if the service can tell that nothing was sent; otherwise report `UNKNOWN`. Also test an approved recipient, so that refusing everything doesn't pass.
 
-This is an illustrative scenario for the [reusable host-conformance work](../../roadmap/features/reusable-simulation.md), not an implemented fixture or proof of generic data-leak prevention. It tests the named host destination policy, not arbitrary flows of every returned field. A simulated rejection alone does not establish that the real adapter enforces the policy. A host that permits both the read and unrestricted forwarding has not supplied that boundary; Keir does not invent it.
+Test the real service, because a simulated refusal proves nothing about it. This tests one policy of your application. It isn't general protection against data leaks, and Keir doesn't add one. The [shared host tests](../../roadmap/features/reusable-simulation.md) that would include this case aren't built yet.
 
 <a id="pre-operation-decisions"></a>
-## Before-save boundary
+## Decisions before a save
 
-Authoritative absence takes the ordinary native path. A selected but unavailable/incompatible rule blocks the attempt. Only a valid completed ALLOW with empty effects permits continuation; DENY, handled rejection, failure, malformed output, cancellation and expiry block it.
+- If no extension is turned on, continue as usual. If one is selected but can't run, stop.
+- Continue only after a completed `ALLOW` with no effects. Stop for `DENY`, a handled rejection, a failure, bad output, cancellation or a timeout.
+- Keep the proposal unchanged. In the saving transaction, check again the approval, selection, permissions, changeable data and business rules, even if the extension made no calls.
+- Leave time for that work, and pass the overall deadline to nested work.
+- Ignore answers that arrive after a cancellation.
+- An earlier read from another service doesn't guarantee that the data is still current. Test how your host handles that.
 
-Snapshot the proposal. Recheck approval/selection, permissions, mutable read facts and business invariants at the native commit boundary, including for no-call plans. Reserve time for native validation/commit and carry the enclosing absolute expiry through nested work. Late output cannot reopen a cancelled attempt. A prior remote read alone is not a consistency guarantee; qualify an actual host protocol.
+## Before you call it done
 
-## Acceptance
+Test these with the real services, not only in simulation: ownership, genuine request keys, saved and unsaved results, competing requests, cancellation, revocation and uncertain writes.
 
-Test real ownership, original-key authenticity, native persistence/non-persistence, races, cancellation, revocation and uncertain-write reconciliation separately from simulation. Core validates a non-null key; the host authenticates its native meaning. A successful source result is not a write receipt, and a timeout is not proof of no effect.
+Keir checks that a request key exists; the host must check that it's genuine. A successful result from the extension isn't proof of a write, and a timeout isn't proof that nothing happened.
 
 <a id="adopting-guarded-result-scalar-dataflow"></a>
 <a id="integrating-numeric-values"></a>
-For conditional results and numeric inputs, use the selected profile's [language rules](../specs/language.md#steps-and-data-flow) and [exact-number host helpers](../specs/host-model-binding.md#exact-numeric-text-helpers).
+For conditional results and numbers, use the [language rules](../specs/language.md#steps-and-data-flow) and [exact-number host helpers](../specs/host-model-binding.md#exact-numeric-text-helpers).
 
 <a id="archived-walkthrough"></a>
 <a id="compatibility-walkthrough-for-catalog-bound-reads"></a>
 <a id="implementation-reference-earlier-read-only-integration"></a>
 <a id="legacy-read2-integration-example"></a>
 <a id="walkthrough-design-and-verify-a-read2-host-integration"></a>
-Earlier catalog-bound read integration remains in the [historical walkthrough](../internal/history/catalog-bound-host-walkthrough.md#compatibility-walkthrough-for-catalog-bound-reads).
+An older kind of integration is described in the [historical walkthrough](../internal/history/catalog-bound-host-walkthrough.md#compatibility-walkthrough-for-catalog-bound-reads).
 
 <a id="run-the-packaged-hosts"></a>
 <a id="hand-the-proposal-to-the-host-owner"></a>
 Its [packaged-host commands](../internal/history/catalog-bound-host-walkthrough.md#run-the-packaged-hosts) and [host-owner handoff](../internal/history/catalog-bound-host-walkthrough.md#hand-the-proposal-to-the-host-owner) describe that earlier contract.
 
-Use the [embedding guide](../embedding.md), [host API](../specs/host-model-binding.md), [decision contract](../specs/pre-operation-decisions.md) and [runtime contract](../specs/runtime.md). Select a [matching authoring packet](authoring-companion.md) for language rules; do not invent callbacks or extra model fields to hide unsupported behavior.
+**Reference:** the [embedding guide](../embedding.md), [host API](../specs/host-model-binding.md), [decision contract](../specs/pre-operation-decisions.md) and [runtime contract](../specs/runtime.md). Select a [matching authoring packet](authoring-companion.md) for language rules; do not invent callbacks or extra model fields to hide unsupported behavior.

@@ -1,45 +1,58 @@
 <a id="customer-extension-assistant"></a>
-# Build a customer authoring assistant
+# Build an authoring assistant
 
-Implement the conversation and tools around Keir. The assistant proposes a rule; the application checks it and owns approval, activation and execution.
+This guide is for developers building an assistant that turns a user's request into a Keir extension, inside their own application.
+
+The assistant proposes. The application checks the proposal and owns approval, activation and running.
 
 <a id="task-and-inputs"></a>
-## Inputs
+## What it needs
 
-- The host's exact model, supported compiler/runtime profile and [matching authoring packet](authoring-companion.md).
-- An allowlist of owner-scoped discovery, compilation, simulation and submission tools, with strict argument schemas.
-- Saved draft/revision identity, independent expected examples and the current user's authorized scope.
+- Your exact model, and the [authoring packet](authoring-companion.md) that matches your Keir version.
+- A fixed list of tools for looking things up, compiling, simulating and submitting. Each has strict arguments and works only within the current user's access.
+- The identity of the saved draft, and the expected examples.
 
 <a id="guarded-results-require-matching-host-support"></a>
 <a id="numeric-authoring-requires-the-numeric-profile"></a>
-Use the matching guide for syntax, types, conditional results and numeric rules. Do not copy language rules into provider prompts from an unrelated edition or infer support from current repository source.
+Take syntax, types and number rules from that packet only. Don't copy language rules from another edition or from the current repository.
 
 <a id="business-user-interaction"></a>
-## Workflow
+## The conversation
 
-1. Ask for missing business choices. Resolve names through authorized discovery rather than inventing identifiers, operations or fields. Ask before replacing an unsupported request with another behavior.
-2. Draft source and compile it against the host-selected model. Preserve diagnostic codes and paths so the assistant can repair the proposal. A changed source/model needs a new compile.
-3. Agree on expected matching, nonmatching and failure cases independently of observed results. Simulate the exact compiled artifact with controlled service responses; no real writes belong in this step.
-4. Compare complete expected and observed outcomes, calls, decisions and write evidence. Preserve rejection, skipped calls and uncertain effects as distinct states. A passing error-case example does not prove every failure safe.
-5. Present what the rule will do, the exact checked revision, example results and coverage limits. The user approves; the host separately activates that exact version. Edits need new checks and approval. The assistant cannot approve or activate itself.
+1. **Understand.** Ask for missing business choices. Look up real names and IDs; never invent them. If something isn't supported, ask before proposing something else.
+2. **Write and compile.** Compile against your model. Give the assistant the error codes and paths so it can fix the proposal. Compile again after any change to the source or model.
+3. **Agree on examples, then simulate.** Decide what should happen before seeing what does: a match, a non-match and a failure. Run the exact compiled artifact with simulated services. Nothing real is written.
+4. **Compare everything:** results, calls, decisions and write records. Keep a rejection, a skipped call and an uncertain write apart. One passing failure example doesn't prove that every failure is safe.
+5. **Hand over.** Show what the extension will do, its exact version, the example results and what they don't cover. The user approves it, and the application turns that version on separately. Any edit needs new checks and a new approval.
+
+The assistant can't approve or turn on its own work.
 
 <a id="example-authoring-session"></a>
 ## Example
 
-For “create a follow-up after an eligible completion,” discover the host's completion hook and approved read/create operations. Ask which project and title to use. Check a matching completion, another project and an unavailable read. Report simulated creations as examples, then hand the checked proposal to the host's review flow. Task services are this host's operations, not built-in Keir features.
+A user asks: "Create a follow-up after an eligible task is completed."
+
+1. The assistant finds the "task completed" moment and the approved read and create operations.
+2. It asks which project and which title.
+3. It checks a matching task, a task in another project and a failed read.
+4. It shows the created tasks as examples, then hands the proposal to the application's review.
+
+Tasks belong to this example application. They aren't part of Keir.
 
 <a id="authority-and-tools"></a>
-## Tool and integration checks
+## Build it safely
 
-- Validate every tool argument, current owner and exact draft/version on the server. Keep protected identity, original request key and deployment credentials out of authored arguments.
-- Keep compiler output, saved evidence and approval bound to their exact model/artifact bytes. Reject malformed or incomplete evidence rather than turning it into eligibility.
-- Bind real or simulated operations as the appropriate complete set. Runtime execution uses approved compiled bytes without another AI request.
-- Test failed discovery/compilation, rejected examples, late responses, changed drafts and lost-response recovery. A reload must not repeat a paid turn or native write automatically.
-- <a id="author-a-pre-operation-decision"></a> For before-save decisions, compare decision consumption and native save results separately. ALLOW still requires the host's own permission, consistency and commit checks.
+- Check every argument, the current user and the exact draft on the server.
+- Never let the assistant set the user's identity, the request key or credentials.
+- Tie compiler output, results and approval to the exact model and artifact. Reject incomplete results.
+- Bind either all real operations or all simulated ones.
+- Running an approved extension makes no AI request.
+- Test failed lookups and compiles, wrong examples, late replies, changed drafts and lost replies. Reloading must never repeat a paid request or a write.
+- <a id="author-a-pre-operation-decision"></a> For decisions before a save, compare the decision and the save separately. After `ALLOW`, the application still makes its own checks.
 
 <a id="earlier-examples"></a>
 <a id="first-worked-customization-classify-a-task"></a>
 <a id="implementation-reference-earlier-task-examples"></a>
-Earlier examples are retained as [original read-only source](../internal/history/compatibility-reference.md#original-read-source), [simulated-write scenarios](../../conformance/single-effect/README.md), and a [catalog-bound follow-up](../internal/history/compatibility-reference.md#earlier-follow-up).
+Older examples are kept for reference: [read-only source](../internal/history/compatibility-reference.md#original-read-source), [simulated-write scenarios](../../conformance/single-effect/README.md), and a [catalog-bound follow-up](../internal/history/compatibility-reference.md#earlier-follow-up).
 
-[Host integration](../embedding.md) · [Simulation contract](../specs/single-effect.md#ordered-simulation-protocol-and-acceptance) · [Before-save decisions](../specs/pre-operation-decisions.md)
+[Embed Keir](../embedding.md) · [Simulation contract](../specs/single-effect.md#ordered-simulation-protocol-and-acceptance) · [Before-save decisions](../specs/pre-operation-decisions.md)

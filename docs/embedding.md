@@ -1,73 +1,123 @@
 # Embed Keir in an application
 
-An application that embeds Keir is called the **host**. The host decides when rules run, exposes the operations rules may call, and handles permissions and storage. Keir checks rules against the host’s contract and runs them within the executable contract’s limits.
+This guide is for developers adding Keir to their own application. The application is called the **host**.
 
-Choose the lifecycle the application needs. An event extension runs after a native operation commits and can contain at most one possible write. A pre-operation decision can only read and returns `ALLOW` or `DENY` before the native operation. The [format matrix](specs/compiler-artifact.md#source-and-artifact-identity) identifies supported authoring and execution pairs.
+| The host | Keir |
+| --- | --- |
+| Decides when extensions can run | Defines the language |
+| Exposes data and operations | Checks extensions against what the host exposes |
+| Checks permissions and does the actual reads and writes | Runs compiled extensions within their limits |
+| Handles review, approval, activation and storage | |
 
-Start with [released-package installation](installation.md) for a small Node or Java consumer outside this repository. The [screenshot tour](guided-tour.md) shows the user flow.
+Before you start, read [Inside Keir](inside-keir.md) and [install the packages](installation.md). You can also [run a complete example](quickstart.md#run-the-example) first.
 
-## 1. Define what the host exposes
+## Choose when extensions run
 
-Describe the hook, its input and result, and the available operations in a domain capability model (DCM). For the [follow-up example](../examples/node-host/follow-up/dcm.json), the hook receives a task ID after the app saves the completion. The rule can read that task and request a new task. The host provides the authenticated actor separately from the rule’s arguments.
+| | After an event | Before an operation |
+| --- | --- | --- |
+| **Example** | A task was completed | A task is about to be saved |
+| **The extension can** | Read, then make at most one write | Read only |
+| **It returns** | Any result you define | `ALLOW` or `DENY` |
+| **If it fails** | The original operation stays done | The operation must not continue |
 
-The model is a published snapshot. A customer can combine already-published operations within its policy without adding a hook for each rule. Changing the catalog changes the model identity. The host owns service routing, credentials and permission checks; a model reference identifies an operation's contract, not a transport or a grant of authority.
+Each needs a [supported combination of formats](specs/compiler-artifact.md#source-and-artifact-identity).
 
-Expose reusable native operations such as `tasks.create(projectId, title)`. The extension owns its eligibility conditions and follow-up composition; the adapter enforces the native operation. A genuine atomic business operation guaranteed by the host is also valid—do not split it merely to make it generic.
+<a id="1-define-what-the-host-exposes"></a>
+## 1. Describe what your application exposes
 
-Implement each operation in host code. An implementation can call an existing local service or an internal API. The host checks current permissions, authenticates the original request key, and reports what happened to a write. [Model rules](specs/domain-model.md) · [Write evidence](specs/runtime.md#write-evidence)
+Write a [model](specs/domain-model.md): a JSON file with the moments when an extension can run, the data it receives and returns, and the operations it may call. See the [example model](../examples/node-host/follow-up/dcm.json).
 
-## 2. Compile and review a rule
+- **Expose general operations**, such as `tasks.create(projectId, title)`. Leave the conditions and wording to the extension, so that one operation serves many extensions. If your application has a business operation that must happen as a whole, keep it whole.
+- **Keep identity out of the extension's reach.** The host supplies values such as the current user, separately from what the extension passes.
+- **Don't put secrets or addresses in the model.** It describes operations. It doesn't grant access or say how to reach a service.
 
-Write the rule in Keir, then compile it against the exact DCM. For your own model, [calculate its canonical fingerprint](model-fingerprint.md) for the source header. The compiler produces an **artifact**, the compiled rule the runtime executes. The artifact references the model it was checked against. [Compile and run the example](../examples/README.md#compile-the-rule)
+Customers can combine published operations in new ways without a model change. When you do change the model, its fingerprint changes too.
 
-Run the same artifact with simulated implementations before enabling it. Write down the expected outcome for each case before running the simulation. For the follow-up rule, check a matching completion, a completion in another project, and a lost response after a write request. For a decision, check ALLOW, DENY and failed evaluation, including a handled rejection returning ALLOW. The host records approval and activation as separate decisions for the exact reviewed artifact. [Run the sample cases](../examples/README.md#run-both-hosts) · [Run a decision](quickstart.md#try-a-pre-operation-decision)
+## 2. Compile and review an extension
+
+1. Put your model's [fingerprint](model-fingerprint.md) in the extension's header.
+2. [Compile](../examples/README.md#compile-the-rule) the extension against the model. The result is the **artifact**.
+3. Write down what should happen in each example *before* you run it.
+4. Run the artifact with simulated operations and compare.
+5. Record approval and activation as two separate decisions, for that exact artifact.
+
+Include the cases that go wrong. For an extension that creates a follow-up: a matching task, a task in another project, and a lost reply after the write was requested. For a decision: `ALLOW`, `DENY`, a failure, and an extension that handles a rejected call and still returns `ALLOW`.
+
+Try the [sample cases](../examples/README.md#run-both-hosts) or a [decision](quickstart.md#try-a-pre-operation-decision).
 
 ## 3. Bind, prepare and run
 
-| Step | Host responsibility | API |
+| Step | What you do | Call |
 | --- | --- | --- |
-| Bind | Supply the model bytes and one compatible implementation for every operation. All registrations use the same mode. | `bindModel(dcmBytes, implementations)` |
-| Prepare | Verify the selected artifact’s integrity in host code, for example with a trusted digest. Check diagnostics after binding and preparation. | `prepareProgram(artifactBytes, boundModel)` |
-| Run | Pass business input and fresh host context, including protected bindings, an absolute deadline, the original request key, and the event or operation-attempt ID and scope. | Node.js `invokeProgram`, Java `invokeBoundEffectProgram` |
+| **Bind** | Connect every operation in the model to your code | `bindModel(dcmBytes, implementations)` |
+| **Prepare** | Check that the artifact is the approved one, for example by its hash, then load it | `prepareProgram(artifactBytes, boundModel)` |
+| **Run** | Pass the input and fresh context | `invokeProgram` in Node.js, `invokeBoundEffectProgram` in Java |
 
-The host can reuse a prepared rule across invocations. When it changes the model, verify compatibility and compile and review any rule that adopts the new model.
+- Check for errors after both binding and preparing.
+- Bind either all real operations or all simulated ones, never a mix. Both can use the same artifact.
+- You can reuse a prepared artifact. If the model changes, compile and review the extensions that adopt it.
+- Fresh context means the protected values, an absolute deadline, the original request key, and the ID and scope of the event or attempt.
 
-Read the rule result and write evidence separately. A result such as `CREATED` is a value returned by the rule. The write receipt records what the implementation reported. When the receipt is `UNKNOWN`, the write may already have happened. Reconcile it through the host’s services before deciding what to do next.
+[Exact API for Java and Node.js](specs/host-model-binding.md#api-shapes)
 
-[Exact Java and Node.js API shapes](specs/host-model-binding.md#api-shapes) · [Example implementations](../examples/README.md#read-the-host-code)
+<a id="connect-a-task-service"></a>
+## 4. Connect your real services
 
-## Before a native operation
+Your code receives the operation's arguments and the context. It calls your service, which checks the user's current permissions and that the request key is genuine. Then it reports what happened. For `tasks.create`:
 
-A decision uses the same binding, preparation and invocation methods. The host selects a REQUEST/BEFORE_COMMIT/DECISION entrypoint and an approved artifact for it. The extension uses the model's declared input and approved READ capabilities. Its zero write allowance also prohibits false-guarded writes.
-
-Consume the complete runtime outcome. Only valid COMPLETED ALLOW with an empty effects array permits continuation. DENY stops the native operation. A handled rejection, failure, malformed outcome, timeout or unavailable selected artifact blocks it. Authoritatively no active binding takes the ordinary native path; do not confuse absence with an unavailable selection.
-
-For an operation expiry `D` and native-work reserve `R > 0`, give the extension at most `D - R`; block if no positive budget remains. Carry the enclosing absolute expiry through nested work. Keep the proposed input fixed and reserve time for native validation and commit. After ALLOW, recheck selection, approval, authorization and mutable facts at the native commit boundary. Cancellation or expiry closes the attempt. The decision supplies no commit evidence; report the native result separately. [Runnable example](quickstart.md#try-a-pre-operation-decision) · [Consistency and deadlines](specs/pre-operation-decisions.md#host-invocation-and-consistency-obligations)
-
-## Example Node host
-
-[Run the checked-in example](quickstart.md#run-the-example) or open the [Node host](../examples/node-host/follow-up/run.mjs) next to its [model](../examples/node-host/follow-up/dcm.json) and [extension](../examples/node-host/follow-up/source.yaml). The host binds the model, prepares the selected artifact once, and supplies fresh context for each task completion.
-
-- The simulated read returns the task's ID, project and status. Its declared `TASK_NOT_FOUND` rejection demonstrates the adapter response shape.
-- The simulated create receives the title supplied by the extension. It returns a confirmed result for the first completion. For the third completion it reports an unknown commit, so the invocation is `UNCERTAIN` with an `UNKNOWN` receipt.
-- The host supplies `actorId`, event provenance, a deadline, and the original request key. The extension only receives the business task ID and any declared operation results.
-
-Bind real or simulated implementations as a set. Both modes can use the same compiled bytes.
-
-## Connect a task service
-
-For a real `tasks.create` adapter, the extension supplies `projectId` and `title`. The host supplies the authenticated `actorId` and passes the original request key, event and deadline in the invocation context. Have the adapter call your task service under that authority. The service checks current project permissions and the authenticity of the key before attempting the write.
-
-| What the task service can establish | What the adapter returns |
+| What your service knows | What your code returns |
 | --- | --- |
-| The actor lacks permission and the service rejected the request before writing. | `{kind: 'BUSINESS_REJECTION', code: 'ACCESS_DENIED', effect: 'NONE'}` |
-| The service committed the new task and returned its ID. | `{kind: 'SUCCESS', value: {id: taskId}, effect: 'CONFIRMED'}` |
-| The connection dropped after dispatch and the service cannot establish whether it committed. | `{kind: 'UNKNOWN_COMMIT', effect: 'UNKNOWN'}` |
+| It refused before writing anything | `{kind: 'BUSINESS_REJECTION', code: 'ACCESS_DENIED', effect: 'NONE'}` |
+| The task was saved | `{kind: 'SUCCESS', value: {id: taskId}, effect: 'CONFIRMED'}` |
+| The connection dropped, and it can't tell | `{kind: 'UNKNOWN_COMMIT', effect: 'UNKNOWN'}` |
 
-Use the original key to reconcile an uncertain attempt through your service. A timeout alone gives the host no evidence that the write was skipped. [Adapter response contract](specs/runtime.md#adapter-responses)
+A timeout doesn't prove that nothing was written. Return `UNKNOWN`, then use the original request key to find out through your service before trying again.
 
-## Use the same artifact in Java
+[All responses](specs/runtime.md#adapter-responses)
 
-[Run the Java example](quickstart.md#run-in-java) and read [FollowUp.java](../examples/node-host/follow-up/FollowUp.java). It uses the same model, artifact, and cases as Node. Java registers `BoundEffectAdapter` values and invokes the prepared program with a fresh `BoundEffectInvocation`. Its calls return `CompletionStage` values. It supplies the clock as a `LongSupplier` and retains the original key as an object.
+## 5. Read the result
 
-Use the [exact API shapes](specs/host-model-binding.md#api-shapes) and [adapter responses](specs/runtime.md#adapter-responses) when connecting actual services.
+Keep these two apart:
+
+- **The extension's result**, such as `CREATED`, is only what the extension returned.
+- **The write record** says what your service reported. This is the one to trust about a write.
+
+[What the write record means](specs/runtime.md#write-evidence)
+
+<a id="before-a-native-operation"></a>
+## Decisions before an operation
+
+You bind, prepare and run a decision in the same way. What you do with the answer matters most.
+
+**Continue only** if the run completed, the answer is `ALLOW`, and the list of effects is empty.
+
+**Stop** for everything else: `DENY`, a handled rejection, a failure, a bad result, a timeout, or a selected extension that can't be loaded.
+
+**No extension turned on?** Continue as usual. But first be sure that there really is none, and not one that failed to load.
+
+`ALLOW` doesn't mean that the operation succeeded. In your own transaction:
+
+1. Keep the proposed input unchanged.
+2. Check again the approval, the selection, the permissions and any data that could have changed.
+3. Save, and report that result separately.
+
+Leave time for this. If the operation must end by `D` and you need `R` for your own work, give the extension until `D - R` at most. If no time is left, stop. Pass the overall deadline to any nested work. After a cancellation or timeout, ignore late answers.
+
+[Exact rules for decisions](specs/pre-operation-decisions.md#host-invocation-and-consistency-obligations)
+
+<a id="example-node-host"></a>
+<a id="use-the-same-artifact-in-java"></a>
+## Example hosts
+
+The same model, artifact and cases run in both languages.
+
+| | Run it | Read it |
+| --- | --- | --- |
+| **Node.js** | [Commands](quickstart.md#run-the-example) | [run.mjs](../examples/node-host/follow-up/run.mjs) |
+| **Java** | [Commands](quickstart.md#run-in-java) | [FollowUp.java](../examples/node-host/follow-up/FollowUp.java) |
+
+Both use simulated services. The first completed task gets a confirmed follow-up. The third shows an uncertain write: the run is `UNCERTAIN` and the write record is `UNKNOWN`.
+
+In Java, you register `BoundEffectAdapter` values and pass a new `BoundEffectInvocation` for each run. Calls return a `CompletionStage`, the clock is a `LongSupplier`, and the request key stays an object.
+
+For a full application, see [How Daymark uses Keir](https://github.com/rore/keir-demo-app/blob/main/docs/read-extension-lifecycle.md). If a coding assistant is doing the work, give it the [integration checklist](agents/host-integration-assistant.md).
