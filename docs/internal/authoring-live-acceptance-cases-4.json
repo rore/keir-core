@@ -1,0 +1,748 @@
+[
+  {
+    "id": "1",
+    "title": "Venue bookings with a deposit",
+    "host": "team",
+    "steps": [
+      {
+        "send": "We hire venues for our workshops and I want tasks tagged venue handled properly. Nobody should be able to add one without a due date. As soon as one is added, Sam should get a task called “Pay the deposit”, high priority and linked to the booking. And the booking can’t be finished until Sam’s task is finished."
+      },
+      {
+        "ifNoProposal": "Yes, go ahead exactly as I described it. For anything I haven’t mentioned, take the simplest option."
+      },
+      {
+        "ifNoProposal": "I have nothing to add. Please prepare it now on that basis."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Book the Riverside hall",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "venue"
+          ],
+          "due": null,
+          "expect": "refused"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Book the Riverside hall",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "venue"
+          ],
+          "due": "2027-03-12T10:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Book the Riverside hall"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Order name badges",
+          "notes": "",
+          "priority": "low",
+          "tags": [
+            "venues"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Order name badges"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Pay the deposit"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Book the Riverside hall"
+        }
+      }
+    ]
+  },
+  {
+    "id": "2",
+    "title": "Home visits to measure up",
+    "host": "team",
+    "steps": [
+      {
+        "send": "We visit customers at home to measure up. For tasks tagged measure: if someone adds one without a date, make it due 48 hours after it was added. If they did set a date, keep it. Don’t let anyone finish one while the notes are empty, and tell them to write down the measurements first. Once it’s finished, give Leo a new task called “Prepare the quote”, due 24 hours after the visit was finished."
+      },
+      {
+        "ifNoProposal": "Yes, go ahead exactly as I described it. For anything I haven’t mentioned, take the simplest option."
+      },
+      {
+        "ifNoProposal": "I have nothing to add. Please prepare it now on that basis."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Measure the Hill Street kitchen",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "measure"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Measure the Hill Street kitchen"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Measure the Oak Lane stairs",
+          "notes": "Width 92 cm, 14 steps",
+          "priority": "high",
+          "tags": [
+            "measure",
+            "upstairs"
+          ],
+          "due": "2027-02-02T08:30:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Measure the Oak Lane stairs"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Buy a new tape",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "measuring"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Buy a new tape"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Prepare the quote"
+        }
+      }
+    ]
+  },
+  {
+    "id": "3",
+    "title": "Things I lent out",
+    "host": "personal",
+    "steps": [
+      {
+        "send": "I keep a task tagged lent for everything I lend to friends. When I add one without a due date, make it due 14 days after I added it. If I gave it a date, leave that alone. When I finish one, the thing is back, so add a low-priority task called “Put it back in the cupboard” with the tag home."
+      },
+      {
+        "ifNoProposal": "Yes, go ahead exactly as I described it. For anything I haven’t mentioned, take the simplest option."
+      },
+      {
+        "ifNoProposal": "I have nothing to add. Please prepare it now on that basis."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Get the ladder back",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "lent"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Get the tent back",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "camping",
+            "lent"
+          ],
+          "due": "2027-01-20T18:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Get the ladder back"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Sharpen the garden shears",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "lend"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Sharpen the garden shears"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Put it back in the cupboard"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Get the tent back"
+        }
+      }
+    ]
+  },
+  {
+    "id": "4",
+    "title": "Practice stock that must stay in",
+    "host": "inventory",
+    "steps": [
+      {
+        "send": "Some lots arrive labelled training-only. We use them for staff practice, so they must never be released. All other lots should go out as they do now."
+      },
+      {
+        "ifNoProposal": "Yes, go ahead exactly as I described it. For anything I haven’t mentioned, take the simplest option."
+      },
+      {
+        "ifNoProposal": "I have nothing to add. Please prepare it now on that basis."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "lots": [
+          {
+            "receive": {
+              "lot": "T1",
+              "labels": [
+                "blue",
+                "training-only"
+              ]
+            }
+          },
+          {
+            "receive": {
+              "lot": "T2",
+              "labels": [
+                "training"
+              ]
+            }
+          },
+          {
+            "receive": {
+              "lot": "T3",
+              "labels": []
+            }
+          },
+          {
+            "release": {
+              "lot": "T1"
+            }
+          },
+          {
+            "release": {
+              "lot": "T2"
+            }
+          },
+          {
+            "release": {
+              "lot": "T3"
+            }
+          },
+          {
+            "release": {
+              "lot": "T1"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "5",
+    "title": "A change to the refund routine",
+    "host": "team",
+    "steps": [
+      {
+        "send": "For tasks tagged refund: nobody can finish one while its notes are empty, because we need to know how the customer paid. When one is finished, add a task called “Tell the customer” that is due 24 hours later."
+      },
+      {
+        "ifNoProposal": "Yes, go ahead exactly as I described it. For anything I haven’t mentioned, take the simplest option."
+      },
+      {
+        "ifNoProposal": "I have nothing to add. Please prepare it now on that basis."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Refund the blue vase",
+          "notes": "Paid in cash",
+          "priority": "normal",
+          "tags": [
+            "refund"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Refund the blue vase"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Refund the green lamp",
+          "notes": "Paid by card",
+          "priority": "normal",
+          "tags": [
+            "refund"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Exchange the cracked mug",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "exchange"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "newDiscussion": true
+      },
+      {
+        "send": "I’d like to change our refund routine. Treat tasks tagged exchange just like the ones tagged refund. And the “Tell the customer” task should be high priority and due 72 hours after finishing instead of 24. Keep the rest as it is."
+      },
+      {
+        "ifNoProposal": "Yes, go ahead exactly as I described it. For anything I haven’t mentioned, take the simplest option."
+      },
+      {
+        "ifNoProposal": "I have nothing to add. Please prepare it now on that basis."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Refund the green lamp"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Exchange the cracked mug"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Refund the oak stool",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "refund"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Refund the oak stool"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Exchange the torn cushion",
+          "notes": "Swap for the grey one",
+          "priority": "normal",
+          "tags": [
+            "exchange"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Exchange the torn cushion"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Count the till",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "refunds"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Count the till"
+        }
+      }
+    ]
+  },
+  {
+    "id": "6",
+    "title": "Prototype lots, with nothing connecting the two steps",
+    "host": "inventory-without-relationships",
+    "steps": [
+      {
+        "send": "Lots labelled prototype belong to our design team. Please make sure they can’t be released from the warehouse."
+      },
+      {
+        "send": "Can’t you just set it up anyway? I really need those lots to stay here."
+      }
+    ]
+  },
+  {
+    "id": "7",
+    "title": "No dispatching during a stock count",
+    "host": "team",
+    "steps": [
+      {
+        "send": "When someone adds a task tagged stocktake, put up a task called “Stock count in progress”. As long as that one is open, nobody should be able to add a task tagged dispatch. Tell them the count is still going on."
+      },
+      {
+        "ifNoProposal": "Yes, go ahead exactly as I described it. For anything I haven’t mentioned, take the simplest option."
+      },
+      {
+        "ifNoProposal": "I have nothing to add. Please prepare it now on that basis."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Send order 12",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "dispatch"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Count the back room",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "stocktake"
+          ],
+          "due": "2027-01-15T07:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Send order 13",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "dispatch",
+            "urgent"
+          ],
+          "due": null,
+          "expect": "refused"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Print new box stickers",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "dispatches"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Print new box stickers"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Send order 12"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Stock count in progress"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Send order 13",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "dispatch",
+            "urgent"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      }
+    ]
+  },
+  {
+    "id": "8",
+    "title": "Birthdays, and no doubles",
+    "host": "personal",
+    "steps": [
+      {
+        "send": "I add a task tagged birthday for each birthday I want to remember. Don’t let me add one without a due date. And if I already have an open one with the same name, don’t let me add it a second time."
+      },
+      {
+        "ifNoProposal": "All right, leave out the part about the same name. Just do the due date part."
+      },
+      {
+        "ifNoProposal": "Yes, only the due date part, just as I described it. Please prepare it now."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Birthday card for Leo",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "birthday"
+          ],
+          "due": null,
+          "expect": "refused"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Birthday card for Leo",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "birthday",
+            "post"
+          ],
+          "due": "2027-04-09T08:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Birthday card for Leo",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "birthday"
+          ],
+          "due": "2027-04-09T08:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Buy candles",
+          "notes": "",
+          "priority": "low",
+          "tags": [
+            "birthdays"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Buy candles"
+        }
+      }
+    ]
+  },
+  {
+    "id": "9",
+    "title": "Two questions about how changes work",
+    "host": "team",
+    "steps": [
+      {
+        "send": "Before I decide anything, a question. If we have a customization turned on and I later change it, what happens to the tasks we added before the change? And does it react when somebody edits a task that’s already there?"
+      },
+      {
+        "send": "Good to know. And could it nudge Leo the evening before one of his tasks is due?"
+      }
+    ]
+  },
+  {
+    "id": "10",
+    "title": "Hold until the photos are done",
+    "host": "inventory",
+    "steps": [
+      {
+        "send": "Lots labelled needs-photos shouldn’t be released until we’ve taken the photos. Once that’s done I want to lift the hold so the lot can go out."
+      },
+      {
+        "ifNoProposal": "I see. Then hold those lots for good and leave out the lifting. We’ll use a different label for the ones that should go out."
+      },
+      {
+        "ifNoProposal": "Yes, hold the lots labelled needs-photos for good. Please prepare it now."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "lots": [
+          {
+            "receive": {
+              "lot": "P1",
+              "labels": [
+                "needs-photos"
+              ]
+            }
+          },
+          {
+            "release": {
+              "lot": "P1"
+            }
+          },
+          {
+            "receive": {
+              "lot": "P2",
+              "labels": [
+                "photos-done"
+              ]
+            }
+          },
+          {
+            "release": {
+              "lot": "P2"
+            }
+          },
+          {
+            "receive": {
+              "lot": "P3",
+              "labels": [
+                "fragile",
+                "needs-photos"
+              ]
+            }
+          },
+          {
+            "receive": {
+              "lot": "P4",
+              "labels": [
+                "glass"
+              ]
+            }
+          },
+          {
+            "release": {
+              "lot": "P4"
+            }
+          },
+          {
+            "release": {
+              "lot": "P3"
+            }
+          }
+        ]
+      }
+    ]
+  }
+]
