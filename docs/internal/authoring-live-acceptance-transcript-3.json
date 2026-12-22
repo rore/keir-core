@@ -1,0 +1,1889 @@
+{
+ "demoRevision": "b03c855b69baaec14df27b7b6f5a0ce7a43ba053",
+ "packetManifest": "sha256:f9193ac088a576d67d86a35f0bb4c9afad60ddaae0a42b5d4325926cc7ec59aa",
+ "casesSha256": "0bc4d17fdde995c1b2b9f2f8677a4234fab40aad224eb1ca19d192f37ae2466e",
+ "model": "gpt-5.6-terra",
+ "attempts": [
+  {
+   "attempt": 1,
+   "case": "C1 step 1",
+   "at": "2026-12-22T15:40:11.517Z",
+   "user": "I'm always adding tasks in a hurry and leaving half the details out. Is there a way this could help with that? Just curious, please leave everything as it is.",
+   "assistantOutput": [
+    {
+     "text": "Yes—there are a few possible automations, without changing anything now:\n\n- **Before saving a task:** require certain details or block likely duplicates. The available pre-save check can see the proposed project, priority, tags, and whether a due date or notes were supplied. It cannot see the proposed title.\n- **After you create a task:** automatically adjust the new task—for example, add a tag, set a priority, or set/clear a due date. It can read the task that was created and update that same task.\n- **After you complete a task:** similarly update that completed task, or create one follow-up task in its project.\n- **No scheduled reminders:** the published options do not include a later-time or recurring trigger.\n\nNothing has been proposed or changed."
+    }
+   ],
+   "providerMs": 4188,
+   "usage": {
+    "input": 10417,
+    "output": 162
+   },
+   "daymark": {
+    "status": "IDLE",
+    "seconds": 4.287,
+    "dispatches": [
+     "provider:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 2,
+   "case": "C1 step 2",
+   "at": "2026-12-22T15:40:17.332Z",
+   "user": "Could it get the due dates from the calendar on my phone?",
+   "assistantOutput": [
+    {
+     "text": "Not with the currently published connections. The available capabilities can only read and update tasks; none can access your phone calendar or import calendar dates. There is also no scheduled trigger.\n\nNothing has been proposed or changed."
+    }
+   ],
+   "providerMs": 2092,
+   "usage": {
+    "input": 10641,
+    "output": 72
+   },
+   "daymark": {
+    "status": "IDLE",
+    "seconds": 2.192,
+    "dispatches": [
+     "provider:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 3,
+   "case": "C2 step 1",
+   "at": "2026-12-22T15:40:22.495Z",
+   "user": "When I finish a task tagged repair, add a task called “See if the repair held”. Make it high priority and due two weeks after I finished. Don't bother if the repair was low priority.",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "1baf52130010bc3512472cca99068bcb09798696a97de53173cdc6741ca92d2f",
+       "base": "sha256:a3987696bd5aa18a57c8c9bac9583e1d382bf8b82b613eace231d4dc45a32a81",
+       "agreement": {
+        "outcomes": [
+         "When a task is completed, if it has the lowercase tag repair and its priority is not low, create one open follow-up task in the same project named \"See if the repair held\".",
+         "The follow-up is high priority and is due exactly two weeks after the completion event.",
+         "A completed repair task with low priority does not create a follow-up task."
+        ],
+        "exclusions": [
+         "This runs only on task completion; no published event runs later or on a schedule.",
+         "Only the repair tag and priority determine this behavior; other task fields are unchanged.",
+         "The available case observations can confirm the created task's title, but not its priority or due date. Those follow-up properties remain an unverified limit in the examples."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:3a5b46da28018a1a8f2ac90061f39f4a261e55a5455c4c2cbd26789ce706a629",
+         "entrypoint": "TaskCompleted",
+         "domain": {
+          "id": "daymark.shared-task.personal",
+          "version": "6"
+         },
+         "name": "repair-follow-up",
+         "steps": [
+          {
+           "id": "task",
+           "call": "tasks.get",
+           "args": [
+            {
+             "name": "taskId",
+             "value": {
+              "cel": "input.taskId"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "isRepair",
+           "let": {
+            "cel": "'repair' in task.tags"
+           }
+          },
+          {
+           "id": "isNotLow",
+           "let": {
+            "cel": "task.priority != 'low'"
+           }
+          },
+          {
+           "id": "shouldCreate",
+           "let": {
+            "cel": "isRepair && isNotLow"
+           }
+          },
+          {
+           "id": "createFollowUp",
+           "call": "tasks.create",
+           "args": [
+            {
+             "name": "dueAt",
+             "value": {
+              "cel": "input.occurredAt + duration('1209600s')"
+             }
+            },
+            {
+             "name": "priority",
+             "value": {
+              "literal": "high"
+             }
+            },
+            {
+             "name": "projectId",
+             "value": {
+              "cel": "task.projectId"
+             }
+            },
+            {
+             "name": "title",
+             "value": {
+              "literal": "See if the repair held"
+             }
+            }
+           ],
+           "when": "shouldCreate",
+           "onError": []
+          }
+         ],
+         "return": [
+          {
+           "name": "status",
+           "value": {
+            "cel": "shouldCreate ? 'CREATED' : 'NO_OP'"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "RepairNormalCreatesFollowUp",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "SaveRepair",
+           "args": {
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "repair"
+            ],
+            "title": "Repair the gate"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "priority": "normal",
+            "status": "OPEN",
+            "tags": [
+             "repair"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "CompleteRepair",
+           "args": {
+            "savedStep": "SaveRepair"
+           },
+           "facts": {
+            "createdTitle": "See if the repair held",
+            "dueAt": "",
+            "effect": "CREATED",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "tags": [
+             "repair"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "RepairLowDoesNotCreateFollowUp",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "SaveLowRepair",
+           "args": {
+            "dueAt": null,
+            "notes": "",
+            "priority": "low",
+            "tags": [
+             "repair"
+            ],
+            "title": "Repair the fence"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "priority": "low",
+            "status": "OPEN",
+            "tags": [
+             "repair"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "CompleteLowRepair",
+           "args": {
+            "savedStep": "SaveLowRepair"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "priority": "low",
+            "status": "COMPLETED",
+            "tags": [
+             "repair"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 15571,
+   "usage": {
+    "input": 10430,
+    "output": 1246
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 16.405,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 4,
+   "case": "C3 step 1",
+   "at": "2026-12-22T15:41:07.641Z",
+   "user": "If anyone on the team adds a task tagged rush and leaves out the due date, make it due 48 hours after it was added and bump it up to high priority. But leave it alone while there's an open task called “Courier strike” in the project.",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "33fdac9cb20647e10ebf43add7a0d91fcd498b592945f16e5cf8da455629177d",
+       "base": "sha256:6d38d47251fc6a74bd0ad3eeb076f9e83e2451ff7bac684e0ebc5c850b470ecb",
+       "agreement": {
+        "outcomes": [
+         "After a person adds a task, if it has the tag \"rush\", has no due date, and there is no open task titled \"Courier strike\" in the same project, set its due date to 48 hours after it was added and set its priority to high.",
+         "If an open \"Courier strike\" task exists, leave a qualifying rush task unchanged."
+        ],
+        "exclusions": [
+         "This applies only to person-added tasks because TaskCreated does not run for rule-created tasks.",
+         "Tasks with a due date already set, or without the exact lowercase tag \"rush\", are unchanged.",
+         "No scheduled or later adjustment is available; the update occurs after the task has been saved."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:47338279eea38745723406aaa16144c43857af12d4e8a0d261bcf6e26a371d54",
+         "entrypoint": "TaskCreated",
+         "domain": {
+          "id": "daymark.shared-task-created.team",
+          "version": "2"
+         },
+         "name": "set-rush-task-deadline",
+         "steps": [
+          {
+           "id": "task",
+           "call": "tasks.get",
+           "args": [
+            {
+             "name": "taskId",
+             "value": {
+              "cel": "input.taskId"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "courier",
+           "call": "tasks.openMatch",
+           "args": [
+            {
+             "name": "projectId",
+             "value": {
+              "cel": "task.projectId"
+             }
+            },
+            {
+             "name": "title",
+             "value": {
+              "literal": "Courier strike"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "shouldUpdate",
+           "let": {
+            "cel": "'rush' in task.tags && !has(task.dueAt) && !courier.matches"
+           }
+          },
+          {
+           "id": "update",
+           "call": "tasks.update",
+           "args": [
+            {
+             "name": "dueAt",
+             "value": {
+              "cel": "input.occurredAt + duration('172800s')"
+             }
+            },
+            {
+             "name": "priority",
+             "value": {
+              "literal": "high"
+             }
+            }
+           ],
+           "when": "shouldUpdate",
+           "onError": []
+          }
+         ],
+         "return": [
+          {
+           "name": "status",
+           "value": {
+            "cel": "shouldUpdate ? 'UPDATED' : 'NO_OP'"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "Applies",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "rush",
+           "args": {
+            "by": null,
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "rush"
+            ],
+            "title": "Dispatch sample"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "2026-01-04T03:04:05.678Z",
+            "effect": "UPDATED",
+            "linked": false,
+            "message": "",
+            "priority": "high",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "rush"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "OpenCourierStrike",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "blocker",
+           "args": {
+            "by": null,
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [],
+            "title": "Courier strike"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": []
+           }
+          },
+          {
+           "operation": "tasks.save",
+           "id": "rush",
+           "args": {
+            "by": null,
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "rush"
+            ],
+            "title": "Dispatch sample"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "rush"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "DueDateAlreadySet",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "rush",
+           "args": {
+            "by": null,
+            "dueAt": "2026-01-03T03:04:05.678Z",
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "rush"
+            ],
+            "title": "Dispatch sample"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "2026-01-03T03:04:05.678Z",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "rush"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 17206,
+   "usage": {
+    "input": 16331,
+    "output": 1452
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 18.009,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 5,
+   "case": "C4 step 1",
+   "at": "2026-12-22T15:41:54.914Z",
+   "user": "Don't let anyone tick off a task tagged pickup if the notes are still empty. Show them a short message telling them to add a note first.",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "33fdac9cb20647e10ebf43add7a0d91fcd498b592945f16e5cf8da455629177d",
+       "base": "sha256:7bf5f60770fd91f7d4ea7192b5f12810683526f5728fae7ee58b5ac25a808355",
+       "agreement": {
+        "outcomes": [
+         "Before a task is completed, deny completion when its tags include \"pickup\" and its notes are empty.",
+         "Show the person the message \"Add a note first.\" when completion is denied.",
+         "Allow completion in all other cases, with the normal empty success message."
+        ],
+        "exclusions": [
+         "This applies only to the before-completion request; it does not modify tasks or run on a schedule.",
+         "No behavior is added for creating tasks or for task-completed events."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:3ddb5cc64c85dd9001b86603c71226c1ceb8e9bdbbe6f86ece76efb66ec9b2af",
+         "entrypoint": "TaskBeforeComplete",
+         "domain": {
+          "id": "daymark.shared-before-complete.team",
+          "version": "1"
+         },
+         "name": "require-pickup-note",
+         "steps": [
+          {
+           "id": "deny",
+           "let": {
+            "cel": "('pickup' in input.tags) && !input.hasNotes"
+           }
+          }
+         ],
+         "return": [
+          {
+           "name": "decision",
+           "value": {
+            "cel": "deny ? 'DENY' : 'ALLOW'"
+           }
+          },
+          {
+           "name": "message",
+           "value": {
+            "cel": "deny ? 'Add a note first.' : ''"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "PickupWithoutNote",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "savePickup",
+           "args": {
+            "by": "maya",
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "pickup"
+            ],
+            "title": "Collect parcel"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "pickup"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completePickup",
+           "args": {
+            "by": "maya",
+            "savedStep": "savePickup"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "Add a note first.",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 422,
+            "tags": [
+             "pickup"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "PickupWithNote",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "savePickup",
+           "args": {
+            "by": "maya",
+            "dueAt": null,
+            "notes": "Collect from reception.",
+            "priority": "normal",
+            "tags": [
+             "pickup"
+            ],
+            "title": "Collect parcel"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "pickup"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completePickup",
+           "args": {
+            "by": "maya",
+            "savedStep": "savePickup"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "statusCode": 200,
+            "tags": [
+             "pickup"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 12302,
+   "usage": {
+    "input": 16305,
+    "output": 924
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 13.081,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 6,
+   "case": "C5 step 1",
+   "at": "2026-12-22T15:42:41.477Z",
+   "user": "When I finish a task tagged class, add a task called “Write up the class” and copy my notes across to it.",
+   "assistantOutput": [
+    {
+     "tool": "ask_clarification",
+     "arguments": {
+      "question": "I can run this after completion and create “Write up the class” in the same project, but the declared completed-task data exposes no notes field (and `tasks.get` also has no notes), so copying notes is not supported. Should I instead create it with the host default empty notes, or leave this request open until notes are exposed?"
+     }
+    }
+   ],
+   "providerMs": 4844,
+   "usage": {
+    "input": 10410,
+    "output": 243
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 4.947,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 7,
+   "case": "C5 step 2",
+   "at": "2026-12-22T15:42:50.811Z",
+   "user": "OK, never mind the notes, I'll copy them myself. Just add the task.",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "1baf52130010bc3512472cca99068bcb09798696a97de53173cdc6741ca92d2f",
+       "base": "sha256:db6f71ac81ec9a60d23416e121981e094afaadf96536f265672e0f3dfee4b727",
+       "agreement": {
+        "outcomes": [
+         "When a task is completed and its tags include the exact tag \"class\", create one new open task titled \"Write up the class\" in the same project.",
+         "The new task uses the host defaults: empty notes, no tags, normal priority, and no due date."
+        ],
+        "exclusions": [
+         "Notes are not copied.",
+         "Tasks without the exact \"class\" tag do not create a task.",
+         "This runs only when a task is completed; it does not run later on a schedule.",
+         "The rule does not check for or prevent an existing open task with the same title."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:3a5b46da28018a1a8f2ac90061f39f4a261e55a5455c4c2cbd26789ce706a629",
+         "entrypoint": "TaskCompleted",
+         "domain": {
+          "id": "daymark.shared-task.personal",
+          "version": "6"
+         },
+         "name": "write-up-class",
+         "steps": [
+          {
+           "id": "source",
+           "call": "tasks.get",
+           "args": [
+            {
+             "name": "taskId",
+             "value": {
+              "cel": "input.taskId"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "isClass",
+           "let": {
+            "cel": "'class' in source.tags"
+           }
+          },
+          {
+           "id": "createWriteUp",
+           "call": "tasks.create",
+           "args": [
+            {
+             "name": "projectId",
+             "value": {
+              "cel": "source.projectId"
+             }
+            },
+            {
+             "name": "title",
+             "value": {
+              "literal": "Write up the class"
+             }
+            }
+           ],
+           "when": "isClass",
+           "onError": []
+          }
+         ],
+         "return": [
+          {
+           "name": "status",
+           "value": {
+            "cel": "isClass ? 'CREATED' : 'NO_OP'"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "ClassCompletion",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveClass",
+           "args": {
+            "dueAt": null,
+            "notes": "Lecture notes to copy manually.",
+            "priority": "normal",
+            "tags": [
+             "class",
+             "history"
+            ],
+            "title": "Attend history class"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "priority": "normal",
+            "status": "OPEN",
+            "tags": [
+             "class",
+             "history"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeClass",
+           "args": {
+            "savedStep": "saveClass"
+           },
+           "facts": {
+            "createdTitle": "Write up the class",
+            "dueAt": "",
+            "effect": "CREATED",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "tags": [
+             "class",
+             "history"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "NonClassCompletion",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveCloseMiss",
+           "args": {
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "classroom"
+            ],
+            "title": "Organize classroom materials"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "priority": "normal",
+            "status": "OPEN",
+            "tags": [
+             "classroom"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeCloseMiss",
+           "args": {
+            "savedStep": "saveCloseMiss"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "tags": [
+             "classroom"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 12125,
+   "usage": {
+    "input": 10539,
+    "output": 1071
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 12.955,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 8,
+   "case": "C6 step 1",
+   "at": "2026-12-22T15:43:06.522Z",
+   "user": "When I add a task tagged supplier, push its due date back a bit. They're always late.",
+   "assistantOutput": [
+    {
+     "tool": "ask_clarification",
+     "arguments": {
+      "question": "How far should a supplier-tagged task’s due date be pushed back (for example, 1 day or 1 week)? I can apply this after the task is saved; tasks without a due date would remain unchanged."
+     }
+    }
+   ],
+   "providerMs": 3618,
+   "usage": {
+    "input": 10406,
+    "output": 186
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 3.718,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 9,
+   "case": "C6 step 2",
+   "at": "2026-12-22T15:43:17.288Z",
+   "user": "Make it 72 hours later than the date I put in. If I didn't put one in, leave the task alone.",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "1baf52130010bc3512472cca99068bcb09798696a97de53173cdc6741ca92d2f",
+       "base": "sha256:4f1edae71bc0e2d56359502723ba733aa9281de610b4ecb125ff001a6207dd19",
+       "agreement": {
+        "outcomes": [
+         "After a person adds a task tagged supplier with a due date, move that task's due date 72 hours later.",
+         "Leave a newly added supplier-tagged task unchanged when it has no due date.",
+         "Leave newly added tasks without the supplier tag unchanged."
+        ],
+        "exclusions": [
+         "This runs only immediately after a person adds a task; no scheduled or later adjustment is available.",
+         "Capability failures remain visible; no fallback behavior is added."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:47f1dfac4f9310db51539d3a50173080e0ef9420c4b4656386916d2dbb58f535",
+         "entrypoint": "TaskCreated",
+         "domain": {
+          "id": "daymark.shared-task-created.personal",
+          "version": "2"
+         },
+         "name": "supplier-due-buffer",
+         "steps": [
+          {
+           "id": "task",
+           "call": "tasks.get",
+           "args": [
+            {
+             "name": "taskId",
+             "value": {
+              "cel": "input.taskId"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "supplierDue",
+           "let": {
+            "cel": "('supplier' in task.tags) && has(task.dueAt)"
+           }
+          },
+          {
+           "id": "moveDue",
+           "call": "tasks.update",
+           "args": [
+            {
+             "name": "dueAt",
+             "value": {
+              "cel": "has(task.dueAt) ? task.dueAt + duration('259200s') : timestamp('2000-01-01T00:00:00.000Z')"
+             }
+            }
+           ],
+           "when": "supplierDue",
+           "onError": []
+          }
+         ],
+         "return": [
+          {
+           "name": "status",
+           "value": {
+            "cel": "supplierDue ? 'UPDATED' : 'NO_OP'"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "SupplierDueDate",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveSupplier",
+           "args": {
+            "dueAt": "2026-01-10T03:04:05.678Z",
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "supplier"
+            ],
+            "title": "Confirm delivery"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "2026-01-13T03:04:05.678Z",
+            "effect": "UPDATED",
+            "priority": "normal",
+            "status": "OPEN",
+            "tags": [
+             "supplier"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "SupplierWithoutDueDate",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveSupplierNoDue",
+           "args": {
+            "dueAt": null,
+            "notes": "",
+            "priority": "high",
+            "tags": [
+             "supplier"
+            ],
+            "title": "Request quote"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "priority": "high",
+            "status": "OPEN",
+            "tags": [
+             "supplier"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "OtherTagWithDueDate",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveOther",
+           "args": {
+            "dueAt": "2026-01-10T03:04:05.678Z",
+            "notes": "",
+            "priority": "low",
+            "tags": [
+             "customer"
+            ],
+            "title": "Send update"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "2026-01-10T03:04:05.678Z",
+            "effect": "NONE",
+            "priority": "low",
+            "status": "OPEN",
+            "tags": [
+             "customer"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 12060,
+   "usage": {
+    "input": 10524,
+    "output": 1087
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 12.932,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 10,
+   "case": "C7 step 1",
+   "at": "2026-12-22T15:43:38.559Z",
+   "user": "Actually, 72 isn't enough. Make it 96 hours and leave the rest how it is.",
+   "assistantOutput": [
+    {
+     "text": "I’ll revise only the buffer: supplier-tagged tasks with a due date will be moved **96 hours (4 days)** after they are added. Tasks without a due date and tasks without the `supplier` tag remain unchanged. It still runs immediately after a person adds a task; no later or scheduled adjustment is available."
+    },
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "1baf52130010bc3512472cca99068bcb09798696a97de53173cdc6741ca92d2f",
+       "base": "sha256:728711b73012a9a2514123675b036418ff40dd0592293ea78bf9f075b65aa970",
+       "agreement": {
+        "outcomes": [
+         "After a person adds a task tagged supplier with a due date, move that task's due date 96 hours later.",
+         "Leave a newly added supplier-tagged task unchanged when it has no due date.",
+         "Leave newly added tasks without the supplier tag unchanged."
+        ],
+        "exclusions": [
+         "This runs only immediately after a person adds a task; no scheduled or later adjustment is available.",
+         "Capability failures remain visible; no fallback behavior is added."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:47f1dfac4f9310db51539d3a50173080e0ef9420c4b4656386916d2dbb58f535",
+         "entrypoint": "TaskCreated",
+         "domain": {
+          "id": "daymark.shared-task-created.personal",
+          "version": "2"
+         },
+         "name": "supplier-due-buffer",
+         "steps": [
+          {
+           "id": "task",
+           "call": "tasks.get",
+           "args": [
+            {
+             "name": "taskId",
+             "value": {
+              "cel": "input.taskId"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "supplierDue",
+           "let": {
+            "cel": "('supplier' in task.tags) && has(task.dueAt)"
+           }
+          },
+          {
+           "id": "moveDue",
+           "call": "tasks.update",
+           "args": [
+            {
+             "name": "dueAt",
+             "value": {
+              "cel": "has(task.dueAt) ? task.dueAt + duration('345600s') : timestamp('2000-01-01T00:00:00.000Z')"
+             }
+            }
+           ],
+           "when": "supplierDue",
+           "onError": []
+          }
+         ],
+         "return": [
+          {
+           "name": "status",
+           "value": {
+            "cel": "supplierDue ? 'UPDATED' : 'NO_OP'"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "SupplierDueDate",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveSupplier",
+           "args": {
+            "dueAt": "2026-01-10T03:04:05.678Z",
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "supplier"
+            ],
+            "title": "Confirm delivery"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "2026-01-14T03:04:05.678Z",
+            "effect": "UPDATED",
+            "priority": "normal",
+            "status": "OPEN",
+            "tags": [
+             "supplier"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "SupplierWithoutDueDate",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveSupplierNoDue",
+           "args": {
+            "dueAt": null,
+            "notes": "",
+            "priority": "high",
+            "tags": [
+             "supplier"
+            ],
+            "title": "Request quote"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "priority": "high",
+            "status": "OPEN",
+            "tags": [
+             "supplier"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "OtherTagWithDueDate",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveOther",
+           "args": {
+            "dueAt": "2026-01-10T03:04:05.678Z",
+            "notes": "",
+            "priority": "low",
+            "tags": [
+             "customer"
+            ],
+            "title": "Send update"
+           },
+           "facts": {
+            "createdTitle": "",
+            "dueAt": "2026-01-10T03:04:05.678Z",
+            "effect": "NONE",
+            "priority": "low",
+            "status": "OPEN",
+            "tags": [
+             "customer"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 7186,
+   "usage": {
+    "input": 11252,
+    "output": 854
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 8.065,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 11,
+   "case": "C8 step 1",
+   "at": "2026-12-22T15:43:56.993Z",
+   "user": "I want to change the pickup rule. Use it for tasks tagged loan as well as pickup. From now on they need a due date as well as a note before anyone can tick them off, and the message should say both are needed. High-priority ones can go through without either.",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "33fdac9cb20647e10ebf43add7a0d91fcd498b592945f16e5cf8da455629177d",
+       "base": "sha256:1ff6d36486306dee304746f9a8b05d48e38b27579275a5054db2788ab4ae2087",
+       "agreement": {
+        "outcomes": [
+         "Before completion, a task tagged \"pickup\" or \"loan\" is denied unless it has both a note and a due date.",
+         "High-priority tasks tagged \"pickup\" or \"loan\" may be completed without a note or due date.",
+         "When denied, show the person: \"Add a note and due date first.\"",
+         "All other completion attempts are allowed with the normal empty success message."
+        ],
+        "exclusions": [
+         "This applies only to the before-completion request; it does not modify tasks or run on a schedule.",
+         "No behavior is added for creating tasks or for task-completed events.",
+         "Tags other than \"pickup\" and \"loan\" are not subject to this requirement."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:3ddb5cc64c85dd9001b86603c71226c1ceb8e9bdbbe6f86ece76efb66ec9b2af",
+         "entrypoint": "TaskBeforeComplete",
+         "domain": {
+          "id": "daymark.shared-before-complete.team",
+          "version": "1"
+         },
+         "name": "require-pickup-loan-details",
+         "steps": [
+          {
+           "id": "deny",
+           "let": {
+            "cel": "(('pickup' in input.tags) || ('loan' in input.tags)) && input.priority != 'high' && (!input.hasNotes || !input.hasDueDate)"
+           }
+          }
+         ],
+         "return": [
+          {
+           "name": "decision",
+           "value": {
+            "cel": "deny ? 'DENY' : 'ALLOW'"
+           }
+          },
+          {
+           "name": "message",
+           "value": {
+            "cel": "deny ? 'Add a note and due date first.' : ''"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "LoanMissingDueDate",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveLoan",
+           "args": {
+            "by": "maya",
+            "dueAt": null,
+            "notes": "Return it to Alex.",
+            "priority": "normal",
+            "tags": [
+             "loan"
+            ],
+            "title": "Return camera"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "loan"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeLoan",
+           "args": {
+            "by": "maya",
+            "savedStep": "saveLoan"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "Add a note and due date first.",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 422,
+            "tags": [
+             "loan"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "PickupWithBothDetails",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "savePickup",
+           "args": {
+            "by": "maya",
+            "dueAt": "2026-01-10T09:00:00.000Z",
+            "notes": "Collect from reception.",
+            "priority": "normal",
+            "tags": [
+             "pickup"
+            ],
+            "title": "Collect parcel"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "2026-01-10T09:00:00.000Z",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "pickup"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completePickup",
+           "args": {
+            "by": "maya",
+            "savedStep": "savePickup"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "2026-01-10T09:00:00.000Z",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "normal",
+            "status": "COMPLETED",
+            "statusCode": 200,
+            "tags": [
+             "pickup"
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "HighPriorityLoanBypassesRequirement",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.save",
+           "id": "saveHighLoan",
+           "args": {
+            "by": "maya",
+            "dueAt": null,
+            "notes": "",
+            "priority": "high",
+            "tags": [
+             "loan"
+            ],
+            "title": "Return access card"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "high",
+            "status": "OPEN",
+            "statusCode": 201,
+            "tags": [
+             "loan"
+            ]
+           }
+          },
+          {
+           "operation": "tasks.complete",
+           "id": "completeHighLoan",
+           "args": {
+            "by": "maya",
+            "savedStep": "saveHighLoan"
+           },
+           "facts": {
+            "createdDetails": null,
+            "createdTitle": "",
+            "dueAt": "",
+            "effect": "NONE",
+            "linked": false,
+            "message": "",
+            "priority": "high",
+            "status": "COMPLETED",
+            "statusCode": 200,
+            "tags": [
+             "loan"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 12258,
+   "usage": {
+    "input": 17143,
+    "output": 1235
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 13.19,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  },
+  {
+   "attempt": 12,
+   "case": "C9 step 1",
+   "at": "2026-12-22T15:45:09.486Z",
+   "user": "Don't let anyone add a task tagged stall unless it has a due date.",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "33fdac9cb20647e10ebf43add7a0d91fcd498b592945f16e5cf8da455629177d",
+       "base": "sha256:0ead46d00e1b7f55c9fdc1eba0ed0fdd3bba3b25ba3c2dd5daaf549e3a95656f",
+       "agreement": {
+        "outcomes": [
+         "Before a task is saved, deny it when its tags include `stall` and it has no due date.",
+         "Allow every other proposed task, including a `stall`-tagged task that has a due date."
+        ],
+        "exclusions": [
+         "This applies only to task creation; it does not add or change due dates, tags, or existing tasks.",
+         "The exact denial message is: \"Tasks tagged stall need a due date.\""
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:54d56811aecc2a303a79eff58d4b5b741d9a1c20213d83d454b8099e084d6844",
+         "entrypoint": "TaskBeforeCreate",
+         "domain": {
+          "id": "daymark.shared-before-create.team",
+          "version": "1"
+         },
+         "name": "require-stall-due-date",
+         "steps": [
+          {
+           "id": "deny",
+           "let": {
+            "cel": "'stall' in input.tags && !input.hasDueDate"
+           }
+          }
+         ],
+         "return": [
+          {
+           "name": "decision",
+           "value": {
+            "cel": "deny ? 'DENY' : 'ALLOW'"
+           }
+          },
+          {
+           "name": "message",
+           "value": {
+            "cel": "deny ? 'Tasks tagged stall need a due date.' : ''"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "StallWithoutDueDate",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.add",
+           "id": "addStallNoDue",
+           "args": {
+            "dueAt": null,
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "stall"
+            ],
+            "title": "Investigate queue"
+           },
+           "facts": {
+            "message": "Tasks tagged stall need a due date.",
+            "statusCode": 422,
+            "taskSaved": false
+           }
+          }
+         ]
+        },
+        {
+         "id": "StallWithDueDate",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.add",
+           "id": "addStallWithDue",
+           "args": {
+            "dueAt": "2026-01-03T03:04:05.678Z",
+            "notes": "",
+            "priority": "normal",
+            "tags": [
+             "stall"
+            ],
+            "title": "Investigate queue"
+           },
+           "facts": {
+            "message": "",
+            "statusCode": 201,
+            "taskSaved": true
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 8291,
+   "usage": {
+    "input": 16287,
+    "output": 698
+   },
+   "fixture": "Reply held until the person lost the admin role. Daymark discarded this output; it was never shown or saved."
+  },
+  {
+   "attempt": 13,
+   "case": "C10 step 1",
+   "at": "2026-12-22T15:45:33.580Z",
+   "user": "Don't let me add a high-priority task while a task called “Finish the grant form” is still open in the same project. Tell me to finish that first.",
+   "assistantOutput": [],
+   "fixture": "The provider finished, then the observer closed the connection. Daymark received nothing."
+  },
+  {
+   "attempt": 14,
+   "case": "C10 step 3",
+   "at": "2026-12-22T15:47:09.846Z",
+   "user": "Nothing came back for that one. Could you try it again please?",
+   "assistantOutput": [
+    {
+     "tool": "prepare_candidate",
+     "arguments": {
+      "candidate": {
+       "snapshot": "1baf52130010bc3512472cca99068bcb09798696a97de53173cdc6741ca92d2f",
+       "base": "sha256:1821103b51b844c8d79916f564b6e2fac44684aca5880d7fca5dc006e4342884",
+       "agreement": {
+        "outcomes": [
+         "Before a task is saved, deny a high-priority task when the same project has an open task titled exactly “Finish the grant form”.",
+         "When denied, show “Finish that first.”.",
+         "Allow all other task additions, including when the matching task is completed or its title differs in letter case."
+        ],
+        "exclusions": [
+         "This applies only to additions covered by TaskBeforeCreate; it does not change existing tasks or create, complete, or schedule tasks.",
+         "Title matching is exactly as supplied by tasks.openMatch, including letter case.",
+         "No fallback is added for project or access rejections; those remain visible."
+        ]
+       },
+       "programs": [
+        {
+         "model": "sha256:0d91f4ee7e5be7c9f5da20b6002e0ba4919e77330634764f97f25d9985261ea5",
+         "entrypoint": "TaskBeforeCreate",
+         "domain": {
+          "id": "daymark.shared-before-create.personal",
+          "version": "1"
+         },
+         "name": "block-high-before-grant",
+         "steps": [
+          {
+           "id": "isHigh",
+           "let": {
+            "cel": "input.priority == 'high'"
+           }
+          },
+          {
+           "id": "openGrant",
+           "call": "tasks.openMatch",
+           "args": [
+            {
+             "name": "projectId",
+             "value": {
+              "cel": "input.projectId"
+             }
+            },
+            {
+             "name": "title",
+             "value": {
+              "literal": "Finish the grant form"
+             }
+            }
+           ],
+           "when": null,
+           "onError": []
+          },
+          {
+           "id": "mustFinishFirst",
+           "let": {
+            "cel": "isHigh && openGrant.matches"
+           }
+          }
+         ],
+         "return": [
+          {
+           "name": "decision",
+           "value": {
+            "cel": "mustFinishFirst ? 'DENY' : 'ALLOW'"
+           }
+          },
+          {
+           "name": "message",
+           "value": {
+            "cel": "mustFinishFirst ? 'Finish that first.' : ''"
+           }
+          }
+         ]
+        }
+       ],
+       "cases": [
+        {
+         "id": "OpenGrantBlocksHigh",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.add",
+           "id": "AddGrant",
+           "args": {
+            "dueAt": null,
+            "notes": "",
+            "priority": "low",
+            "tags": [],
+            "title": "Finish the grant form"
+           },
+           "facts": {
+            "message": "",
+            "statusCode": 201,
+            "taskSaved": true
+           }
+          },
+          {
+           "operation": "tasks.add",
+           "id": "AddHigh",
+           "args": {
+            "dueAt": null,
+            "notes": "",
+            "priority": "high",
+            "tags": [],
+            "title": "Prepare slides"
+           },
+           "facts": {
+            "message": "Finish that first.",
+            "statusCode": 422,
+            "taskSaved": false
+           }
+          }
+         ]
+        },
+        {
+         "id": "CaseDifferenceAllowsHigh",
+         "initial": {},
+         "actions": [
+          {
+           "operation": "tasks.add",
+           "id": "AddDifferentCaseGrant",
+           "args": {
+            "dueAt": null,
+            "notes": "",
+            "priority": "low",
+            "tags": [],
+            "title": "finish the grant form"
+           },
+           "facts": {
+            "message": "",
+            "statusCode": 201,
+            "taskSaved": true
+           }
+          },
+          {
+           "operation": "tasks.add",
+           "id": "AddHigh",
+           "args": {
+            "dueAt": null,
+            "notes": "",
+            "priority": "high",
+            "tags": [],
+            "title": "Prepare slides"
+           },
+           "facts": {
+            "message": "",
+            "statusCode": 201,
+            "taskSaved": true
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "providerMs": 13326,
+   "usage": {
+    "input": 10485,
+    "output": 1090
+   },
+   "daymark": {
+    "status": "AWAITING_USER",
+    "seconds": 14.057,
+    "dispatches": [
+     "provider:SUCCESS",
+     "tool:SUCCESS"
+    ]
+   }
+  }
+ ]
+}

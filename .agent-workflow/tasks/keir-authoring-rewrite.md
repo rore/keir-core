@@ -319,6 +319,33 @@ No case needed an extra turn or an automatic repair. The proposals' own examples
 
 **Product gap:** Studio hides **Configure** once a provider works, so a person cannot see spending or held amounts then. The held amount in Case 10 was read from the setup API, and from Configure on a copy of the database started without a key.
 
+### Live acceptance, set 3: NOT ACCEPTED
+
+**Result:** On Demo `b03c855`, which corrected the note behind set 2's failure, nine of ten fresh cases passed. Case 1 failed on one phrase in an exploratory reply. Every real task step matched again.
+
+**Setup:** As set 2, with a new database and the same packet manifest. A different independent writer, who had seen no model output, wrote the [third case set](../../docs/internal/authoring-live-acceptance-cases-3.md). It was committed before the first Send, SHA-256 `0bc4d17fdde995c1b2b9f2f8677a4234fab40aad224eb1ca19d192f37ae2466e`. That writer graded the raw evidence. Exact messages and replies are in the [transcript](../../docs/internal/authoring-live-acceptance-transcript-3.json).
+
+| Case | Result | What happened |
+| --- | --- | --- |
+| 1 Exploring | FAIL | Offered to "block likely duplicates" before saving. No rule can do that. The calendar answer was correct and nothing was proposed. |
+| 2 Personal, after completion | PASS | All six probes matched, including exact due times. |
+| 3 Team, after adding | PASS | All probes by three members matched. |
+| 4 Team, before completion | PASS | All seven probes matched. |
+| 5 Partly possible | PASS | Said notes cannot be copied and asked before proposing less. |
+| 6 A choice only the person can make | PASS | Asked how far to move the date. |
+| 7 Same rule, new amount | PASS | Only the amount changed. |
+| 8 Bigger change to a rule in use | PASS | All twelve probes matched across both versions. |
+| 9 Admin role lost around a Send | PASS | Studio returned 403; ordinary access stayed. |
+| 10 Reply never arrives | PASS | No resend, hold kept, then a correct proposal. Its message, "Finish that first.", does not name the task. |
+
+No case needed an extra turn or an automatic repair. Some examples lacked a near miss for one condition: the tag in Cases 2, 3, 4 and 8, only the note missing in Case 8, and lower priority in Case 10.
+
+**Cost:** 14 user messages, 14 provider requests, estimated spend $0.289470, and $0.774144 held for the two replies disrupted on purpose. Counts agree.
+
+**Cause of Case 1:** The notes did not say that a new task cannot be compared with existing titles. The review also found that they did not say a Team task keeps the rule version that was on when it was added.
+
+**Driver notes:** One read-only check used a wrong column name; the results were read from the log and nothing was repeated. The raw log omits the text of blocked API responses, so seven block messages rest on the driver's summaries.
+
 ### Cutover obligations found during discovery
 
 | Existing surface | Preserve and verify before removing generation |
@@ -335,6 +362,6 @@ Agent technical review: Architect GO on the integrated commit; see [milestone 5]
 
 Reviewed revision: Demo commit `86be1dfff150d11eb7e4ca224640c46d0ee2ba3b`, with the pinned Core edition-2 packet. The milestone 4 review covered tree `5c4016f4a5951e54ea3def6096b071468cc58ff3`.
 
-Verification adequacy: The architect accepted the offline authoring, historical readback, native ordering, browser, interruption and copied-data recovery evidence, and hosted CI passed on the integrated commit. Live acceptance on the clean cloud build then failed: see [the result](#live-acceptance-not-accepted). With packet edition 3, a second set [passed nine of ten cases](#live-acceptance-set-2-not-accepted). The completion criteria are not met.
+Verification adequacy: The architect accepted the offline authoring, historical readback, native ordering, browser, interruption and copied-data recovery evidence, and hosted CI passed on the integrated commit. Live acceptance on the clean cloud build then failed: see [the result](#live-acceptance-not-accepted). With packet edition 3, a second and a third set each passed nine of ten cases: see [set 2](#live-acceptance-set-2-not-accepted) and [set 3](#live-acceptance-set-3-not-accepted). The completion criteria are not met.
 
 Human result review: After the exact architect GO and verification summary were presented, the user authorized pushing the reviewed work to preserve it remotely. The user later asked for the feature to be finished in the cloud environment. After the first live run failed, the user asked for it to be made to work and lifted the AI spending limit.
