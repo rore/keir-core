@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { compareSemantics, readHostSemantics, undescribedUse } from './host-semantics.mjs';
+
+const entries = [
+  { model: { digest: 'sha256:a' }, domain: { id: 'example.first', version: '1' },
+    types: { In: { kind: 'record', fields: { item: 'Id' } }, Got: { kind: 'record', fields: { flag: 'Boolean' } } },
+    entrypoints: { After: { input: 'In', output: 'Out' } }, capabilities: { 'item.set': { effect: 'WRITE', result: 'Got' }, 'item.get': { effect: 'READ', result: 'Got' } } },
+  { model: { digest: 'sha256:b' }, domain: { id: 'example.second', version: '3' },
+    types: { In: { kind: 'record', fields: { item: 'Id' } }, Got: { kind: 'record', fields: { held: 'Boolean' } } },
+    entrypoints: { Before: { input: 'In', output: 'Out' } }, capabilities: { 'hold.get': { effect: 'READ', result: 'Got' } } },
+];
+const event = { when: 'After it.', startedBy: 'A person.', input: 'The item.', result: 'Nothing else happens.' };
+const read = { does: 'Reads it.', appliesTo: 'The item.' };
+const document = () => ({ format: 'keir-host-semantics/1', version: 3, compatibleWith: [2], incompatibleWith: [1],
+  domains: [{ id: 'example.first', version: '1' }, { id: 'example.second', version: '3' }],
+  events: { After: { ...event }, Before: { ...event } },
+  operations: { 'item.set': { ...read, outcomes: { CONFIRMED: 'It is set.', NONE: 'It is not set.', UNKNOWN: 'It may be set.' } },
+    'item.get': { ...read }, 'hold.get': { ...read } },
+  relationships: [{ kind: 'visibility', from: 'item.set', to: 'hold.get.held', fact: 'held is true.', sameObject: 'The item that was set.',
+    condition: 'The write was confirmed.', holds: 'From then on.' }],
+  limits: ['Nothing runs later.'] });
+
+test('a complete document leaves the whole catalog available', () => {
+  const result = readHostSemantics(document(), entries);
+  assert.deepEqual(result, { semantics: document(), entries, undescribed: { events: [], operations: [] } });
+});
+
+test('undescribed names and uncovered domain versions are left out, and the host is told', () => {
+  const partial = document();
+  delete partial.operations['item.get'];
+  delete partial.events.Before;
+  const result = readHostSemantics(partial, entries);
+  assert.deepEqual(result.undescribed, { events: ['Before'], operations: ['item.get'] });
+  assert.deepEqual(result.entries.map(entry => [Object.keys(entry.entrypoints), Object.keys(entry.capabilities)]), [[['After'], ['item.set']]]);
+  const uncovered = document();
+  uncovered.domains.pop();
+  assert.deepEqual(readHostSemantics(uncovered, entries).undescribed, { events: ['Before'], operations: ['hold.get'] });
+  assert.deepEqual(readHostSemantics(undefined, entries), { semantics: null, entries: [],
+    undescribed: { events: ['After', 'Before'], operations: ['hold.get', 'item.get', 'item.set'] } });
+});
+
+test('a missing relationship is not reported, because no check can know it is missing', () => {
+  const result = readHostSemantics({ ...document(), relationships: [] }, entries);
+  assert.deepEqual(result.undescribed, { events: [], operations: [] });
+});
+
+test('each malformed part is rejected at its path', () => {
+  for (const [path, change] of [
+    ['/format', value => { value.format = 'other'; }],
+    ['/version', value => { value.version = 0; }],
+    ['/compatibleWith', value => { value.compatibleWith = [1]; }],
+    ['/compatibleWith', value => { value.compatibleWith = [3]; }],
+    ['/domains/0', value => { value.domains[0].version = '2'; }],
+    ['/events/Later', value => { value.events.Later = { ...event }; }],
+    ['/events/After/result', value => { delete value.events.After.result; }],
+    ['/operations/item.drop', value => { value.operations['item.drop'] = { ...read }; }],
+    ['/operations/item.set/outcomes', value => { delete value.operations['item.set'].outcomes; }],
+    ['/operations/item.set/outcomes/UNKNOWN', value => { delete value.operations['item.set'].outcomes.UNKNOWN; }],
+    ['/operations/item.get', value => { value.operations['item.get'].outcomes = {}; }],
+    ['/relationships/0/kind', value => { value.relationships[0].kind = 'other'; }],
+    ['/relationships/0/to', value => { value.relationships[0].to = 'hold.get.gone'; }],
+    ['/relationships/0/fact', value => { delete value.relationships[0].fact; }],
+    ['/limits/0', value => { value.limits = [' ']; }],
+    ['/', value => { value.workflow = []; }],
+  ]) {
+    const value = document();
+    change(value);
+    assert.equal(readHostSemantics(value, entries).problem?.path, path);
+  }
+});
+
+test('a program cannot use an event or operation that is left out', () => {
+  const program = (call, entrypoint = 'After', model = 'sha256:a') =>
+    [{ model, entrypoint, source: JSON.stringify({ steps: [{ id: 'x', let: { literal: true } }, { id: 'y', call }] }) }];
+  const partial = document();
+  delete partial.operations['item.get'];
+  const { entries: visible } = readHostSemantics(partial, entries);
+  assert.equal(undescribedUse(program('item.set'), visible), null);
+  assert.equal(undescribedUse(program('item.get'), visible), '/programs/0/source/steps');
+  assert.equal(undescribedUse(program('item.set', 'Before'), visible), '/programs/0/entrypoint');
+});
+
+test('only the host can declare an earlier version compatible', () => {
+  assert.deepEqual([3, 2, 1, 0, undefined, 4].map(saved => compareSemantics(saved, document())),
+    ['SAME', 'COMPATIBLE', 'INCOMPATIBLE', 'UNKNOWN', 'UNKNOWN', 'UNKNOWN']);
+  assert.equal(compareSemantics(1, null), 'UNKNOWN');
+  assert.equal(compareSemantics(undefined, { ...document(), compatibleWith: [0, 2] }), 'COMPATIBLE');
+});

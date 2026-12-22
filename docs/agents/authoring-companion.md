@@ -36,12 +36,12 @@ The `keir-authoring-preparation/1` packet has its own edition numbers. To stage 
 ```sh
 git -c core.autocrlf=false archive --format=zip --output=keir-preparation-v3.zip "$REVISION" -- \
   docs/agents/keir-authoring-skill-v3.json docs/agents/keir-authoring-skill-v3.md \
-  docs/specs/language.md authoring/prepare-candidate-v3.mjs
+  docs/specs/language.md authoring/prepare-candidate-v3.mjs authoring/host-semantics.mjs
 ```
 
 Extract the archive without changing the paths or line endings. Point the host at the extracted root. Daymark uses `KEIR_PREPARATION_PACKET` and verifies the manifest against its own pin before enabling Send. The explicit Git setting preserves the pinned language reference bytes on Windows.
 
-Edition 3 replaces the single text argument of `prepare_candidate` with typed fields built from the host's case declarations. A host builds the tool with `prepareCandidateTool(isolation, entries)`, decodes a call with `readCandidate(args, isolation)`, and limits a correction with `correctsOnly(path, before, after)`. Pass the current catalog entries as `entries`, so a program can name only a published model and entrypoint. Edition 2 stays unchanged for hosts that pin it: use the same command with `keir-authoring-skill-v2.json`, `keir-authoring-skill-v2.md` and `prepare-candidate.mjs`.
+Edition 3 replaces the single text argument of `prepare_candidate` with typed fields built from the host's case declarations. A host builds the tool with `prepareCandidateTool(isolation, entries)`, decodes a call with `readCandidate(args, isolation)`, and limits a correction with `correctsOnly(path, before, after)`. Pass the current catalog entries as `entries`, so a program can name only a published model and entrypoint. Pass only the entries that `readHostSemantics` returns, and give the assistant the host's [semantics document](../specs/host-semantics.md) as `semantics`. Edition 2 stays unchanged for hosts that pin it: use the same command with `keir-authoring-skill-v2.json`, `keir-authoring-skill-v2.md` and `prepare-candidate.mjs`.
 
 <a id="build-and-verify-the-effect4-authoring-companion"></a>
 <a id="build-and-verify-the-authoring-companion"></a>

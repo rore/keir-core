@@ -31,6 +31,8 @@ Write a [model](specs/domain-model.md): a JSON file with the moments when an ext
 - **Keep identity out of the extension's reach.** The host supplies values such as the current user, separately from what the extension passes.
 - **Don't put secrets or addresses in the model.** It describes operations. It doesn't grant access or say how to reach a service.
 
+If an AI assistant writes extensions for your application, also write a [semantics document](specs/host-semantics.md). It says what the events and operations mean and how they affect each other, which the model cannot express.
+
 Customers can combine published operations in new ways without a model change. When you do change the model, its fingerprint changes too.
 
 ## 2. Compile and review an extension

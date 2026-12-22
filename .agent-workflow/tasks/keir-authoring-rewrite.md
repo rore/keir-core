@@ -353,12 +353,25 @@ These are exploratory development runs, not acceptance. They used the same Studi
 - **Inventory (JVM) host, model alone:** The assistant could not tell that a mark affects release, so it did not promise the block.
 - **Inventory host with facts supplied by the test script:** One proposal with two rules passed its checks and ran correctly on the Java host, as did a revision adding a second label. The repository's inventory host does not publish these facts.
 - **Daymark mini-apps:** An incident process with three Team rules, including a revision, and an onboarding process with two Personal rules gave the requested task results.
-- **Open Demo defect:** A Team sign-off process with three rules handled its contract tasks, but completing an ordinary task returned 503. The rule skips `tasks.linkedTask` for such a task, and Daymark requires that lookup whenever the program contains it. The generated examples did not complete an ordinary task.
-- **Open design question:** The model has no place for the meaning of events, operations and the links between them. How a host should publish it is not decided.
+- **Demo defect, fixed later in `8d8d516`:** A Team sign-off process with three rules handled its contract tasks, but completing an ordinary task returned 503. The rule skips `tasks.linkedTask` for such a task, and Daymark requires that lookup whenever the program contains it. The generated examples did not complete an ordinary task.
+- **Design gap:** The model has no place for the meaning of events, operations and the links between them. See [the decision](#decision-host-semantics).
 
 **Packet correction:** In one inventory run the assistant miscopied a model digest and the proposal was lost. `prepareCandidateTool` now also takes the current catalog entries and offers only published models and entrypoints. The host still resolves every model.
 
 **Host notes:** Daymark's notes now state facts only. Earlier wording also gave instructions, which the design forbids. They now say that a new task cannot be compared with existing titles and that a Team task keeps the rule version that was on when it was added.
+
+### Decision: host semantics
+
+The user approved a separate, versioned [host semantics](../../docs/specs/host-semantics.md) document after an outside review. Application models and runtimes do not change.
+
+- The host states facts for its events, operations, write outcomes, relationships and limits. Every relationship states its fact. An undeclared guarantee is unknown.
+- An event or operation without a description is hidden from the assistant and reported to the host's developers.
+- Format version, semantic version and exact text digest are separate. A wording change changes only the digest.
+- Compatibility covers every version in use, including versions that are off but still serve existing work. Core detects and reports. The host preserves the old behavior or migrates. Daymark also refuses to approve or turn on a version whose status is incompatible or unknown.
+
+**Order:** fix the sign-off defect, add the Core format and skill rule, describe both hosts with a test for each relationship and its failure, record versions in Daymark, then run a new independent acceptance set. That set must include a missing relationship, a possible write failure, a revision and an entity the mini-app does not cover.
+
+**Finding while testing the relationships:** When a Daymark Team rule fails to create its linked task, a completion rule that looks up that task cannot get an answer, so the original task stays open. Daymark's semantics now say so.
 
 ### Cutover obligations found during discovery
 

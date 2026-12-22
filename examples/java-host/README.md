@@ -23,7 +23,7 @@ The fixture uses isolated in-memory lot state. It proves refusal while the exact
 
 ## Observe a compiled lot mini-app on JVM (`keir-dcm/4`)
 
-[LotVerification.java](lot-verification/LotVerification.java) consumes compiled artifacts for the [receipt](lot-verification/receive-dcm.json) and [release](lot-verification/release-dcm.json) models. Run it with Java 21, the Keir runtime and its dependencies:
+[LotVerification.java](lot-verification/LotVerification.java) consumes compiled artifacts for the [receipt](lot-verification/receive-dcm.json) and [release](lot-verification/release-dcm.json) models. [semantics.json](lot-verification/semantics.json) states what their events and operations mean, in the [host semantics](../../docs/specs/host-semantics.md) format. Run the check with Java 21, the Keir runtime and its dependencies:
 
 ```powershell
 Get-Content -Raw case-input.json | java -cp 'keir-runtime-java.jar;keir-compiler-java-cli.jar' examples/java-host/lot-verification/LotVerification.java examples/java-host/lot-verification bundle test-actor normal

@@ -11,6 +11,7 @@ Use these references when implementing or checking Keir behavior. For a runnable
 | --- | --- |
 | What can an extension say? | [Source language and data flow](language.md) |
 | What data, operations and hooks can an application expose? | [Application model](domain-model.md) |
+| What do an application's events and operations mean? | [Host semantics](host-semantics.md) |
 | How do values, expressions, lists and time behave? | [Expression rules](workflow-expressions.md) |
 | What does the compiler produce, and which versions work together? | [Artifacts and compatibility](compiler-artifact.md) |
 | How does an application bind operations and invoke an extension? | [Host API](host-model-binding.md) |

@@ -1,0 +1,60 @@
+{
+  "format": "keir-host-semantics/1",
+  "version": 1,
+  "compatibleWith": [],
+  "incompatibleWith": [],
+  "domains": [
+    {
+      "id": "example.lot.intake",
+      "version": "1"
+    },
+    {
+      "id": "example.lot.release",
+      "version": "1"
+    }
+  ],
+  "events": {
+    "LotReceived": {
+      "when": "Runs once after a lot is received and saved. The lot is already in stock when the program starts.",
+      "startedBy": "A person receiving a lot. A lot can be received once.",
+      "input": "lot is the lot just received. labels are the labels it came with. receivedAt is its recorded receipt time.",
+      "result": "The result is only a report. It cannot undo the receipt."
+    },
+    "BeforeLotRelease": {
+      "when": "Runs before a lot is released, while the lot is still in stock.",
+      "startedBy": "A person trying to release a lot that is in stock.",
+      "input": "lot is the lot being released.",
+      "result": "DENY keeps the lot in stock. ALLOW releases it. If the program fails, the lot is not released. Without a program, the release goes ahead."
+    }
+  },
+  "operations": {
+    "lot.mark": {
+      "does": "Marks a lot.",
+      "appliesTo": "Only the lot that started LotReceived, with at equal to its recorded receipt time. Any other lot or time is rejected.",
+      "outcomes": {
+        "CONFIRMED": "The lot is marked, even if the program fails afterwards.",
+        "NONE": "The lot stays in stock without a mark. The receipt is not undone.",
+        "UNKNOWN": "The lot is in stock, and it may or may not be marked."
+      }
+    },
+    "policy.get": {
+      "does": "Reads the release policy as it is now. restricted says whether the lot is held.",
+      "appliesTo": "Always the lot being released. The program does not name it."
+    }
+  },
+  "relationships": [
+    {
+      "kind": "visibility",
+      "from": "lot.mark",
+      "to": "policy.get.restricted",
+      "fact": "restricted is true for a marked lot and false for an unmarked lot.",
+      "sameObject": "The lot that was marked is the lot being released.",
+      "condition": "The mark was confirmed.",
+      "holds": "From the mark until the lot is released. No operation removes a mark."
+    }
+  ],
+  "limits": [
+    "No event runs at a later time or on a schedule.",
+    "Nothing repeats a mark that failed."
+  ]
+}
