@@ -1,7 +1,7 @@
 ---
 id: "checked-authoring-review"
 title: "Show people what a customization really does"
-status: "in-progress"
+status: "done"
 priority: "high"
 commitment: "committed"
 milestone: "Author and activate customizations through AI"
@@ -72,4 +72,6 @@ Three reviews on 2026-12-23 reached the same conclusion. Two of them were indepe
 - 2026-12-23, after step 6: the user agreed to the exception in decision 5, and it is built and tested without AI calls.
   - The recorded replies of case 5 ran again in Studio, with one reply edited to follow the new instruction. The first message then got a proposal, and every real task result was right. The original reply, which rewrote several examples, is still refused.
   - The replay also showed that a new message could already change a saved example without telling the person. The proposal now lists such changes.
-  - Not tried live: whether the assistant follows the new instruction. The skill changed after the step 6 run, so that run does not cover the new wording.
+  - One [live run of case 5](../../docs/internal/authoring-live-acceptance-transcript-6-case-5-after.json) on the final packet, 3 provider calls, about $0.27: the change got a proposal on the first message, and every real task result was right. The assistant updated the saved example itself, and the proposal listed it. The replacement of a failing saved example was not needed, so only the replay covers it. The assistant first asked one question it did not need to ask.
+  - The derived review no longer repeats a condition inside its own opposite. A test compares 3,000 generated conditions with their source for every combination of labels. The saved proposals of set 6 read the same as before, except case 2, which is now short.
+  - Daymark shows examples with readable names instead of field names.

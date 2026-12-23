@@ -56,6 +56,35 @@ test('nested choices and grouped conditions keep their meaning', () => {
   assert.equal(when("'it\\'s ? DENY' in input.labels"), '“it\'s ? DENY” is one of the lot\'s labels');
 });
 
+test('a condition that repeats inside its own opposite is said once', () => {
+  const when = cel => review(mark(cel)).rules[0].actions[0].when, [a, b] = ['a', 'b'].map(name => `“${name}” is one of the lot's labels`);
+  assert.deepEqual(when("'a' in input.labels && !('a' in input.labels && !('b' in input.labels))"), { all: [a, b] });
+  assert.deepEqual(when("'a' in input.labels || (!('a' in input.labels) && 'b' in input.labels)"), { any: [a, b] });
+  assert.equal(when("'a' in input.labels && ('a' in input.labels || 'b' in input.labels)"), a);
+});
+
+test('a shorter condition always means the same as the source', () => {
+  let seed = 7;
+  const pick = count => (seed = seed * 48271 % 2147483647) % count, names = ['a', 'b', 'c'];
+  const build = depth => {
+    const kind = depth ? pick(4) : 0, name = names[pick(3)];
+    if (kind === 0) return [`('${name}' in input.labels)`, labels => labels.includes(name)];
+    const [left, right] = [build(depth - 1), build(depth - 1)];
+    if (kind === 1) return [`(${left[0]} && ${right[0]})`, labels => left[1](labels) && right[1](labels)];
+    if (kind === 2) return [`(${left[0]} || ${right[0]})`, labels => left[1](labels) || right[1](labels)];
+    return [`!${left[0]}`, labels => !left[1](labels)];
+  };
+  const holds = (when, labels) => when.all ? when.all.every(part => holds(part, labels)) : when.any ? when.any.some(part => holds(part, labels))
+    : when === 'always' ? true : when === 'never' ? false : labels.includes(when[1]) !== when.includes('is not');
+  for (let count = 0; count < 3000; count++) {
+    const [cel, truth] = build(4), when = review(mark(cel)).rules[0].actions[0].when;
+    for (let bits = 0; bits < 8; bits++) {
+      const labels = names.filter((_, at) => bits >> at & 1);
+      assert.equal(holds(when, labels), truth(labels), `${cel} with ${labels}: ${JSON.stringify(when)}`);
+    }
+  }
+});
+
 test('what cannot be described exactly is a problem, not a guess', () => {
   const missing = structuredClone(lots.semantics);
   delete missing.fields['policy.get.restricted'];

@@ -92,6 +92,14 @@ function join(kind, parts, stop) {
     if (constant(part)) { if (part.value === stop) return { value: stop }; }
     else if (!flat.some(item => same(item, part))) flat.push(part);
   }
+  // Inside "a and (not a or b)", "not a" can never hold, so "a and b" says the same. "a and (a or b)" is just "a". The same goes for "or".
+  const other = kind === 'all' ? 'any' : 'all';
+  for (const [at, item] of flat.entries()) {
+    const near = flat.filter(part => part !== item), kept = item[other]?.filter(part => !near.some(fact => same(not(fact), part)));
+    if (!kept) continue;
+    if (kept.some(part => near.some(fact => same(fact, part)))) return join(kind, near, stop);
+    if (kept.length < item[other].length) return join(kind, flat.with(at, join(other, kept, !stop)), stop);
+  }
   return flat.length === 0 ? { value: !stop } : flat.length === 1 ? flat[0] : { [kind]: flat };
 }
 const all = parts => join('all', parts, false);

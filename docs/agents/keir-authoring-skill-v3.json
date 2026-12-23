@@ -16,8 +16,8 @@
   },
   "review": {
     "entry": "authoring/review.mjs",
-    "bytes": 26374,
-    "sha256": "aeced6b931c44c2849849659efa25f6461a069c58a32382e6fb6d65adb9341b9"
+    "bytes": 26971,
+    "sha256": "814de0bc9b14be9c0e6422af0462727d6d293dc84278ce07c6366bc3e45aaba7"
   },
   "reference": {
     "entry": "docs/specs/language.md",
