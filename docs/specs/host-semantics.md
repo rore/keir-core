@@ -26,7 +26,7 @@ A `WRITE` operation also has `outcomes`: the business consequence of each [write
 
 Labels and field words are read by people, because [the review of a program](#describe-a-program) is built from them. Each entry in `fields` has a `label`. Two parts are optional:
 
-- `means`: what the name doesn't say, such as that notes with only spaces count as no notes.
+- `means`: what the name doesn't say, such as that notes with only spaces count as no notes. Don't say here how one step affects another. That belongs in `relationships`, so that a missing relationship stays visible.
 - `values`: the words for each value. A Boolean used as a condition needs both, such as `{"true": "the lot is held", "false": "the lot is not held"}`.
 
 Describe the input fields of each event, what comes with a decision, the arguments a program supplies, and the result fields of each operation. In the words for a result, `{title}` stands for the value the program supplied as `title`.

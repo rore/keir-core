@@ -58,4 +58,9 @@ Three reviews on 2026-12-23 reached the same conclusion. Two of them were indepe
   - 14 of the 15 cases had the right real results. In set 5 case 2 the assistant wrongly said that a check was impossible, and prepared less than was asked.
   - On the inventory host without a declared link, set 4 case 6 asked about the spelling of a label and said it could set the rule up. It should have said that it cannot promise the behavior. No proposal was made.
   - Two corrections followed. One Daymark limit now says what a check before saving can still look up. The skill now checks whether a behavior can be promised before it asks about details. Neither has been tried live.
-- Next: repeat the 20 cases three times with the corrected packet.
+- 2026-12-23, step 5 done with 31 runs of the retired cases on the corrected packet: all 20 once and 11 twice. The rest was cancelled to save cost.
+  - All 31 runs had the right real results. The impossible-check mistake did not return.
+  - On the inventory host without a declared link, the assistant proposed the protection. A field description added in step 2 stated that link, so the assistant was right to use it. The sentence is removed, and the specification now says that such facts belong in `relationships`. Not tried live since.
+  - One message out of 50 ended without a proposal although one was due. An example used an action that starts none of the proposed programs, Daymark named the wrong reason, and then refused to let the example go. Both are corrected and tested offline.
+- **Target for step 6:** the release rule holds in all ten cases, with at most two other wrong statements in the whole set.
+- **Spending rule from here:** offline checks first, and no live run without the user's agreement. Step 6 runs each case once, about $0.11 a case. It starts with the riskiest case and stops at the first break of the release rule, so that unseen cases stay usable.

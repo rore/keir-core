@@ -252,6 +252,7 @@ const sorted = value => JSON.stringify(value, (_, item) => record(item) ? Object
 // Whether a correction changes only what it may. An expected result that was already given always stays,
 // unless its own form was the reported problem. The path is one that readCandidate reported, a host path such as
 // /programs/0/source, or one of two whole sections: /programs lets every source change, /cases lets new cases follow the old ones.
+// A case whose operation was reported, such as /cases/2/actions/0/operation, may be left out: it cannot run with these programs.
 // A program keeps its entrypoint and model, unless that field was reported. Any other path permits no correction.
 export function correctsOnly(path, before, after) {
   const [, section, index] = /^(?:\/candidate)?\/(programs|cases)(?:\/(\d{1,2})(?:\/|$)|$)/.exec(path) ?? [];
@@ -262,6 +263,8 @@ export function correctsOnly(path, before, after) {
     second.cases.length = first.cases.length;
   } else {
     if (index !== undefined && first[section].length <= Number(index)) return false;
+    if (section === 'cases' && /\/actions\/\d{1,2}\/operation$/.test(path) && first.cases.length > 1
+      && sorted({ ...first, cases: first.cases.filter((_, at) => at !== Number(index)) }) === sorted(second)) return true;
     const step = /\/(?:actions|expected)\/(\d{1,2})\/facts(?:\/|$)/.exec(path)?.[1];
     const keep = ({ entrypoint, model, id, actions } = {}) => section === 'programs' ? {
       ...(!path.endsWith(`/${index}/entrypoint`) && { entrypoint }), ...(!path.endsWith(`/${index}/model`) && { model }) }

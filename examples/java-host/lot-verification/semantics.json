@@ -73,7 +73,6 @@
     },
     "policy.get.restricted": {
       "label": "whether the lot is held",
-      "means": "A lot is held once it has been marked.",
       "values": {
         "true": "the lot is held",
         "false": "the lot is not held"

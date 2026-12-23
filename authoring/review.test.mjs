@@ -29,8 +29,7 @@ test('a review says when each rule acts, what it does and what follows when it d
 Before a lot is released
   Refuses when: the lot is held
     message: “Wait for customs.”
-  If this rule itself fails: The lot is not released.
-  Note: A lot is held once it has been marked.`);
+  If this rule itself fails: The lot is not released.`);
 });
 
 test('a link is stated only when the other rule reads it', () => {

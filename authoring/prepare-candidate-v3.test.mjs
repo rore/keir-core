@@ -148,6 +148,16 @@ test('a correction may change only the reported program or case', () => {
   assert.ok(!correctsOnly('/programs/0/source', before, change(value => value.agreement.exclusions.push('Only on Mondays.'))));
 });
 
+test('a case that uses an operation the programs do not start may be left out, and nothing else', () => {
+  const one = wire(), before = { candidate: { ...one, cases: [one.cases[0], { ...one.cases[0], id: 'other' }] } };
+  const left = keep => ({ candidate: { ...structuredClone(before.candidate), cases: structuredClone(keep.map(at => before.candidate.cases[at])) } });
+  assert.ok(correctsOnly('/cases/1/actions/0/operation', before, left([0])));
+  assert.ok(!correctsOnly('/cases/1/actions/0/operation', before, left([1])));
+  assert.ok(!correctsOnly('/cases/1/actions/0/args', before, left([0])));
+  const only = { candidate: left([0]).candidate };
+  assert.ok(!correctsOnly('/cases/0/actions/0/operation', only, left([])));
+});
+
 test('a correction never changes an expected result that was already given', () => {
   const before = { candidate: wire() }, change = mutate => {
     const after = structuredClone(before);

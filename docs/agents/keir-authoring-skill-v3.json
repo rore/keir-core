@@ -6,8 +6,8 @@
   "sha256": "442da7ef41a223e374bd7247f6234afeb4cf9d48d045f150aae65a59d8e75557",
   "tools": {
     "entry": "authoring/prepare-candidate-v3.mjs",
-    "bytes": 18336,
-    "sha256": "6ae82bc9c7d1e3359b83141a75bbae451731a5f576aba3a02c075a7be788cd0b"
+    "bytes": 18690,
+    "sha256": "b0d4844909991e385209f9861c97beacbf4504023afd81705bca976abd292b75"
   },
   "semantics": {
     "entry": "authoring/host-semantics.mjs",
