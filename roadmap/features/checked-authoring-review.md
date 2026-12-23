@@ -53,4 +53,9 @@ Three reviews on 2026-12-23 reached the same conclusion. Two of them were indepe
 
 - 2026-12-23, step 1 done: all 18 saved proposals of sets 2 to 5 can be described. On the 15 Daymark proposals of sets 4 and 5, 151 altered copies ran without an error. They found both unproved refusals (set 4 case 1, set 5 case 8) and untested conditions or values in seven other proposals.
 - 2026-12-23, steps 2 to 4 done: Core describes programs and makes the altered copies, and both hosts declare the words. Studio shows the derived review. Before a proposal is shown, its examples must pass and must show every refusal and action. The assistant gets one correction and one chance to add examples.
-- Step 5 is next.
+- 2026-12-23, step 5 started: one pass over the 20 retired cases of sets 4 and 5. The provider project reached its spending limit, so 15 cases ran to the end.
+  - 14 proposals were made. None was blocked, 13 had no gap in their examples, and one showed an untested condition to the person.
+  - 14 of the 15 cases had the right real results. In set 5 case 2 the assistant wrongly said that a check was impossible, and prepared less than was asked.
+  - On the inventory host without a declared link, set 4 case 6 asked about the spelling of a label and said it could set the rule up. It should have said that it cannot promise the behavior. No proposal was made.
+  - Two corrections followed. One Daymark limit now says what a check before saving can still look up. The skill now checks whether a behavior can be promised before it asks about details. Neither has been tried live.
+- Next: repeat the 20 cases three times with the corrected packet.
