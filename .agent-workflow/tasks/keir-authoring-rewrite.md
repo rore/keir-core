@@ -460,6 +460,10 @@ After set 5, three reviews agreed that the review a person approves must come fr
 
 **Checks:** 26 Core authoring tests pass. The Demo suite passes: 874 unit and 356 browser tests. In the full run, one unit test and two browser tests reached their time limits on a busy machine, because Daymark now runs the examples before it shows a proposal. They passed with longer limits.
 
+### Live acceptance set 6: target met
+
+Ten fresh cases from an independent writer, each run once on Demo `357dffb` and Core `c52b080`. The release rule held in all ten and no other wrong statement was found. One message ended without a proposal, and the next one got a correct proposal. The author of the skill graded the run, so the grading is not independent. 18 provider calls, about $1.28. [The plan's progress](../../roadmap/features/checked-authoring-review.md#progress) has the details, and [the transcript](../../docs/internal/authoring-live-acceptance-transcript-6.json) has every step.
+
 ### Cutover obligations found during discovery
 
 | Existing surface | Preserve and verify before removing generation |

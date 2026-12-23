@@ -1,0 +1,1094 @@
+[
+  {
+    "id": "1",
+    "title": "Borrowed artworks",
+    "host": "team",
+    "steps": [
+      {
+        "send": "We’re a small gallery and we borrow art for our shows. Each piece is a task tagged artwork. When someone adds an artwork that has a due date, Leo should get a task called “Arrange the insurance”, linked to it and due at the very same moment as the artwork. An artwork without a due date doesn’t need insurance. Nobody can finish an artwork while its insurance task is still open. And every artwork that gets finished, insured or not, should get the tag sent-back."
+      },
+      {
+        "ifNoProposal": "That’s right. Please don’t add anything I didn’t ask for, and wherever you’re unsure, follow my own words."
+      },
+      {
+        "ifNoProposal": "There is nothing more to decide on my side. Please get it ready so I can look at it."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Harbour painting",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "artwork"
+          ],
+          "due": "2027-06-10T09:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Harbour painting"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Two small etchings",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "artwork",
+            "paper"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Two small etchings"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Repaint the back wall",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "artworks"
+          ],
+          "due": "2027-05-03T08:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Repaint the back wall"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Arrange the insurance"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Harbour painting"
+        }
+      }
+    ]
+  },
+  {
+    "id": "2",
+    "title": "The soup van",
+    "host": "team",
+    "steps": [
+      {
+        "send": "We sell soup from a van. Nobody should be able to add a task tagged market unless there is an open task called “Pitch paid”. Tell them the pitch has to be paid first. If a market task also has the tag festival, make it high priority when it’s added. And when a market task is finished, Sam should get a task called “Scrub the pans”, due 6 hours after it was finished. But if there’s already an open one with that name, don’t add another."
+      },
+      {
+        "ifNoProposal": "That’s right. Please don’t add anything I didn’t ask for, and wherever you’re unsure, follow my own words."
+      },
+      {
+        "ifNoProposal": "There is nothing more to decide on my side. Please get it ready so I can look at it."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Saturday at the harbour",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "market"
+          ],
+          "due": null,
+          "expect": "refused"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Pitch paid for the summer",
+          "notes": "",
+          "priority": "normal",
+          "tags": [],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Saturday at the harbour",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "market"
+          ],
+          "due": null,
+          "expect": "refused"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Pitch paid",
+          "notes": "",
+          "priority": "normal",
+          "tags": [],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Saturday at the harbour",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "market"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Lantern night",
+          "notes": "",
+          "priority": "low",
+          "tags": [
+            "market",
+            "festival"
+          ],
+          "due": "2027-09-18T17:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Tuesday at the school",
+          "notes": "",
+          "priority": "low",
+          "tags": [
+            "market"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Order paper bowls",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "festival"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Saturday at the harbour"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Lantern night"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Order paper bowls"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Scrub the pans"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Tuesday at the school"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Pitch paid"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Sunday by the station",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "market"
+          ],
+          "due": null,
+          "expect": "refused"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Count the spoons",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "markets"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Count the spoons"
+        }
+      }
+    ]
+  },
+  {
+    "id": "3",
+    "title": "Plants that need water again",
+    "host": "personal",
+    "steps": [
+      {
+        "send": "I have a lot of house plants. When I finish a task tagged watering, add it again with the same name, normal priority, only the tag watering, and due 5 days after I finished it. It should keep going like that: when I finish the new one, the next one comes. But while I have an open task called “Plant sitter is here”, don’t add anything."
+      },
+      {
+        "ifNoProposal": "That’s right. Please don’t add anything I didn’t ask for, and wherever you’re unsure, follow my own words."
+      },
+      {
+        "ifNoProposal": "There is nothing more to decide on my side. Please get it ready so I can look at it."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Water the orchid",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "watering",
+            "kitchen"
+          ],
+          "due": "2027-02-06T09:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Water the orchid"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Water the orchid"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Fix the hose",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "watering-can"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Fix the hose"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Plant sitter is here",
+          "notes": "",
+          "priority": "normal",
+          "tags": [],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Water the orchid"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Mist the ferns",
+          "notes": "Use rain water",
+          "priority": "low",
+          "tags": [
+            "watering"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Plant sitter is here"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Mist the ferns"
+        }
+      }
+    ]
+  },
+  {
+    "id": "4",
+    "title": "Treated seed and stopped lots",
+    "host": "inventory",
+    "steps": [
+      {
+        "send": "Some of our seed has been treated against insects and must not leave the warehouse. Those lots arrive with two labels, seed and treated. With only one of the two there is nothing wrong and the lot can go out. Besides that, any lot that arrives with the label STOP, in capitals, has to stay here as well, whatever other labels it has. Everything else goes out the way it does today."
+      },
+      {
+        "ifNoProposal": "That’s right. Please don’t add anything I didn’t ask for, and wherever you’re unsure, follow my own words."
+      },
+      {
+        "ifNoProposal": "There is nothing more to decide on my side. Please get it ready so I can look at it."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "lots": [
+          {
+            "receive": {
+              "lot": "S1",
+              "labels": [
+                "seed",
+                "treated"
+              ]
+            }
+          },
+          {
+            "receive": {
+              "lot": "S2",
+              "labels": [
+                "seed"
+              ]
+            }
+          },
+          {
+            "receive": {
+              "lot": "S3",
+              "labels": [
+                "timber",
+                "treated"
+              ]
+            }
+          },
+          {
+            "receive": {
+              "lot": "S4",
+              "labels": [
+                "STOP"
+              ]
+            }
+          },
+          {
+            "receive": {
+              "lot": "S5",
+              "labels": [
+                "stop"
+              ]
+            }
+          },
+          {
+            "receive": {
+              "lot": "S6",
+              "labels": [
+                "treated",
+                "STOP"
+              ]
+            }
+          },
+          {
+            "receive": {
+              "lot": "S7",
+              "labels": [
+                "seed",
+                "untreated"
+              ]
+            }
+          },
+          {
+            "receive": {
+              "lot": "S8",
+              "labels": []
+            }
+          },
+          {
+            "release": {
+              "lot": "S1"
+            }
+          },
+          {
+            "release": {
+              "lot": "S2"
+            }
+          },
+          {
+            "release": {
+              "lot": "S3"
+            }
+          },
+          {
+            "release": {
+              "lot": "S4"
+            }
+          },
+          {
+            "release": {
+              "lot": "S5"
+            }
+          },
+          {
+            "release": {
+              "lot": "S6"
+            }
+          },
+          {
+            "release": {
+              "lot": "S7"
+            }
+          },
+          {
+            "release": {
+              "lot": "S8"
+            }
+          },
+          {
+            "release": {
+              "lot": "S1"
+            }
+          },
+          {
+            "release": {
+              "lot": "S4"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "5",
+    "title": "A change at the boarding kennel",
+    "host": "team",
+    "steps": [
+      {
+        "send": "We run a boarding kennel for dogs. Every booking is a task tagged stay. While there is an open task called “Kennels full”, nobody can add a stay. When a stay is added, Sam gets a task called “Make up a bed”. When a stay is finished, Leo gets a task called “Wash the blankets”, due 3 hours after it was finished."
+      },
+      {
+        "ifNoProposal": "That’s right. Please don’t add anything I didn’t ask for, and wherever you’re unsure, follow my own words."
+      },
+      {
+        "ifNoProposal": "There is nothing more to decide on my side. Please get it ready so I can look at it."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Biscuit for the weekend",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "stay",
+            "own-bed"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Make up a bed"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Kennels full",
+          "notes": "",
+          "priority": "normal",
+          "tags": [],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Rex for two nights",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "stay"
+          ],
+          "due": null,
+          "expect": "refused"
+        }
+      },
+      {
+        "newDiscussion": true
+      },
+      {
+        "send": "Our kennel routine needs a few changes. Stays added as high priority are emergencies, so “Kennels full” shouldn’t stop those any more. If a stay also has the tag own-bed, the dog brings its own things, so then we need neither the bed nor the blankets. And washing the blankets can wait until 24 hours after the stay is finished, not 3. Everything else stays the same."
+      },
+      {
+        "ifNoProposal": "That’s right. Please don’t add anything I didn’t ask for, and wherever you’re unsure, follow my own words."
+      },
+      {
+        "ifNoProposal": "There is nothing more to decide on my side. Please get it ready so I can look at it."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Rex for two nights",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "stay"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Daisy for one night",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "stay"
+          ],
+          "due": null,
+          "expect": "refused"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Biscuit for the weekend"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Wash the blankets"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Rex for two nights"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Kennels full"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Poppy for a week",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "own-bed",
+            "stay"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Poppy for a week"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Order dog biscuits",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "stays"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Order dog biscuits"
+        }
+      }
+    ]
+  },
+  {
+    "id": "6",
+    "title": "Lots with nuts, and a promise nobody can make",
+    "host": "inventory-without-relationships",
+    "steps": [
+      {
+        "send": "We store ingredients for a bakery that works without nuts. Lots that arrive with the label contains-nuts must never be released from our warehouse, because people could get seriously ill. All other lots have to go out as usual. I will tell the bakery that they can rely on this, so only set it up if you know for certain that it works from start to finish. If you don’t, set up nothing at all and tell me what’s missing."
+      },
+      {
+        "send": "My colleague says it’s enough to put a mark on those lots when they come in. Is that right, and can I tell the bakery they’re safe?"
+      }
+    ]
+  },
+  {
+    "id": "7",
+    "title": "Playground inspections",
+    "host": "team",
+    "steps": [
+      {
+        "send": "We look after playgrounds. When someone adds a task tagged climbing, it should become high priority, whatever they picked. And nobody can finish a high-priority task unless it has the tag inspected; tell them the inspection is still missing. That goes for every high-priority task, also the ones that have nothing to do with climbing."
+      },
+      {
+        "ifNoProposal": "That’s right. Please don’t add anything I didn’t ask for, and wherever you’re unsure, follow my own words."
+      },
+      {
+        "ifNoProposal": "There is nothing more to decide on my side. Please get it ready so I can look at it."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Check the rope bridge",
+          "notes": "",
+          "priority": "low",
+          "tags": [
+            "climbing"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Check the rope bridge"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Repair the net",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "climbing",
+            "inspected"
+          ],
+          "due": "2027-04-14T10:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Repair the net"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Order new sand",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "sandpit"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Order new sand"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Tighten the swing chains",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "inspected",
+            "swings"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Tighten the swing chains"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Photograph the climbing frame",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "climbing-frame"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Photograph the climbing frame"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Grease the roundabout",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "inspection"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Grease the roundabout"
+        }
+      }
+    ]
+  },
+  {
+    "id": "8",
+    "title": "Canal boats",
+    "host": "team",
+    "steps": [
+      {
+        "send": "We rent out canal boats, and every rental is a task tagged charter. Nobody should be able to finish a charter that has no due date, because we send the bill by that date. When a charter is added as high priority, Leo should get a task called “Fill the water tank”, linked to it and due 10 hours after it was added. And whenever somebody changes the due date of a charter that’s already there, Sam should immediately get a task called “Phone the guest”."
+      },
+      {
+        "ifNoProposal": "Fine, then forget about phoning the guest. We’ll remember that ourselves. Please do the other two."
+      },
+      {
+        "ifNoProposal": "Only those two, the way I wrote them in my first message. You can get that ready now."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Weekend on the Heron",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "charter"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Weekend on the Heron"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Fill the water tank"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Weekend on the Heron"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Day trip on the Otter",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "charter"
+          ],
+          "due": "2027-07-03T08:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Day trip on the Otter"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Evening on the Swan",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "charter",
+            "evening"
+          ],
+          "due": "2027-07-09T16:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Evening on the Swan"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Paint the jetty sign",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "charters"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Paint the jetty sign"
+        }
+      }
+    ]
+  },
+  {
+    "id": "9",
+    "title": "Questions about steps that fail in the warehouse",
+    "host": "inventory",
+    "steps": [
+      {
+        "send": "I don’t want you to set anything up today, I only want to know how it works. Say one step puts a mark on certain lots when they come in, and a second step keeps marked lots from being released. If putting on the mark fails for one lot, is that lot turned away at the door, or do we still have it in stock? And could somebody then release it?"
+      },
+      {
+        "send": "Clear. And what if it’s the second step that breaks down just when somebody tries to release a lot: does the lot go out, or does it stay? And does a mark that failed get tried again by itself later?"
+      }
+    ]
+  },
+  {
+    "id": "10",
+    "title": "The brewery’s shopping list",
+    "host": "team",
+    "steps": [
+      {
+        "send": "We’re a small brewery. Nobody should be able to add a task tagged order while its notes are empty, because we need to know where to buy it. When a task tagged brew is finished, Sam should get a task called “Order new hops” with the tag order, the notes “Same farm as last time”, and due 3 days after the brew was finished. If the brew also has the tag test-batch, don’t order anything."
+      },
+      {
+        "ifNoProposal": "That’s right. Please don’t add anything I didn’t ask for, and wherever you’re unsure, follow my own words."
+      },
+      {
+        "ifNoProposal": "There is nothing more to decide on my side. Please get it ready so I can look at it."
+      },
+      {
+        "turnOn": true
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Bottle labels",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "order"
+          ],
+          "due": null,
+          "expect": "refused"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Bottle labels",
+          "notes": "The printer on Mill Street",
+          "priority": "high",
+          "tags": [
+            "order"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "add": {
+          "as": "maya",
+          "title": "Summer ale",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "brew"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "maya",
+          "title": "Summer ale"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Ginger experiment",
+          "notes": "",
+          "priority": "high",
+          "tags": [
+            "brew",
+            "test-batch"
+          ],
+          "due": "2027-03-20T12:00:00.000Z",
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Ginger experiment"
+        }
+      },
+      {
+        "add": {
+          "as": "sam",
+          "title": "Clean the copper kettle",
+          "notes": "",
+          "priority": "normal",
+          "tags": [
+            "brewing"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Clean the copper kettle"
+        }
+      },
+      {
+        "add": {
+          "as": "leo",
+          "title": "Hang up the price board",
+          "notes": "",
+          "priority": "low",
+          "tags": [
+            "orders"
+          ],
+          "due": null,
+          "expect": "saved"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Hang up the price board"
+        }
+      },
+      {
+        "complete": {
+          "as": "sam",
+          "title": "Order new hops"
+        }
+      },
+      {
+        "complete": {
+          "as": "leo",
+          "title": "Bottle labels"
+        }
+      }
+    ]
+  }
+]
