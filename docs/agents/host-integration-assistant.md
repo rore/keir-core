@@ -17,7 +17,7 @@ Data, services and permissions stay in the application, called the **host**. Kei
 <a id="workflow"></a>
 ## Steps
 
-1. **Choose the moment.** After an event, an extension can make at most one write. Before a save, it can only read, and `ALLOW` only lets the host's own checks continue.
+1. **Choose the moment.** After an event, an extension can make at most one write. Before a save, it can only read. A [completed `ALLOW`](../specs/pre-operation-decisions.md#decision-contract) lets the host's own checks continue. A handled rejection still blocks the save, even if its handler returns `ALLOW`.
 2. **Describe the operations.** Expose [general operations](../embedding.md#1-define-what-the-host-exposes) and leave conditions and wording to the extension. Keep genuine all-or-nothing operations whole. Keep event data, the user's choices and protected host values separate. [Review how operations combine](#capability-composition) before publishing the model. For AI authoring, write the [semantics document](../specs/host-semantics.md) and test each relationship it declares, including when the first write fails.
 3. <a id="authority-and-tools"></a> **Connect the real services.** Check permission on every call and keep the original request key. Report `NONE`, `CONFIRMED` or `UNKNOWN` only as far as the service can really tell. `READ` in the model is your promise that the code only reads. Keir can't enforce it.
 4. **Bind, verify and prepare.** Connect every operation, check that the artifact is the approved one, then prepare it. Reuse a prepared artifact only for the same model and artifact. Pass fresh input, user, event or attempt, request key and absolute deadline each time.

@@ -30,3 +30,5 @@
 /docs/agents/keir-authoring-skill-v3.json -text
 /authoring/prepare-candidate-v3.mjs -text
 /authoring/host-semantics.mjs -text
+/authoring/review.mjs -text
+/docs/specs/language.md -text

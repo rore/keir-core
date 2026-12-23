@@ -19,6 +19,7 @@ const review = (...programs) => reviewPrograms(programs, lots.entries, lots.sema
 
 test('a review says when each rule acts, what it does and what follows when it does not', () => {
   assert.equal(reviewLines(review(mark(), hold())).join('\n'), `After a lot is received
+  Started by: A person receiving a lot. A lot can be received once.
   Mark the lot, when: “customs” is one of the lot's labels and “cleared” is not one of the lot's labels
     lot: the received lot; time: the time the lot was received
     If this does not happen: The lot stays in stock without a mark. The receipt is not undone.
@@ -27,6 +28,7 @@ test('a review says when each rule acts, what it does and what follows when it d
   If this rule itself fails: The lot stays in stock. Nothing is repeated.
   Note: The labels exactly as they were received, including letter case.
 Before a lot is released
+  Started by: A person trying to release a lot that is in stock.
   Refuses when: the lot is held
     message: “Wait for customs.”
   If this rule itself fails: The lot is not released.`);
@@ -35,6 +37,78 @@ Before a lot is released
 test('a link is stated only when the other rule reads it', () => {
   assert.deepEqual(review(mark()).rules[0].actions[0].later, []);
   assert.equal(review(mark(), hold()).rules[0].actions[0].later.length, 1);
+});
+
+// Two events that share their operations. The host declares what a change made in one of them means for a later read.
+const shared = (relationships, handler) => {
+  const types = { Id: { kind: 'nominal', base: 'String' }, In: { kind: 'record', fields: { id: 'Id' } }, Got: { kind: 'record', fields: { state: 'String' } },
+    Verdict: { kind: 'enum', values: ['ALLOW', 'DENY'] }, Out: { kind: 'record', fields: { decision: 'Verdict', message: 'String' } } };
+  const capabilities = { 'item.get': { effect: 'READ', result: 'Got', parameters: { name: { type: 'String', binding: 'agent' } } },
+    'item.set': { effect: 'WRITE', result: 'Got', parameters: { name: { type: 'String', binding: 'agent' } } } };
+  const entries = ['First', 'Last', 'Check'].map(id => ({ model: { digest: id }, types, capabilities: id === 'Check' ? { 'item.get': capabilities['item.get'] } : capabilities,
+    entrypoints: { [id]: { input: 'In', output: 'Out', ...(id === 'Check' && { consumer: { kind: 'DECISION' } }) } } }));
+  const field = label => ({ label }), semantics = { relationships,
+    events: Object.fromEntries(['First', 'Last', 'Check'].map(id => [id, { label: id, startedBy: 'A person.', failure: `${id} failed.` }])),
+    operations: { 'item.get': { label: 'Read' }, 'item.set': { label: 'Set', outcomes: { NONE: 'Not set.', UNKNOWN: 'Unclear.' } } },
+    fields: { 'item.set.name': field('name'), 'item.get.name': field('name'), 'item.get.state': field('state'), 'Check.message': field('message') } };
+  const get = { id: 'got', call: 'item.get', args: { name: { literal: 'one' } }, ...(handler && { onError: { GONE: { record: handler } } }) };
+  const set = name => ({ id: 'put', call: 'item.set', args: { name } });
+  const act = (id, name = { literal: 'one' }) => program(id, id, [get, set(name)], {});
+  return { act, check: program('Check', 'Check', [get], { decision: "got.state == 'held' ? 'DENY' : 'ALLOW'", message: { literal: 'Held.' } }),
+    later: (...programs) => { const { rules, problem } = reviewPrograms(programs, entries, semantics); assert.equal(problem, undefined);
+      return Object.fromEntries(rules.map(rule => [rule.entrypoint, rule.actions.flatMap(action => action.later.map(link => link.in))])); },
+    review: (...programs) => reviewPrograms(programs, entries, semantics) };
+};
+const link = { from: 'item.set', to: 'item.get.state', otherwise: 'The old state.' };
+
+test('a later action is never shown as affecting an earlier event', () => {
+  const declared = shared([{ ...link, to: 'item.get', during: 'First', readDuring: 'Last' }]);
+  const ambiguous = shared([{ ...link, to: 'item.get', during: 'First' }]);
+  for (const host of [declared, ambiguous])
+    assert.deepEqual(host.later(host.check, host.act('First'), host.act('Last')).First, host === declared ? ['Last'] : []);
+  // The order of the programs in the proposal says nothing.
+  for (const programs of [[declared.act('First'), declared.act('Last')], [declared.act('Last'), declared.act('First')]])
+    assert.deepEqual(declared.later(...programs), { First: ['Last'], Last: [] });
+  // Without a named event, an operation that several events offer proves no order.
+  const silent = shared([{ ...link, to: 'item.get' }]);
+  assert.deepEqual(silent.later(silent.act('First'), silent.act('Last'), silent.check), { First: [], Last: [], Check: [] });
+});
+
+test('a match is claimed only between equal fixed values', () => {
+  const { act, later, check } = shared([{ ...link, during: 'First', readDuring: 'Check', match: { name: 'name' } }]);
+  assert.deepEqual(later(act('First'), check).First, ['Check']);
+  assert.deepEqual(later(act('First', { literal: 'two' }), check).First, []);
+  assert.deepEqual(later(act('First', { cel: 'got.state' }), check).First, []);
+});
+
+test('a handled rejection is never described as letting the action continue', () => {
+  const { check, review: read } = shared([], { decision: { literal: 'ALLOW' }, message: { literal: '' } });
+  const result = read(check);
+  assert.deepEqual(result.rules[0].handled, [{ does: 'Read', code: 'GONE' }]);
+  assert.match(reviewLines(result).join('\n'), /If “Read” is rejected with GONE, the rule stops there: Check failed\./);
+});
+
+test('the numeric quote reads as numbers, with its rounding', () => {
+  const quote = name => JSON.parse(readFileSync(new URL(`../examples/numeric/quote/${name}.json`, import.meta.url)));
+  const [model, source] = [quote('dcm'), quote('source')], id = 'QuoteBeforeAccept', entries = [{ model: { digest: 'quote' }, ...model }];
+  const words = { events: { [id]: { label: 'Before a quote is accepted', startedBy: 'A seller.', failure: 'Not accepted.' } }, operations: {}, relationships: [],
+    fields: { [`${id}.subtotal`]: { label: 'the subtotal' }, [`${id}.discountRate`]: { label: 'the discount' }, [`${id}.message`]: { label: 'message' }, [`${id}.amount`]: { label: 'amount' } } };
+  const read = change => { const copy = structuredClone(source); change?.(copy); const programs = [{ model: 'quote', entrypoint: id, source: JSON.stringify(copy) }];
+    const result = reviewPrograms(programs, entries, words); assert.equal(result.problem, undefined, JSON.stringify(result.problem)); return reviewLines(result).join('\n'); };
+  assert.match(read(), /the subtotal is at least 0/);
+  assert.match(read(), /\(the subtotal \* \(1 - \(the discount when the discount is set, otherwise 0\)\), rounded to 2 decimal places to the nearest, and a half to the even digit\)/);
+  const limit = cel => read(copy => { copy.steps[3].let.cel = cel; });
+  assert.match(limit('amount < decimal("5")'), /is less than 5/);
+  assert.match(limit('input.subtotal > decimal("5")'), /the subtotal is more than 5/);
+  assert.match(limit('round(input.subtotal, 1, "DOWN") == toDecimal(3)'), /\(the subtotal, rounded to 1 decimal place toward zero\) is not 3/);
+  assert.match(limit('divideRounded(input.subtotal, decimal("3"), 0, "FLOOR") <= decimal("5")'), /\(the subtotal \/ 3, rounded to 0 decimal places down\) is at most 5/);
+  assert.match(read(copy => { copy.steps[0].let = { literal: '0.075', type: 'Decimal' }; }), /\(1 - 0\.075\)/);
+});
+
+test('times are compared as before and after', () => {
+  const at = cel => review(mark(cel)).rules[0].actions[0].when;
+  assert.equal(at("input.receivedAt < timestamp('2026-01-01T00:00:00.000Z')"), 'the time the lot was received is before “2026-01-01T00:00:00.000Z”'.replace(/[“”]/g, ''));
+  assert.match(at("timestamp('2026-01-01T00:00:00.000Z') + duration('3600s') > input.receivedAt"), /^1 hour after .* is after the time the lot was received$/);
 });
 
 test('a changed rule reads differently', () => {
@@ -120,13 +194,63 @@ test('a decision written as an earlier named value is altered there', () => {
     [['never', "policy.restricted ? ('ALLOW') : 'ALLOW'"], ['always', "policy.restricted ? ('DENY') : 'DENY'"]]);
 });
 
+test('a condition has the same copies whether it has a name or is written in place', () => {
+  const list = item => alteredPrograms([item], lots.entries, lots.semantics).map(({ kind, what }) => [kind, what]);
+  const both = "policy.restricted && 'a' == 'b' || !policy.restricted";
+  const named = program('release', 'BeforeLotRelease', [{ id: 'policy', call: 'policy.get', args: {} }, { id: 'held', let: bind(both) }], { decision: "held ? 'DENY' : 'ALLOW'", message: "''" });
+  const inline = hold({ decision: `${both} ? 'DENY' : 'ALLOW'`, message: "''" });
+  assert.deepEqual(list(inline), list(named));
+  assert.equal(list(inline).filter(([kind]) => kind === 'condition').length, 4);
+  // An argument counts too. The report of an event does not: nobody sees it.
+  const args = condition => program('receive', 'LotReceived', [{ id: 'marked', call: 'lot.mark', args: binds({ lot: `${condition} ? input.lot : input.lot`, at: 'input.receivedAt' }) }],
+    { status: `${condition} ? 'DONE' : 'NONE'` });
+  assert.deepEqual(list(args("'a' in input.labels && 'b' in input.labels")).filter(([kind]) => kind === 'condition').map(([, what]) => what),
+    ["“a” is one of the lot's labels", "“b” is one of the lot's labels"]);
+  assert.deepEqual(alteredPrograms([mark(), program('receive', 'LotReceived', [{ id: 'told', let: bind("'a' in input.labels && 'b' in input.labels") },
+    { id: 'marked', call: 'lot.mark', args: binds({ lot: 'input.lot', at: 'input.receivedAt' }) }], { status: "told ? 'DONE' : 'NONE'" })], lots.entries, lots.semantics)
+    .filter(({ kind, index }) => index === 1 && kind === 'condition'), []);
+});
+
+test('every refusal has a copy, also one inside an earlier named value', () => {
+  const verdict = (cel, inner = "'x' == 'y' ? 'DENY' : 'ALLOW'") => program('release', 'BeforeLotRelease', [{ id: 'policy', call: 'policy.get', args: {} }, { id: 'inner', let: bind(inner) }],
+    { decision: cel, message: "''" });
+  const kinds = item => alteredPrograms([item], lots.entries, lots.semantics).map(({ kind, what }) => `${kind} ${what}`);
+  assert.deepEqual(kinds(verdict("policy.restricted ? 'DENY' : inner")).filter(text => text.startsWith('never')),
+    ['never Refuse: the lot is held', 'never Refuse: the lot is not held and “x” is “y”']);
+  assert.deepEqual(kinds(verdict("policy.restricted ? inner : 'ALLOW'", { literal: 'DENY' })).filter(text => text.startsWith('never')), ['never Refuse: the lot is held']);
+  // A refusal that can never be reached needs no example.
+  assert.deepEqual(kinds(verdict("true || policy.restricted ? 'ALLOW' : 'DENY'")).filter(text => text.startsWith('never')), []);
+  assert.match(review(verdict('policy.verdict')).problem.expected, /between ALLOW and DENY/);
+});
+
+test('the only optional argument of an action gets another value of its declared type', () => {
+  const entries = [{ model: { digest: 'one' }, types: { In: { kind: 'record', fields: { at: 'Timestamp' } }, Out: { kind: 'record', fields: { status: 'String' } }, Level: { kind: 'enum', values: ['low', 'high'] } },
+    capabilities: { 'item.set': { effect: 'WRITE', result: 'Out', parameters: Object.fromEntries([['level', 'Level'], ['tag', 'String'], ['due', 'Timestamp']].map(([name, type]) => [name, { type, binding: 'agent', optional: true }])) } },
+    entrypoints: { Saved: { input: 'In', output: 'Out' } } }];
+  const words = { events: { Saved: { label: 'Saved' } }, operations: { 'item.set': { label: 'Set' } }, relationships: [],
+    fields: Object.fromEntries(['level', 'tag', 'due'].map(name => [`item.set.${name}`, { label: name }])) };
+  const values = args => alteredPrograms([program('one', 'Saved', [{ id: 'put', call: 'item.set', args }], { status: { literal: 'DONE' } })], entries, words)
+    .filter(({ kind }) => kind === 'value').map(item => JSON.parse(item.program.source).steps[0].args);
+  const level = { literal: 'low' }, tag = { literal: 'new' }, due = { cel: 'input.at' };
+  assert.deepEqual([{ level }, { tag }, { due }].map(args => values(args)),
+    [[{ level: { literal: 'high' } }], [{ tag: { literal: 'new (changed)' } }], [{ due: { cel: "(input.at) + duration('1s')" } }]]);
+  assert.deepEqual(values({ level, tag }), [{ tag }, { level }]);
+});
+
+test('an unconditional action in a program of eight steps can still be left out', () => {
+  const steps = [...Array.from({ length: 7 }, (_, at) => ({ id: `s${at}`, let: { literal: true } })), { id: 'marked', call: 'lot.mark', args: binds({ lot: 'input.lot', at: 'input.receivedAt' }) }];
+  const [never] = alteredPrograms([program('receive', 'LotReceived', steps, { status: { literal: 'DONE' } })], lots.entries, lots.semantics);
+  const { steps: left } = JSON.parse(never.program.source);
+  assert.deepEqual([never.kind, left.length, left[7]], ['never', 8, { id: 'marked', let: { literal: false } }]);
+});
+
 test('a revision lists each saved example that it changes or drops', () => {
-  const example = (id, code, args = { count: 1, label: null }) => ({ id, initial: {}, actions: [{ id: 'Do', operation: 'items.add', args }], expected: [{ step: 'Do', facts: { code } }] });
+  const example = (id, code, args = { count: 1 }) => ({ id, initial: {}, actions: [{ id: 'Do', operation: 'items.add', args }], expected: [{ step: 'Do', facts: { code } }] });
   const saved = [example('Same', 1), example('Result', 1), example('Input', 1), example('Dropped', 1)];
   const longer = example('Input', 1, { count: 2 });
   longer.actions.push({ id: 'Then', operation: 'items.close', args: {} });
   longer.expected.push({ step: 'Then', facts: { code: 3 } });
-  assert.deepEqual(changedExamples(saved, [example('Same', 1, { count: 1 }), example('Result', 2), longer, example('New', 1)]), [
+  assert.deepEqual(changedExamples(saved, [example('Same', 1), example('Result', 2), longer, example('New', 1)]), [
     { id: 'Result', kept: true, changes: [{ step: 1, part: 'facts', name: 'code', before: 1, after: 2 }] },
     { id: 'Input', kept: true, changes: [{ step: 1, part: 'args', name: 'count', before: 1, after: 2 },
       { step: 2, added: true }] },
@@ -134,6 +258,13 @@ test('a revision lists each saved example that it changes or drops', () => {
   ]);
   assert.deepEqual(changedExamples([], saved), []);
   assert.deepEqual(changedExamples([longer], [example('Input', 1, { count: 2 })])[0].changes, [{ step: 2, removed: true }]);
+  // Leaving a value out is not the same as an explicit null.
+  assert.deepEqual(changedExamples([example('Input', 1)], [example('Input', 1, { count: 1, label: null })])[0].changes, [{ step: 1, part: 'args', name: 'label', after: null }]);
+  assert.deepEqual(changedExamples([example('Input', 1, { count: null })], [example('Input', 1, {})])[0].changes, [{ step: 1, part: 'args', name: 'count', before: null }]);
+  // Actions refer to each other by ID, so swapped IDs are a change.
+  const swapped = structuredClone(longer);
+  [swapped.actions[0].id, swapped.actions[1].id] = ['Then', 'Do'];
+  assert.deepEqual(changedExamples([longer], [swapped])[0].changes, [{ step: 1, part: 'action', name: 'id', before: 'Do', after: 'Then' }, { step: 2, part: 'action', name: 'id', before: 'Then', after: 'Do' }]);
   // Inside a record, only the value that differs is listed.
   const [was, is] = [{ to: 'a', at: '1' }, { to: 'a', at: '2' }].map(made => ({ ...example('Made', 1), expected: [{ step: 'Do', facts: { made } }] }));
   assert.deepEqual(changedExamples([was], [is])[0].changes, [{ step: 1, part: 'facts', name: 'made.at', before: '1', after: '2' }]);

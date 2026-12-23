@@ -25,18 +25,40 @@
 
 **Material assumptions:** The first slice can reuse composer, authenticated entry point and turn accounting. If it needs legacy authoring instructions or tools to answer a question, narrow the seam before implementing. Full cutover needs equivalent saved-state and replay-fence evidence.
 
-**Plan:** First, make an isolated real-composer feasibility conversation use a single Core-owned skill and runtime catalog discovery. Next, prepare and check one complete mini-app. Prove independence on a frozen stack before expanding to every entry point. Remove legacy generation only after compatibility, native outcomes, browser and recovery checks. Integrate and verify delivery.
+**Plan:** On the integrated edition 3 stack, fix proof and review first, then constrain repairs and remove redundant static work. Use the [four corrections and acceptance rules](#post-cutover-corrections) below. Stop on a loss of authority, historical compatibility, evidence or host independence.
 
-**Verification plan:** Conversation → isolated browser test across disjoint, withdrawn and empty catalogs with identical loaded skill identity and zero proposals or business writes. Production replacement → full contract, native, browser and recovery checks in the architect's plan. Delivery → verify remote main, packaged inputs and the designated running build.
+**Verification plan:** Coverage → real packet examples with missing, unknown and distinguishing outcomes.
+Review → compare Studio with ordered native results and saved examples.
+Correction limits → count requests, journal entries and holds per Send and compare repaired candidates.
+Team deadlines → repeat the 11 failures with unchanged deadlines and check scope changes.
+Compatibility → retain the original independent catalog, browser, historical and recovery checks. See [specific regressions](#post-cutover-corrections).
+Delivery → verify remote revisions and the running build when authorized.
 
-**Plan review:** Agent technical review: [architect's design and staged replacement plan](../../docs/internal/demo-authoring-rewrite.md). Check the first executable boundary now and review the slice result before moving to preparation.
+**Plan review:** Agent technical review: [original staged plan](../../docs/internal/demo-authoring-rewrite.md). Independent technical review of the corrections at Core `d03e40f` and Demo `6562a0d` requested explicit coverage rules, enforcement points and observable checks. GO on the revised [four corrections](#post-cutover-corrections) after confirming `team-authoring-turns.mjs` is the only production caller of `runAuthoringTurn`.
 
-**Approvals:** Approved by user 2026-12-21: "drive the full authoring rewrite according to the architect plan. do occasional checkpoints with the architect to make sure you don't diverge and that this time we're doing the right thing"
+**Approvals:** Approved by user 2026-12-23: "ok. so drive this." The user approved the review recommendations and directed the team to complete the corrections. Original rewrite approval: 2026-12-21.
 
-**State:** Ready to implement
+**State:** Ready for review
 <!-- agent-workflow:end -->
 
 ## Implementation
+
+### Post-cutover corrections
+
+Core `d03e40f` and Demo `6562a0d` are the development bases. Set 6 met its target on earlier revisions. Independent checks then found that an untested refusal could be eligible, Studio could promise continuation after a rejection, and repeated catalog construction could exhaust Team deadlines. The original release checks remain separate. This pass is offline, with no deployment or paid requests.
+
+Supporting changes: corresponding authoring and Studio tests, `SharedCompletionStudio.tsx`, edition 3 skill and manifest, `preparation-packet.mjs`, both verification workflows, the authoring design, host semantics specification, assistant guides, Demo setup and lifecycle instructions, and the two owning roadmap features.
+
+The guides now describe one shared correction allowance and explain the difference between an undetected change and an unavailable check. Core CI runs the authoring tests. Demo setup and CI resolve the Core revision by the existing manifest digest in `scripts/authoring-revision.mjs`. This keeps the same byte pin in both paths when Core advances. The host still validates all six files before using the packet. Core `.gitattributes` now protects the review and language files from checkout line-ending changes too.
+
+Setup preflight: on the original pin the resolver selected `d03e40f`, rejected a checkout predating the packet and loaded the pinned bytes from a sparse clone. The same loader accepted a forced Windows line-ending checkout with the new attributes. The existing capped Send test passed.
+
+The first implementation passed 41 Core tests. The developer reported 874 Demo passes with 14 skips, then 61 focused passes with the JVM fixture after tightening project matching, a successful build and 398 browser passes. The isolated Team observer checks actual effects when a test copy suppresses a write but still reports it. Original programs and Confirm retain the status check. `correctsOnly` and the tool hint now prevent dropping a case when an operation was rejected or changing facts when their shape was rejected. See [final checks](#evidence).
+
+1. In `mini-app-examples.mjs`, require passing originals and a known observation contradicting a fixed expectation on each altered copy to count it as detected. A compile error, timeout, missing observation or inconclusive run alone proves nothing. In `mini-app-authoring.mjs`, block every offer path, including fallback, for any unresolved `never` (refusal or action). Show all unresolved `always`, `condition`, `value` and `handler` checks, distinguishing unchecked copies from passing ones. Test a compiler failure only on the `never` copy, unknown outcomes, missing examples, and a true contrast. Verify equivalent inline and named conditions expose the same gap. Preserve historical readers, active work, receipts and exact approval evidence.
+2. In Core `authoring/review.mjs`, `host-semantics.mjs` and Demo Studio, match decision consumption, report event initiators and use only authorized relationships. A rejected ALLOW must show the host's failure outcome. A hidden `during`, unproved argument match or later write must not imply a link to an earlier event. Check set 6 case 1, the numeric quote, swapped action IDs and missing versus null fields. Reuse checked program information where available. No host-specific authoring logic or new runtime contract.
+3. Set the common Personal, Team and adapter caller in `team-authoring-turns.mjs` to two calls and one repair. Enforce in `runAuthoringTurn` before provider dispatch and reservation. In `mini-app-authoring.mjs` and Core `correctsOnly`, require a diagnosed mechanical location, e.g. a literal annotation. Preserve the rest of the candidate, scope, identities and expectations. A mismatch alone grants no `/programs` rewrite. Alternatively append examples only or, when all failures are known and confined to unchanged saved cases, replace only named cases at their original IDs and positions. Test one ordinary request, two with correction, a requested third with no extra hold or dispatch, Stop and recovery without replay, and a fresh Send with its own allowance. Cover scoped callers and reject unrelated source edits.
+4. In Demo `daymarkSemantics`, reuse only immutable domain declarations by scope. Recheck current grants, definitions and compatibility, including withdrawal, on the existing path. Confirm Team no longer exhausts its original deadline, and switching scopes or guarantees cannot reuse stale authorization. Repeat the failed host semantics, revision, linked-work and Confirm tests. Run Core authoring, Demo build, real packet and historical tests, and affected Personal, Team and JVM browser journeys. Add small CI checks against independently pinned packet bytes. Update guides and packet identities together.
 
 The first slice is an offline vertical check through the actual composer. It must show a supported answer, a precise gap when support is absent, and a question that leaves scope open. It is not a release or a new live qualification. Pause request-specific enhancements to the old authoring path.
 
@@ -476,12 +498,28 @@ Ten fresh cases from an independent writer, each run once on Demo `357dffb` and 
 
 These suites identify existing obligations and starting checks. The replacement still needs its own native, recovery and phone/desktop results.
 
+## Evidence
+
+The corrected edition 3 manifest is `sha256:2f4ab4631da2dba9afe90a6d71447c3afe1fda621ed7ff97ee07b8481286232f`. The loader accepted all six files checked out with Windows line-ending conversion enabled. All 43 Core authoring tests and the Demo TypeScript/Vite build passed. The build still warns about a 588.72 kB chunk. Both workflow files parse.
+
+Using this packet, all eight Daymark proposals and the inventory proposal from set 6 rendered with their host catalogs. Case 1 shows the dependency from creation to the completion check and no link from completion back to either earlier event. This checks the review only. Live results apply to their original builds.
+
+All five selected Chromium journeys passed against the same frozen packet in 3 minutes: Personal save-rule replacement, Team mini-app replacement, Team event replacement, JVM inventory selection and JVM catalog-only discovery. The final run included both JVM fixtures and skipped no selected test.
+
+All 54 tests in `mini-app-examples.test.mjs`, `mini-app-preparation.test.mjs` and `host-semantics.test.mjs` passed against the final packet with the JVM fixture, with no skips. These include the mixed unknown action, correction limits, grant changes, native ordering, linked-work recovery and historical Personal admissions.
+
+Earlier frozen packet `72cccc98` passed 156 Demo checks including provider accounting, recovery and all 32 historical databases. The next packet `a3de87e8` passed 65 including Confirm, Stop and loss of access. Those paths are unchanged by the final edits to relationship filtering, diagnostic traversal and the mixed-row test. Runs that read changing packet files were discarded after Daymark disabled Send on mismatched bytes.
+
+Independent review found that a coarse diagnostic could change a sibling decision, shared reads could point backwards, and a known mismatch could hide an unknown action. Multi-field diagnostics now stop correction. A leaf diagnostic preserves sibling fields and the binding kind. Visibility checks both ends before removing undescribed events. An unknown action blocks saved-example replacement. The corrected regression reached a known refusal followed by an unknown result. Substituting the earlier observer proved that it requested another reply.
+
 ## Result review
 
-Agent technical review: Architect GO on the integrated commit; see [milestone 5](#milestone-5-integration-findings-and-removal-of-the-old-path).
+Agent technical review: Independent non-implementer review of the combined code, tests, documentation and evidence returned HOLD, then technical GO after rechecking the three fixes above. The manager reconciled both roadmap features. The risk remains High.
 
-Reviewed revision: Demo commit `86be1dfff150d11eb7e4ca224640c46d0ee2ba3b`, with the pinned Core edition-2 packet. The milestone 4 review covered tree `5c4016f4a5951e54ea3def6096b071468cc58ff3`.
+Reviewed revision: Core tree `6f5a473fec6f1f3da35be0a26c8f1d9e7bc054ec` (excluding this record) over `d03e40f` and Demo tree `f3d7498d6259e2662585607c18be372d9c9fc521` over `6562a0d`. These are local snapshots, not published commits.
 
-Verification adequacy: The architect accepted the offline authoring, historical readback, native ordering, browser, interruption and copied-data recovery evidence, and hosted CI passed on the integrated commit. Live acceptance on the clean cloud build then failed: see [the result](#live-acceptance-not-accepted). With packet edition 3, a second and a third set each passed nine of ten cases: see [set 2](#live-acceptance-set-2-not-accepted) and [set 3](#live-acceptance-set-3-not-accepted). A fourth set, mostly mini-apps on two hosts, passed eight of ten: see [set 4](#live-acceptance-set-4-not-accepted). A fifth set also passed eight of ten: see [set 5](#live-acceptance-set-5-not-accepted). The completion criteria are not met.
+Verification adequacy: The [offline evidence](#evidence) covers the four corrections and the independent review findings, including the original Team failures under unchanged deadlines. [Set 6](#live-acceptance-set-6-target-met) met its recorded target after sets 1–5 fell short. That run predates the saved-example exception. Reliability with a live model under the restored two-request limit is unmeasured.
 
-Human result review: After the exact architect GO and verification summary were presented, the user authorized pushing the reviewed work to preserve it remotely. The user later asked for the feature to be finished in the cloud environment. After the first live run failed, the user asked for it to be made to work and lifted the AI spending limit.
+Offline disposition: Accepted on the independent technical review and the final verification above. The user delegated management of the corrections. Both remote `main` branches still matched the tested bases at acceptance.
+
+Human result review: On 2026-12-23 the user accepted the reported results and confirmed publication to both `main` branches, Core first, with CI follow-through. Verify Demo resolves the published packet before pushing it. Running-build verification and live qualification remain separate.

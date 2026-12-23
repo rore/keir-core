@@ -90,8 +90,9 @@ function validate(document, entries) {
     }
   }
   for (const [index, entry] of list(document.relationships, 64, '/relationships')) {
-    const path = `/relationships/${index}`, { during, match, ...relationship } = record(entry) ? entry : {};
+    const path = `/relationships/${index}`, { during, readDuring, match, ...relationship } = record(entry) ? entry : {};
     if (during !== undefined) need(events.has(during), `${path}/during`, 'a published event');
+    if (readDuring !== undefined) need(relationship.kind === 'visibility' && events.has(readDuring), `${path}/readDuring`, 'a published event that reads the change');
     if (match !== undefined) {
       need(record(match) && Object.keys(match).length > 0, `${path}/match`, 'arguments of from, each with the argument of to it must equal');
       const base = id => [...operations.keys()].find(operation => id === operation || id?.startsWith?.(`${operation}.`));
@@ -129,8 +130,16 @@ export function readHostSemantics(document, entries) {
   for (const id of names) if (id.includes('.') && !events.has(id) && !operations.has(id) && !Object.hasOwn(document?.fields ?? {}, id)) undescribed.fields.add(id);
   const kept = id => !all.names.has(id) || names.has(id);
   const only = values => Object.fromEntries(Object.entries(values).filter(([id]) => kept(id)));
+  // Removing an undescribed event cannot establish which event a shared operation meant.
+  const scoped = (id, event) => {
+    if (event) return events.has(event);
+    const within = name => id === name || id.startsWith(`${name}.`);
+    return new Set(entries.flatMap(entry => Object.keys(entry.entrypoints ?? {}).filter(name =>
+      within(name) || Object.keys(entry.capabilities ?? {}).some(within)))).size === 1;
+  };
   return { semantics: document ? { ...document, events: only(document.events), operations: only(document.operations), fields: only(document.fields),
-    relationships: document.relationships.filter(({ from, to }) => kept(from) && kept(to)) } : null, entries: visible,
+    relationships: document.relationships.filter(({ kind, from, to, during, readDuring }) => kept(from) && kept(to)
+      && (kind === 'visibility' ? scoped(from, during) && scoped(to, readDuring) : !during || events.has(during))) } : null, entries: visible,
     undescribed: Object.fromEntries(Object.entries(undescribed).map(([kind, ids]) => [kind, [...ids].sort()])) };
 }
 

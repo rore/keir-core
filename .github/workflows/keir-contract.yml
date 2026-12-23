@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths:
+      - authoring/**
+      - docs/agents/keir-authoring-skill-*
       - compiler-java/**
       - runtime-java/**
       - runtime-node/**
@@ -21,6 +23,8 @@ on:
       - .github/workflows/keir-contract.yml
   pull_request:
     paths:
+      - authoring/**
+      - docs/agents/keir-authoring-skill-*
       - compiler-java/**
       - runtime-java/**
       - runtime-node/**
@@ -63,6 +67,8 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Check authoring contracts
+        run: node --test authoring/*.test.mjs
       - name: Install pinned schema-check dependency
         run: python -m pip install -r scripts/requirements-read2-contracts.txt
       - name: Check public Keir contracts

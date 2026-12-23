@@ -54,6 +54,8 @@ The [full authoring replacement](../../docs/internal/demo-authoring-rewrite.md) 
 
 The [Studio journey and verification plan](../../docs/internal/daymark-studio-journey-and-verification.md) defines the user steps and exit tests.
 
+[Set 6](../../.agent-workflow/tasks/keir-authoring-rewrite.md#live-acceptance-set-6-target-met) met its recorded target on an earlier build. The [checked authoring review](checked-authoring-review.md) tracks the offline corrections that followed, including restoring the two-request cap and preserving cases during correction. Final combined review, live acceptance and verification of the designated preview remain open.
+
 1. **Verify the configured Personal workflow.** Exercise generated examples for same-project completion on the designated build, including a material revision, native match and near miss, and the same saved examples at both widths. Keep confirmation, approval and activation separate, and expectations independent of the executable.
 2. **Check catalog coverage and the shared experience.** Verify common behavior in both scopes and track remaining visual and interaction issues. If a supported unfamiliar rule still requires a custom checker or prompt, bring that gap to architecture review. Explain capability limits and get consent before narrowing.
 

@@ -127,7 +127,7 @@ test('every object in the tool schema is closed, so a provider can enforce it', 
   assert.equal(observe.properties.facts.type, 'string');
 });
 
-test('a correction may change only the reported program or case', () => {
+test('a correction may change only the reported place', () => {
   const before = { candidate: wire() }, change = mutate => {
     const after = structuredClone(before);
     mutate(after.candidate);
@@ -141,6 +141,29 @@ test('a correction may change only the reported program or case', () => {
     assert.ok(!correctsOnly('/programs/0/source/return', before, swapped));
     assert.ok(correctsOnly(`/candidate/programs/0/${field}`, before, swapped));
   }
+  // Another step, another argument, the result or the name of the same program is outside the reported place.
+  const step = '/programs/0/source/steps/1';
+  const note = change(value => { value.programs[0].steps[1].args[0].value.literal = 'Another note'; });
+  const status = change(value => { value.programs[0].return[0].value = { literal: 'NO_OP' }; });
+  const handler = change(value => { value.programs[0].steps[1].onError[0].record[0].value.literal = 'UPDATED'; });
+  const added = change(value => { value.programs[0].steps[1].args.push({ name: 'by', value: { literal: 'me' } }); });
+  for (const [path, allowed, ...others] of [
+    ['/programs/0/source/steps/0/let/cel', program, note, status, handler],
+    [`${step}/args`, note, program, status, handler], [`${step}/args/note/literal`, note, program, added], ['/candidate/programs/0/steps/1/args/0/value', note, added],
+    [`${step}/args/by`, added, note], [`${step}/onError/DENIED/record/status`, handler, note, status],
+    ['/programs/0/source/return/record', status, program, note], ['/programs/0/source/return/record/status', status, program], ['/programs/0/source/return/status', status, program],
+  ]) {
+    assert.ok(correctsOnly(path, before, allowed), path);
+    for (const other of others) assert.ok(!correctsOnly(path, before, other), path);
+  }
+  const expression = change(value => { value.programs[0].steps[1].args[0].value = { cel: 'input.score' }; });
+  for (const path of [`${step}/args/note/literal`, '/candidate/programs/0/steps/1/args/0/value/literal'])
+    assert.ok(!correctsOnly(path, before, expression));
+  assert.ok(!correctsOnly(`${step}/onError/DENIED`, before, handler));
+  // A whole program, its list of steps or a whole case is not a place that one mechanical correction can fix.
+  for (const path of ['/programs', '/programs/0', '/programs/0/source', '/programs/0/source/steps', '/candidate/programs/0/steps', step])
+    for (const other of [program, note, status, before]) assert.ok(!correctsOnly(path, before, other), path);
+  for (const path of ['/candidate/cases/0', '/cases/0/actions', '/cases/0/actions/0']) assert.ok(!correctsOnly(path, before, scenario), path);
   assert.ok(!correctsOnly('/programs/0/source', before, scenario));
   assert.ok(!correctsOnly('/candidate/cases/0', before, program));
   for (const path of ['/candidate', '/', '/base', '/programs/1/source', '/cases'])
@@ -148,10 +171,26 @@ test('a correction may change only the reported program or case', () => {
   assert.ok(!correctsOnly('/programs/0/source', before, change(value => value.agreement.exclusions.push('Only on Mondays.'))));
 });
 
-test('a case that uses an operation the programs do not start may be left out, and nothing else', () => {
+test('a record diagnostic cannot authorize a change to an unrelated decision', () => {
+  const before = { candidate: wire() };
+  before.candidate.programs[0].return = [{ name: 'decision', value: { literal: 'DENY' } }, { name: 'message', value: { cel: "'missing quote" } }];
+  const after = structuredClone(before);
+  after.candidate.programs[0].return[1].value.cel += "'";
+  const path = '/programs/0/source/return/record';
+  assert.ok(!correctsOnly(path, before, before));
+  assert.ok(correctsOnly(`${path}/message`, before, after));
+  after.candidate.programs[0].return[0].value.literal = 'ALLOW';
+  assert.ok(!correctsOnly(path, before, after));
+  assert.ok(!correctsOnly(`${path}/message`, before, after));
+});
+
+test('an unavailable operation cannot justify dropping an example or changing its action', () => {
   const one = wire(), before = { candidate: { ...one, cases: [one.cases[0], { ...one.cases[0], id: 'other' }] } };
   const left = keep => ({ candidate: { ...structuredClone(before.candidate), cases: structuredClone(keep.map(at => before.candidate.cases[at])) } });
-  assert.ok(correctsOnly('/cases/1/actions/0/operation', before, left([0])));
+  assert.ok(!correctsOnly('/cases/1/actions/0/operation', before, left([0])));
+  const changed = left([0, 1]);
+  changed.candidate.cases[1].actions[0].operation = 'clear';
+  assert.ok(!correctsOnly('/cases/1/actions/0/operation', before, changed));
   assert.ok(!correctsOnly('/cases/1/actions/0/operation', before, left([1])));
   assert.ok(!correctsOnly('/cases/1/actions/0/args', before, left([0])));
   const only = { candidate: left([0]).candidate };
@@ -177,8 +216,9 @@ test('a correction never changes an expected result that was already given', () 
   };
   const facts = change(value => { const [action] = value.cases[0].actions; action.facts = { ...action.facts, extra: 'changed' }; });
   assert.ok(!correctsOnly('/cases/0/actions/0/args', before, facts));
-  assert.ok(correctsOnly('/candidate/cases/0/actions/0/facts/extra', before, facts));
-  assert.ok(correctsOnly('/cases/0/expected/0/facts', before, facts));
+  assert.ok(!correctsOnly('/candidate/cases/0/actions/0/facts/extra', before, facts));
+  assert.ok(!correctsOnly('/cases/0/expected/0/facts', before, facts));
+  assert.ok(!correctsOnly('/cases/0/expected/0/facts/effect', before, facts));
   assert.ok(!correctsOnly('/cases/0/expected/1/facts', before, facts));
   assert.ok(!correctsOnly('/cases/0/actions/0/args', before, change(value => { value.cases[0].actions.push(value.cases[0].actions[0]); })));
   const more = change(value => { value.cases.push({ ...value.cases[0], id: 'another' }); });
@@ -187,7 +227,7 @@ test('a correction never changes an expected result that was already given', () 
   assert.ok(!correctsOnly('/cases', { candidate: more.candidate }, before));
   assert.ok(!correctsOnly('/cases', before, change(value => { value.cases.push(value.cases[0]); value.cases[0] = facts.candidate.cases[0]; })));
   const sources = change(value => { for (const program of value.programs) program.name = 'other'; });
-  assert.ok(correctsOnly('/programs', before, sources));
+  assert.ok(!correctsOnly('/programs', before, sources));
   assert.ok(!correctsOnly('/cases', before, sources));
   assert.ok(!correctsOnly('/programs', before, change(value => { value.programs[0].entrypoint = 'Check.Other'; })));
 });

@@ -43,6 +43,7 @@ Each relationship has these fields:
 | `holds` | From when, and until when. |
 | `otherwise` | Only for `visibility`, and required there: what the reading side finds when the write did not happen. |
 | `during` | Optional. The one event whose program can make this link. |
+| `readDuring` | Optional for `visibility`. The later event whose program can observe the write. |
 | `match` | Optional. Pairs of arguments that must be equal, such as `{"title": "title"}`. |
 
 To tie a link to one argument, name it in `from`. For example, `tasks.create.parentTaskId` applies only when a program supplies that argument.
@@ -53,7 +54,9 @@ To tie a link to one argument, name it in `from`. For example, `tasks.create.par
 
 The check cannot find a false statement or a missing relationship. Test each relationship against the real host, including its failure case.
 
-An undeclared guarantee is unknown. The assistant must name the gap instead of promising the behavior.
+An undeclared guarantee is unknown. Omit a relationship when either endpoint or either named event is unavailable. For a visibility link, specify `during` if several events offer the write and `readDuring` if several offer the read. The reader checks each end against the authorized catalog before filtering out undescribed events. For `match`, the review requires equal fixed values for every named pair. Computed arguments alone cannot establish a match.
+
+Earlier readers reject an unknown field. Upgrade the packet before publishing `readDuring`, or roll back the host and its pinned packet together.
 
 ## Describe a program
 
@@ -61,9 +64,11 @@ An assistant's own summary of a program can be wrong. [`review.mjs`](../../autho
 
 - `reviewPrograms(programs, entries, semantics)` returns one rule per program: when it acts or refuses, the values it sets and leaves unset, what follows when a step fails, and what the other programs then find. If any part can't be described exactly, it returns a `problem` instead. Don't let a person confirm such a program.
 - `alteredPrograms(programs, entries, semantics)` returns copies that each differ in one way: a refusal or action that never or always happens, or a condition, value or rejection handler that is left out. Run the examples against each copy. If every example still passes, no example shows that part of the rule.
-- `changedExamples(saved, cases)` compares a revision with the examples of the saved version. It returns each saved example that has other inputs or results, or that is gone. Show the list before the person confirms. New examples are not listed. The names in it are the host's own, so show them in the host's words.
+- `changedExamples(saved, cases)` lists saved examples that changed or disappeared. Compare ordered actions, including their IDs and references, inputs and expected results. An omitted value differs from an explicit `null`. Show the list in the host's words before the person confirms. New examples are not listed.
 
-Treat an unnoticed `never` as a missing example, and don't offer the proposal. Show the person the other unnoticed parts as not verified. A copy that doesn't compile tells you nothing.
+Apply the [decision contract](pre-operation-decisions.md#decision-contract) when describing a handler. A business rejection blocks the operation even when the handler returns `ALLOW`. Only a completed decision can allow the host's own checks to continue.
+
+First require the originals to pass. An example detects a change only when it gives a known result that contradicts its fixed expectation. Compilation failure, timeout and unknown observations provide no such evidence. Every `never` copy needs a demonstrated difference before the host can offer the proposal. For `always`, `condition`, `value` and `handler`, show each remaining gap. Distinguish examples that all passed on the copy from a check that could not finish.
 
 The review describes one run of each program. It can't tell whether the program is what the person wanted.
 

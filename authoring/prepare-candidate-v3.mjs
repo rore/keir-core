@@ -249,29 +249,46 @@ export function readCandidate(args, isolation) {
 
 const sorted = value => JSON.stringify(value, (_, item) => record(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a < b ? -1 : 1)) : item);
 
-// Whether a correction changes only what it may. An expected result that was already given always stays,
-// unless its own form was the reported problem. The path is one that readCandidate reported, a host path such as
-// /programs/0/source, or one of two whole sections: /programs lets every source change, /cases lets new cases follow the old ones.
-// A case whose operation was reported, such as /cases/2/actions/0/operation, may be left out: it cannot run with these programs.
-// A program keeps its entrypoint and model, unless that field was reported. Any other path permits no correction.
+// Whether a correction changes only the reported place. The path is one that readCandidate reported, or a host path such as
+// /programs/0/source/steps/1/let or /cases/0/actions/0/args/title. Preserve all existing operations and expected results.
+// /cases is append-only. Only replacesOnly can authorize replacing a conflicting saved example.
 export function correctsOnly(path, before, after) {
-  const [, section, index] = /^(?:\/candidate)?\/(programs|cases)(?:\/(\d{1,2})(?:\/|$)|$)/.exec(path) ?? [];
+  const [, section, index, rest] = /^(?:\/candidate)?\/(programs|cases)(?:\/(\d{1,2})(?:\/(.+))?)?$/.exec(path) ?? [];
   const first = structuredClone(before?.candidate), second = structuredClone(after?.candidate);
   if (!section || !Array.isArray(first?.[section]) || !Array.isArray(second?.[section])) return false;
-  if (index === undefined && section === 'cases') {
-    if (second.cases.length <= first.cases.length) return false;
+  if (index === undefined) {
+    if (section !== 'cases' || second.cases.length <= first.cases.length) return false;
     second.cases.length = first.cases.length;
-  } else {
-    if (index !== undefined && first[section].length <= Number(index)) return false;
-    if (section === 'cases' && /\/actions\/\d{1,2}\/operation$/.test(path) && first.cases.length > 1
-      && sorted({ ...first, cases: first.cases.filter((_, at) => at !== Number(index)) }) === sorted(second)) return true;
-    const step = /\/(?:actions|expected)\/(\d{1,2})\/facts(?:\/|$)/.exec(path)?.[1];
-    const keep = ({ entrypoint, model, id, actions } = {}) => section === 'programs' ? {
-      ...(!path.endsWith(`/${index}/entrypoint`) && { entrypoint }), ...(!path.endsWith(`/${index}/model`) && { model }) }
-      : { ...(!path.endsWith(`/${index}/id`) && { id }), facts: Array.isArray(actions) && !path.endsWith(`/${index}/actions`)
-        ? actions.map((action, at) => at === Number(step ?? -1) ? null : action?.facts ?? null) : null };
-    for (const copy of [first, second]) copy[section] = copy[section].map((item, at) => index === undefined || at === Number(index) ? keep(item ?? undefined) : item);
+    return sorted(first) === sorted(second);
   }
+  if (!rest || !record(first[section][index]) || !record(second[section][index])) return false;
+  if (section === 'cases' && !/^(?:id$|(?:initial|actions\/\d+\/args)(?:\/|$))/.test(rest)) return false;
+  // The wire represents a result record as a list of named rows.
+  const names = rest.replace(/^source\//, '').replace(/^return\/record(?=\/|$)/, 'return').split('/');
+  if (/^(?:source|steps(?:\/\d+)?(?:\/onError(?:\/[^/]+)?)?)$/.test(names.join('/'))) return false;
+  // A diagnostic for a whole record identifies a binding only when there is exactly one.
+  if (section === 'programs' && /^(?:return|steps\/\d+\/(?:args|onError\/[^/]+\/record))$/.test(names.join('/'))) {
+    const rows = item => names.reduce((value, key) => value?.[key], item);
+    const a = rows(first.programs[index]), b = rows(second.programs[index]);
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== 1 || b.length !== 1 || !a[0]?.name || a[0].name !== b[0]?.name) return false;
+  }
+  const row = (list, name) => /^\d+$/.test(name) ? Number(name) : list.findIndex(item => item?.name === name || item?.code === name);
+  // Source paths name an argument directly. The corresponding wire row wraps its binding in `value`.
+  const source = section === 'programs' && rest.startsWith('source/');
+  const clear = (one, two, [name, ...more]) => {
+    const list = Array.isArray(one);
+    if (list ? !Array.isArray(two) : !record(one) || !record(two)) return;
+    const [at, to] = list ? [row(one, name), row(two, name)] : [name, name];
+    if (more.length) {
+      if (!Object.hasOwn(one, at) || !Object.hasOwn(two, to)) return;
+      if (source && list && one[at]?.name === name) more.unshift('value');
+      return clear(one[at], two[to], more);
+    }
+    if (!list) { delete one[at]; delete two[to]; }
+    else if (at < 0 && to >= 0) two.splice(to, 1); // The reported row was missing.
+    else if (at === to && at >= 0) one[at] = two[to] = null;
+  };
+  clear(first[section][index], second[section][index], names);
   return sorted(first) === sorted(second);
 }
 

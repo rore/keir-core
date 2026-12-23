@@ -54,6 +54,32 @@ test('facts about something left out are left out too', () => {
   assert.ok(Object.hasOwn(semantics.fields, 'hold.get.held'));
 });
 
+test('a relationship is left out when the event it belongs to is hidden', () => {
+  const partial = document();
+  // Another event still offers both ends, so only `during` tells that this link cannot happen.
+  const shared = structuredClone(entries);
+  shared[1].capabilities['item.set'] = structuredClone(entries[0].capabilities['item.set']);
+  shared[1].types.In.fields = { item: 'Id' };
+  assert.equal(readHostSemantics(partial, shared).semantics.relationships.length, 1);
+  delete partial.events.After;
+  const { semantics, undescribed } = readHostSemantics(partial, shared);
+  assert.deepEqual([undescribed.events, semantics.relationships], [['After'], []]);
+  assert.ok(Object.hasOwn(semantics.operations, 'item.set') && Object.hasOwn(semantics.fields, 'hold.get.held'));
+});
+
+test('a shared read cannot expose a relationship to a hidden or unknown event', () => {
+  const partial = document(), shared = structuredClone(entries);
+  shared.push({ ...shared[1], entrypoints: { Completed: shared[1].entrypoints.Before } });
+  // Only Before is described. The host did not say which event reads the change.
+  assert.deepEqual(readHostSemantics(partial, shared).semantics.relationships, []);
+  partial.relationships[0].readDuring = 'Completed';
+  assert.deepEqual(readHostSemantics(partial, shared).semantics.relationships, []);
+  partial.events.Completed = event;
+  assert.equal(readHostSemantics(partial, shared).semantics.relationships.length, 1);
+  partial.relationships[0].readDuring = 'Missing';
+  assert.equal(readHostSemantics(partial, shared).problem.path, '/relationships/0/readDuring');
+});
+
 test('a field without words is reported to the host, and the rest stays usable', () => {
   const partial = document();
   delete partial.fields['item.set.item'];

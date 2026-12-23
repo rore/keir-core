@@ -15,7 +15,7 @@ const unquote = raw => raw.slice(1, -1).replace(/\\(u[0-9a-fA-F]{4}|.)/g, (_, co
   need(Object.hasOwn(ESCAPES, code), '', 'a supported text escape');
   return ESCAPES[code];
 });
-// Also lists, on request, each part of an "and" or "or", and each text a choice can end in with the tests that lead to it.
+// Also lists, on request, each part of an "and" or "or", and each result a choice can end in with the tests that lead to it.
 // Both carry their place in the source.
 function parse(source, parts = [], ends = []) {
   const tokens = [], path = [];
@@ -43,7 +43,7 @@ function parse(source, parts = [], ends = []) {
   const primary = () => {
     const token = tokens[next++];
     need(token, '', 'a complete expression');
-    if (token.text !== undefined) { ends.push({ from: token.from, to: token.to, value: token.text, path: [...path] }); return { value: token.text }; }
+    if (token.text !== undefined) return { value: token.text };
     if (token.number !== undefined) return { number: token.number };
     if (token.sign === '(') { const inner = choice(); expect(')'); return inner; }
     need(token.name, '', 'a supported expression');
@@ -69,9 +69,13 @@ function parse(source, parts = [], ends = []) {
   };
   const either = operands(operands(compare, '&&', 'true', all), '||', 'false', any);
   const choice = () => {
-    const mark = ends.length, { node: test } = placed(either);
-    if (!take('?')) return test;
-    ends.length = mark; // Text inside a test is not a result.
+    const mark = ends.length, whole = placed(either), test = whole.node;
+    if (!take('?')) {
+      // A choice in parentheses has already listed its own results.
+      if (ends.length === mark) ends.push({ ...whole, path: [...path] });
+      return test;
+    }
+    ends.length = mark; // Nothing inside a test is a result.
     const branch = when => { path.push(when); const found = placed(choice); path.pop(); return found; };
     const yes = branch(test); expect(':');
     const no = branch(not(test));
@@ -140,7 +144,7 @@ function resolve(node, scope) {
     need(node.of.name && Object.hasOwn(scope.records, node.of.name), '', 'a field of the input or of an earlier result');
     const { id, args } = scope.records[node.of.name];
     const declared = scope.records[node.of.name].fields?.[node.field], type = declared?.type ?? declared;
-    return { field: `${id}.${node.field}`, ...(args && { args }), ...(scope.types?.[type]?.kind === 'nominal' && { type }) };
+    return { field: `${id}.${node.field}`, ...(args && { args }), ...((type === 'Timestamp' || scope.types?.[type]?.kind === 'nominal') && { type }) };
   }
   if (node.call) return { call: node.call, args: node.args.map(go) };
   if (node.op) return { op: node.op, args: node.args.map(go) };
@@ -160,6 +164,9 @@ function period(text) {
   return `${seconds / size} ${unit}${seconds / size === 1 ? '' : 's'}`;
 }
 const quote = text => text === '' ? 'empty text' : `“${text}”`;
+const ROUNDING = { UNNECESSARY: 'only when that is already exact', DOWN: 'toward zero', FLOOR: 'down', CEILING: 'up',
+  HALF_UP: 'to the nearest, and a half away from zero', HALF_EVEN: 'to the nearest, and a half to the even digit' };
+const isTime = node => node.type === 'Timestamp' || node.call === 'timestamp' || node.op === '+' && node.args[1].call === 'duration' || !!node.if && isTime(node.yes);
 // `names` holds the host's display names for exact IDs, such as {UserId: {u7: 'Sam'}}.
 function wording(semantics, names = {}) {
   const named = (type, id) => type && Object.hasOwn(names[type] ?? {}, id) ? names[type][id] : quote(id);
@@ -175,7 +182,11 @@ function wording(semantics, names = {}) {
     need(args && Object.hasOwn(args, name), '', `a value for ${name} in the description of ${id}`);
     return value(args[name]);
   });
+  // A choice inside a longer value needs its own brackets.
+  const part = node => node.if ? `(${value(node)})` : value(node);
+  const rounded = (text, [scale, mode]) => `${text}, rounded to ${scale.number} decimal place${scale.number === '1' ? '' : 's'} ${ROUNDING[mode.value]}`;
   function value(node) {
+    if (['Integer', 'Decimal'].includes(node.type) && node.value !== undefined) return node.value;
     if (typeof node.value === 'string') return named(node.type, node.value);
     if (constant(node)) return node.value ? 'yes' : 'no';
     if (node.number !== undefined) return node.number;
@@ -184,12 +195,17 @@ function wording(semantics, names = {}) {
     if (node.call === 'timestamp' || node.call === 'decimal') return node.args[0].value;
     if (node.call === 'duration') return period(node.args[0].value);
     if (node.call === 'size') return `the number of items in ${value(node.args[0])}`;
-    if (node.op === '+' && node.args[1].call === 'duration') return `${value(node.args[1])} after ${value(node.args[0])}`;
-    if (['+', '-', '*', '/'].includes(node.op)) return `(${value(node.args[0])} ${node.op} ${value(node.args[1])})`;
-    if (node.op === 'negative') return `-${value(node.args[0])}`;
+    if (['toDecimal', 'toInteger'].includes(node.call)) return value(node.args[0]); // Exact, or the rule fails.
+    if (node.call === 'round') return `(${rounded(part(node.args[0]), node.args.slice(1))})`;
+    if (node.call === 'multiplyRounded' || node.call === 'divideRounded')
+      return `(${rounded(`${part(node.args[0])} ${node.call === 'divideRounded' ? '/' : '*'} ${part(node.args[1])}`, node.args.slice(2))})`;
+    if (node.op === '+' && node.args[1].call === 'duration') return `${value(node.args[1])} after ${part(node.args[0])}`;
+    if (['+', '-', '*', '/'].includes(node.op)) return `(${part(node.args[0])} ${node.op} ${part(node.args[1])})`;
+    if (node.op === 'negative') return `-${part(node.args[0])}`;
     throw new Problem('', 'a value that can be described');
   }
-  const compared = { '==': 'is', '!=': 'is not', '<': 'is before', '>': 'is after', '<=': 'is at most', '>=': 'is at least' };
+  const compared = { '==': 'is', '!=': 'is not', '<': 'is less than', '>': 'is more than', '<=': 'is at most', '>=': 'is at least' };
+  const side = (node, other) => node.if ? part(node) : literal(node, other);
   function condition(node) {
     if (node.field) {
       const { values } = field(node.field);
@@ -203,7 +219,8 @@ function wording(semantics, names = {}) {
     if (node.not?.call === 'has') return `${value(node.not.args[0])} is not set`;
     if (compared[node.op]) {
       const [left, right] = node.args;
-      return `${literal(left, right)} ${compared[node.op]} ${literal(right, left)}`;
+      const relation = node.op === '<' && isTime(left) ? 'is before' : node.op === '>' && isTime(left) ? 'is after' : compared[node.op];
+      return `${side(left, right)} ${relation} ${side(right, left)}`;
     }
     if (node.not) return `not (${condition(node.not)})`;
     throw new Problem('', 'a condition that can be described');
@@ -244,7 +261,7 @@ function read({ model, entrypoint, source }, entries) {
       handlers: Object.entries(step.onError ?? {}).map(([code, handler]) => ({ code, result: Object.fromEntries(bindings(handler.record, `${path}/onError/${code}`)) })) });
     scope.records[step.id] = { id: step.call, args: Object.fromEntries(steps.at(-1).args), fields: entry.types?.[operation.result]?.fields };
   }
-  return { entry, event: entry.entrypoints[entrypoint], entrypoint, steps, uses, result: Object.fromEntries(bindings(program.return.record, '/source/return')) };
+  return { entry, event: entry.entrypoints[entrypoint], entrypoint, scope, steps, uses, result: Object.fromEntries(bindings(program.return.record, '/source/return')) };
 }
 
 // An enum value, such as a priority, reads with the words of the argument it fills.
@@ -256,18 +273,23 @@ function decision(result, words, entrypoint) {
 }
 
 // Whether the host's link applies: the write supplies the named argument, in the named event, for the object the other program reads.
-function linked(link, step, program, other) {
+// Only what is certain counts. An operation that several events offer proves no order between them, so its link must name the event.
+function linked(link, step, program, other, entries) {
   const [name, given] = [link.from.slice(step.id.length + 1), Object.fromEntries(step.args)];
   if (link.from !== step.id && !link.from.startsWith(`${step.id}.`) || !other.uses.has(link.to)) return false;
-  if (link.during && link.during !== program.entrypoint) return false;
+  const within = (id, part) => id === part || id.startsWith(`${part}.`);
+  const events = id => new Set(entries.flatMap(({ entrypoints, capabilities }) =>
+    Object.keys(entrypoints).filter(event => within(id, event) || Object.keys(capabilities ?? {}).some(operation => within(id, operation))))).size;
+  if (link.during ? link.during !== program.entrypoint : events(link.from) !== 1) return false;
+  if (link.readDuring ? link.readDuring !== other.entrypoint : events(link.to) !== 1) return false;
   if (Object.hasOwn(step.operation.parameters, name) && !Object.hasOwn(given, name)) return false;
-  const reads = other.steps.filter(item => link.to === item.id || link.to.startsWith(`${item.id}.`));
-  return !link.match || reads.some(item => Object.entries(link.match).every(([from, to]) => {
+  // Two arguments are known to be equal only when both are the same fixed value.
+  return !link.match || other.steps.some(item => within(link.to, item.id) && Object.entries(link.match).every(([from, to]) => {
     const [left, right] = [given[from], Object.fromEntries(item.args)[to]];
-    return typeof left?.value !== 'string' || typeof right?.value !== 'string' || left.value === right.value;
+    return left?.value !== undefined && left.value === right?.value;
   }));
 }
-function describe(program, others, semantics, words) {
+function describe(program, others, entries, semantics, words) {
   const { entrypoint, event, steps, result, uses, index } = program, about = semantics.events[entrypoint];
   need(about?.label && about.failure, '/entrypoint', `a description of ${entrypoint}`);
   const decides = event.consumer?.kind === 'DECISION';
@@ -283,11 +305,11 @@ function describe(program, others, semantics, words) {
         unset: Object.entries(step.operation.parameters).filter(([name, item]) => item.binding === 'agent' && !given.has(name)).map(([name]) => words.field(`${step.id}.${name}`).label),
         ifNot: known.outcomes.NONE, ifUnknown: known.outcomes.UNKNOWN,
         // What another program then sees, when the host links the two.
-        later: others.flatMap(other => semantics.relationships.filter(link => link.otherwise && linked(link, step, program, other)).map(link => ({ in: semantics.events[other.entrypoint].label, sees: link.otherwise }))) };
+        later: others.flatMap(other => semantics.relationships.filter(link => link.otherwise && linked(link, step, program, other, entries)).map(link => ({ in: semantics.events[other.entrypoint].label, sees: link.otherwise }))) };
     } catch (error) { if (error instanceof Problem) throw new Problem(`${path}${error.path}`, error.message); throw error; }
   });
-  const handled = steps.flatMap(step => step.handlers.map(({ code, result }) => (
-    { does: operation(step.id).label, code, ...(decides && { refuses: decision(result, words, entrypoint) }) })));
+  // A handled rejection still ends the rule and never lets the action continue, whatever the handler returns. `ifFails` says what is left.
+  const handled = steps.flatMap(step => step.handlers.map(({ code }) => ({ does: operation(step.id).label, code })));
   const terms = [...uses].filter(name => semantics.fields?.[name]?.means).map(name => semantics.fields[name].means);
   return { program: index, entrypoint, event: about.label, startedBy: about.startedBy, ...(decides && { refuses: decision(result, words, entrypoint) }),
     actions, handled, ifFails: about.failure, notes: [...new Set(terms)] };
@@ -301,7 +323,7 @@ export function reviewPrograms(programs, entries, semantics, names) {
     need(semantics, '', 'a semantics document');
     const parsed = programs.map((program, index) => { current = index; return { ...read(program, entries), index }; }), words = wording(semantics, names);
     alteredPrograms(programs, entries, semantics); // Anything that cannot be altered could not be tested.
-    return { rules: parsed.map((program, index) => { current = index; return describe(program, parsed.filter(other => other !== program), semantics, words); }) };
+    return { rules: parsed.map((program, index) => { current = index; return describe(program, parsed.filter(other => other !== program), entries, semantics, words); }) };
   } catch (error) {
     if (!(error instanceof Problem)) throw error;
     return { problem: { path: error.path.startsWith('/programs/') ? error.path : `/programs/${current}${error.path}`, expected: error.message } };
@@ -311,13 +333,13 @@ export function reviewPrograms(programs, entries, semantics, names) {
 // The same review as plain lines, for a transcript or a log.
 export function reviewLines({ rules }) {
   const values = items => items.map(({ label, value }) => `${label}: ${value}`).join('; ');
-  return rules.flatMap(rule => [rule.event,
-    ...(rule.refuses ? [rule.refuses.when === 'never' ? '  Never refuses.' : `  Refuses when: ${flat(rule.refuses.when)}${rule.refuses.shows.length ? `\n    ${values(rule.refuses.shows)}` : ''}`] : []),
+  return rules.flatMap(rule => [rule.event, `  Started by: ${rule.startedBy}`,
+    ...(rule.refuses ? [rule.refuses.when === 'never' ? '  A completed check allows the host to continue.' : `  Refuses when: ${flat(rule.refuses.when)}${rule.refuses.shows.length ? `\n    ${values(rule.refuses.shows)}` : ''}`] : []),
     ...rule.actions.flatMap(action => [`  ${action.does}, when: ${flat(action.when)}`, `    ${values(action.values)}`,
       ...(action.unset.length ? [`    Not set: ${action.unset.join(', ')}`] : []),
       `    If this does not happen: ${action.ifNot}`, `    If this is unclear: ${action.ifUnknown}`,
       ...action.later.map(link => `    Then, ${link.in.toLowerCase()}: ${link.sees}`)]),
-    ...rule.handled.map(item => `  If “${item.does}” is rejected with ${item.code}: ${item.refuses ? `refuses when ${flat(item.refuses.when)}` : 'the rule stops there.'}`),
+    ...rule.handled.map(item => `  If “${item.does}” is rejected with ${item.code}, the rule stops there: ${rule.ifFails}`),
     `  If this rule itself fails: ${rule.ifFails}`,
     ...rule.notes.map(note => `  Note: ${note}`)]);
 }
@@ -325,10 +347,17 @@ export function reviewLines({ rules }) {
 // ---- Altered copies. An example that shows the rule working gives a different result for each of them.
 // `never`: a refusal or an action that never happens. `always`: one that always happens.
 // `condition`, `value`, `handler`: one condition, supplied value or rejection handler left out or changed.
+// Another value of the same declared type, or nothing when none is certain to be valid.
+function different({ literal, cel, type: given }, type, declared) {
+  if (declared?.kind === 'enum') { const value = declared.values.find(item => item !== literal); return literal !== undefined && value !== undefined && { literal: value, ...(given && { type: given }) }; }
+  if (type === 'String') return literal !== undefined && { literal: `${literal} (changed)` };
+  return type === 'Timestamp' && cel && { cel: `(${cel}) + duration('1s')` };
+}
 export function alteredPrograms(programs, entries, semantics, names) {
   const altered = [], words = wording(semantics, names);
   for (const [index, program] of programs.entries()) {
-    const { entry, event, entrypoint } = read(program, entries), original = JSON.parse(program.source);
+    const { entry, event, entrypoint, scope } = read(program, entries), original = JSON.parse(program.source);
+    const decides = event.consumer?.kind === 'DECISION', results = Object.entries(original.return.record);
     const add = (kind, what, change) => {
       const source = structuredClone(original);
       change(source);
@@ -337,21 +366,22 @@ export function alteredPrograms(programs, entries, semantics, names) {
       altered.push({ kind, rule: semantics.events[entrypoint].label, what, index, program: { ...program, source: text } });
     };
     const splice = (cel, { from, to }, value) => `${cel.slice(0, from)}${value}${cel.slice(to)}`;
-    const scope = { values: {}, records: { input: { id: entrypoint, fields: entry.types[event.input].fields } }, types: entry.types };
     const known = node => flat(words.describe(resolve(node, scope)));
+    // Nobody sees the result of an event that only reports, so a condition that serves nothing else needs no example.
+    const shown = [...original.steps.flatMap(step => step.call ? [{ cel: step.when }, ...Object.values(step.args)] : []), ...(decides ? results.map(([, binding]) => binding) : [])];
+    const used = new Set(), use = ({ cel = '' }) => cel.replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g, '').match(/[A-Za-z]\w*/g)?.forEach(name => used.add(name));
+    shown.forEach(use);
+    for (const step of original.steps.toReversed()) if (step.let && used.has(step.id)) use(step.let);
+    // The same conditions count wherever they are written: in a named value, an argument or a decision's result.
+    const conditions = (binding, find) => {
+      const parts = [];
+      if (binding.cel) parse(binding.cel, parts);
+      for (const part of parts) add('condition', known(part.node), source => { find(source).cel = splice(binding.cel, part, part.neutral); });
+    };
     for (const [at, step] of original.steps.entries()) {
-      if (step.let) {
-        const parts = [];
-        if (step.let.cel) {
-          parse(step.let.cel, parts);
-          for (const part of parts) add('condition', known(part.node), source => { source.steps[at].let.cel = splice(step.let.cel, part, part.neutral); });
-          scope.values[step.id] = resolve(parse(step.let.cel), scope);
-        } else scope.values[step.id] = { value: step.let.literal };
-        continue;
-      }
-      scope.records[step.id] = { id: step.call, args: Object.fromEntries(Object.entries(step.args).map(([name, item]) => [name, item.cel ? resolve(parse(item.cel), scope) : { value: item.literal, type: item.type }])),
-        fields: entry.types[entry.capabilities[step.call].result]?.fields };
+      if (step.let) { if (used.has(step.id)) conditions(step.let, source => source.steps[at].let); continue; }
       const operation = entry.capabilities[step.call], does = semantics.operations[step.call].label;
+      for (const [name, binding] of Object.entries(step.args)) conditions(binding, source => source.steps[at].args[name]);
       for (const code of Object.keys(step.onError ?? {})) add('handler', `${does}: ${code}`, source => { delete source.steps[at].onError[code]; });
       if (operation.effect !== 'WRITE') continue;
       const guard = step.when ?? `${step.id}Runs`;
@@ -360,40 +390,53 @@ export function alteredPrograms(programs, entries, semantics, names) {
         add(kind, does, source => {
           const target = source.steps[at];
           if (step.when) source.steps.find(item => item.id === guard).let = { literal };
-          else { target.when = guard; source.steps.splice(at, 0, { id: guard, let: { literal } }); }
+          else if (source.steps.length < 8) { target.when = guard; source.steps.splice(at, 0, { id: guard, let: { literal } }); }
+          else source.steps[at] = { id: step.id, let: { literal } }; // A program has at most eight steps.
         });
       }
       for (const [name, binding] of Object.entries(step.args)) {
         const what = `${does}: ${words.field(`${step.call}.${name}`).label}`;
-        if (operation.parameters[name].optional) add('value', what, source => { delete source.steps[at].args[name]; });
+        const { type, optional } = operation.parameters[name], another = different(binding, type, entry.types[type]);
+        // A host may refuse an action without any argument, so the only one gets another value instead.
+        if (optional && another && Object.keys(step.args).length === 1) add('value', what, source => { source.steps[at].args[name] = another; });
+        else if (optional) add('value', what, source => { delete source.steps[at].args[name]; });
         else if (typeof binding.literal === 'string' && !binding.type) add('value', what, source => { source.steps[at].args[name].literal += ' (changed)'; });
       }
     }
-    if (event.consumer?.kind !== 'DECISION') continue;
-    // The decision may be written in place or as an earlier named value.
-    const inPlace = original.return.record.decision, name = original.steps.find(step => step.let && step.id === inPlace.cel?.trim());
-    const binding = name?.let ?? inPlace, home = source => name ? source.steps.find(step => step.id === name.id).let : source.return.record.decision;
-    const ends = [];
-    if (binding.cel) parse(binding.cel, [], ends);
-    for (const end of ends.filter(({ value }) => value === 'DENY' || value === 'ALLOW')) {
-      const refuses = end.value === 'DENY';
-      add(refuses ? 'never' : 'always', `${refuses ? 'Refuse' : 'Allow'}: ${known(all(end.path))}`,
-        source => { home(source).cel = splice(binding.cel, end, refuses ? "'ALLOW'" : "'DENY'"); });
-    }
-    need(ends.length || binding.literal, `/programs/${index}/source/return/decision`, 'a decision written as a choice between ALLOW and DENY');
-    if (binding.literal === 'DENY') add('never', 'Refuse: always', source => { home(source).literal = 'ALLOW'; });
+    if (!decides) continue;
+    for (const [name, binding] of results) conditions(binding, source => source.return.record[name]);
+    // Every place that can refuse or allow, also in an earlier named value that the decision ends in.
+    const outcomes = (binding, find, path) => {
+      const change = (end, apply) => {
+        const when = all([...path, ...end.path]), refuses = end.node.value === 'DENY';
+        if (resolve(when, scope).value === false) return; // This outcome can never be reached.
+        add(refuses ? 'never' : 'always', `${refuses ? 'Refuse' : 'Allow'}: ${known(when)}`, source => apply(find(source), refuses ? 'ALLOW' : 'DENY'));
+      };
+      const ends = [];
+      if (binding.cel) parse(binding.cel, [], ends);
+      else ends.push({ node: { value: binding.literal }, path: [] });
+      for (const end of ends) {
+        const at = original.steps.findIndex(step => step.let && step.id === end.node.name);
+        if (at >= 0) outcomes(original.steps[at].let, source => source.steps[at].let, [...path, ...end.path]);
+        else if (['DENY', 'ALLOW'].includes(end.node.value)) change(end, (target, value) => {
+          if (binding.cel) target.cel = splice(binding.cel, end, `'${value}'`); else target.literal = value;
+        });
+        else throw new Problem(`/programs/${index}/source/return/decision`, 'a decision written as a choice between ALLOW and DENY');
+      }
+    };
+    outcomes(original.return.record.decision, source => source.return.record.decision, []);
   }
   return altered;
 }
 
 // What a revision changes in the examples of the saved version: [{id, kept, changes}]. A new example is not listed.
 // A change is {step, added: true}, {step, removed: true} or {step, part, name, before, after}. Steps are counted from 1;
-// step 0 is the starting state. `before` or `after` is left out when there was or is no value.
+// step 0 is the starting state. `before` or `after` is left out when there was or is no such value. An explicit null is a value.
 export function changedExamples(saved, cases) {
-  const rows = ({ initial, actions, expected }) => [{ initial }, ...actions.map(({ operation, args }, at) => ({ action: { operation }, args, facts: expected[at].facts }))];
+  const rows = ({ initial, actions, expected }) => [{ initial }, ...actions.map(({ id, operation, args }, at) => ({ action: { id, operation }, args, facts: expected[at].facts }))];
   const record = value => value && typeof value === 'object' && !Array.isArray(value);
   const differences = (was, is, name = '') => [...new Set([...Object.keys(was), ...Object.keys(is)])].flatMap(key => {
-    const [before, after] = [was[key] ?? undefined, is[key] ?? undefined], path = name + key;
+    const [before, after] = [was[key], is[key]], path = name + key;
     if (record(before) && record(after) && Object.keys(before).length && Object.keys(after).length) return differences(before, after, `${path}.`);
     return ordered(before) === ordered(after) ? [] : [{ name: path, ...(before !== undefined && { before }), ...(after !== undefined && { after }) }];
   });
