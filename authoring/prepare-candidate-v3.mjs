@@ -274,3 +274,12 @@ export function correctsOnly(path, before, after) {
   }
   return sorted(first) === sorted(second);
 }
+
+// Whether a correction replaces only the named examples, each under its own ID and in its own place.
+// For examples of a saved version that no longer fit the request. The programs and every other example stay as they are.
+export function replacesOnly(ids, before, after) {
+  const first = structuredClone(before?.candidate), second = structuredClone(after?.candidate);
+  if (!Array.isArray(first?.cases) || !Array.isArray(second?.cases)) return false;
+  for (const copy of [first, second]) copy.cases = copy.cases.map(item => ids.includes(item?.id) ? item.id : item);
+  return sorted(first) === sorted(second);
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { correctsOnly, prepareCandidateTool, readCandidate } from './prepare-candidate-v3.mjs';
+import { correctsOnly, prepareCandidateTool, readCandidate, replacesOnly } from './prepare-candidate-v3.mjs';
 
 const record = (properties, required = Object.keys(properties)) => ({ type: 'object', properties, required, additionalProperties: false });
 const isolation = {
@@ -156,6 +156,17 @@ test('a case that uses an operation the programs do not start may be left out, a
   assert.ok(!correctsOnly('/cases/1/actions/0/args', before, left([0])));
   const only = { candidate: left([0]).candidate };
   assert.ok(!correctsOnly('/cases/0/actions/0/operation', only, left([])));
+});
+
+test('a named example of a saved version may be replaced in its place, and nothing else', () => {
+  const one = wire(), before = { candidate: { ...one, cases: [one.cases[0], { ...wire().cases[0], id: 'other' }] } };
+  const change = mutate => { const after = structuredClone(before); mutate(after.candidate); return after; };
+  const replaced = change(value => { value.cases[1].actions[0].facts = { changed: false }; });
+  assert.ok(replacesOnly(['other'], before, replaced));
+  assert.ok(!replacesOnly(['ordered'], before, replaced));
+  for (const mutate of [value => value.cases.pop(), value => value.cases.reverse(), value => { value.cases[1].id = 'renamed'; },
+    value => { value.programs[0].name = 'renamed'; }, value => value.agreement.exclusions.push('Only on Mondays.')])
+    assert.ok(!replacesOnly(['other'], before, change(mutate)));
 });
 
 test('a correction never changes an expected result that was already given', () => {

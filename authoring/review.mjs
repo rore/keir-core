@@ -377,3 +377,27 @@ export function alteredPrograms(programs, entries, semantics, names) {
   }
   return altered;
 }
+
+// What a revision changes in the examples of the saved version: [{id, kept, changes}]. A new example is not listed.
+// A change is {step, added: true}, {step, removed: true} or {step, part, name, before, after}. Steps are counted from 1;
+// step 0 is the starting state. `before` or `after` is left out when there was or is no value.
+export function changedExamples(saved, cases) {
+  const rows = ({ initial, actions, expected }) => [{ initial }, ...actions.map(({ operation, args }, at) => ({ action: { operation }, args, facts: expected[at].facts }))];
+  const record = value => value && typeof value === 'object' && !Array.isArray(value);
+  const differences = (was, is, name = '') => [...new Set([...Object.keys(was), ...Object.keys(is)])].flatMap(key => {
+    const [before, after] = [was[key] ?? undefined, is[key] ?? undefined], path = name + key;
+    if (record(before) && record(after) && Object.keys(before).length && Object.keys(after).length) return differences(before, after, `${path}.`);
+    return ordered(before) === ordered(after) ? [] : [{ name: path, ...(before !== undefined && { before }), ...(after !== undefined && { after }) }];
+  });
+  return saved.flatMap(old => {
+    const now = cases.find(({ id }) => id === old.id);
+    if (!now) return [{ id: old.id, kept: false, changes: [] }];
+    const [first, second] = [rows(old), rows(now)];
+    const changes = Array.from({ length: Math.max(first.length, second.length) }, (_, step) => !first[step] ? [{ step, added: true }]
+      : !second[step] ? [{ step, removed: true }]
+      : Object.keys(first[step]).flatMap(part => differences(first[step][part], second[step][part]).map(change => ({ step, part, ...change })))).flat();
+    return changes.length ? [{ id: old.id, kept: true, changes }] : [];
+  });
+}
+const ordered = value => JSON.stringify(value, (_, item) => item && typeof item === 'object' && !Array.isArray(item)
+  ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a < b ? -1 : 1)) : item);

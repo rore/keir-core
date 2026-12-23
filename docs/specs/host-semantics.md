@@ -61,6 +61,7 @@ An assistant's own summary of a program can be wrong. [`review.mjs`](../../autho
 
 - `reviewPrograms(programs, entries, semantics)` returns one rule per program: when it acts or refuses, the values it sets and leaves unset, what follows when a step fails, and what the other programs then find. If any part can't be described exactly, it returns a `problem` instead. Don't let a person confirm such a program.
 - `alteredPrograms(programs, entries, semantics)` returns copies that each differ in one way: a refusal or action that never or always happens, or a condition, value or rejection handler that is left out. Run the examples against each copy. If every example still passes, no example shows that part of the rule.
+- `changedExamples(saved, cases)` compares a revision with the examples of the saved version. It returns each saved example that has other inputs or results, or that is gone. Show the list before the person confirms. New examples are not listed.
 
 Treat an unnoticed `never` as a missing example, and don't offer the proposal. Show the person the other unnoticed parts as not verified. A copy that doesn't compile tells you nothing.
 

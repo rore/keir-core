@@ -26,7 +26,7 @@ Three reviews on 2026-12-23 reached the same conclusion. Two of them were indepe
 2. **The host supplies the words.** Its semantics document gains a label and meaning for each field, what a failed program leaves behind, and what the other side sees when a link does not hold. No renderer knows a host.
 3. **Examples must show the rule working.** Before the proposal is shown, the host runs the examples in isolation. It then runs them against altered copies of the programs: a refusal that never happens, an action that never or always happens, a condition left out, a value left out. An example must notice each one.
 4. **A missing refusal or action blocks the proposal.** The AI gets one chance to add examples. Any other gap is shown to the person as not verified.
-5. **Expected results are fixed before anything runs.** The AI may add examples or correct a program. It may not change an expected result it already gave.
+5. **Expected results are fixed before anything runs.** The AI may add examples or correct a program. It may not change an expected result it already gave. A saved example is the one exception: when only unchanged examples of the saved version fail, the AI may replace those, and nothing else. The person sees every saved example that a revision changes or drops.
 6. **The decisions stay with the person.** Confirm and check, Approve and Turn on do not change. The early run saves nothing.
 
 ## Steps
@@ -69,4 +69,7 @@ Three reviews on 2026-12-23 reached the same conclusion. Two of them were indepe
   - All eight cases that turn something on had every expected real result. The two cases without a proposal were answered correctly. This includes the inventory host without a declared link, where the assistant refused and named the missing link.
   - One message ended without a proposal although one was due (case 5). The customer changed a saved customization. The assistant's programs were right, but it kept a saved example that contradicts the change. Expected results are fixed, so Daymark refused the proposal. The customer's next message got a correct one.
   - The derived review can be right but hard to read. In case 2 it repeats a condition inside its own opposite.
-- Open: how a saved example that contradicts the requested change can be replaced without letting the assistant change an expected result to fit a wrong program. This changes a design rule and needs a decision first.
+- 2026-12-23, after step 6: the user agreed to the exception in decision 5, and it is built and tested without AI calls.
+  - The recorded replies of case 5 ran again in Studio, with one reply edited to follow the new instruction. The first message then got a proposal, and every real task result was right. The original reply, which rewrote several examples, is still refused.
+  - The replay also showed that a new message could already change a saved example without telling the person. The proposal now lists such changes.
+  - Not tried live: whether the assistant follows the new instruction. The skill changed after the step 6 run, so that run does not cover the new wording.

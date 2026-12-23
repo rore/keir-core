@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { readHostSemantics } from './host-semantics.mjs';
-import { alteredPrograms, reviewLines, reviewPrograms } from './review.mjs';
+import { alteredPrograms, reviewLines, reviewPrograms, changedExamples } from './review.mjs';
 
 // The inventory host: its own models and semantics document, with nothing about it in the code under test.
 const read = name => JSON.parse(readFileSync(new URL(`../examples/java-host/lot-verification/${name}.json`, import.meta.url)));
@@ -89,4 +89,23 @@ test('a decision written as an earlier named value is altered there', () => {
     { decision: 'verdict', message: "''" });
   assert.deepEqual(alteredPrograms([named], lots.entries, lots.semantics).map(({ kind, program: { source } }) => [kind, JSON.parse(source).steps[1].let.cel]),
     [['never', "policy.restricted ? ('ALLOW') : 'ALLOW'"], ['always', "policy.restricted ? ('DENY') : 'DENY'"]]);
+});
+
+test('a revision lists each saved example that it changes or drops', () => {
+  const example = (id, code, args = { count: 1, label: null }) => ({ id, initial: {}, actions: [{ id: 'Do', operation: 'items.add', args }], expected: [{ step: 'Do', facts: { code } }] });
+  const saved = [example('Same', 1), example('Result', 1), example('Input', 1), example('Dropped', 1)];
+  const longer = example('Input', 1, { count: 2 });
+  longer.actions.push({ id: 'Then', operation: 'items.close', args: {} });
+  longer.expected.push({ step: 'Then', facts: { code: 3 } });
+  assert.deepEqual(changedExamples(saved, [example('Same', 1, { count: 1 }), example('Result', 2), longer, example('New', 1)]), [
+    { id: 'Result', kept: true, changes: [{ step: 1, part: 'facts', name: 'code', before: 1, after: 2 }] },
+    { id: 'Input', kept: true, changes: [{ step: 1, part: 'args', name: 'count', before: 1, after: 2 },
+      { step: 2, added: true }] },
+    { id: 'Dropped', kept: false, changes: [] },
+  ]);
+  assert.deepEqual(changedExamples([], saved), []);
+  assert.deepEqual(changedExamples([longer], [example('Input', 1, { count: 2 })])[0].changes, [{ step: 2, removed: true }]);
+  // Inside a record, only the value that differs is listed.
+  const [was, is] = [{ to: 'a', at: '1' }, { to: 'a', at: '2' }].map(made => ({ ...example('Made', 1), expected: [{ step: 'Do', facts: { made } }] }));
+  assert.deepEqual(changedExamples([was], [is])[0].changes, [{ step: 1, part: 'facts', name: 'made.at', before: '1', after: '2' }]);
 });
