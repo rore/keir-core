@@ -1,0 +1,56 @@
+---
+id: "checked-authoring-review"
+title: "Show people what a customization really does"
+status: "in-progress"
+priority: "high"
+commitment: "committed"
+milestone: "Author and activate customizations through AI"
+repo: "keir-core"
+---
+
+## Summary
+
+A person approves a customization by reading its description. Today the AI writes that description, and nothing compares it with the program. The [approved design](../../docs/internal/keir-authoring-design.md#7-proof-and-studio) says to derive it from the compiled program and the host's declarations. That part was never built. This item builds it.
+
+Three reviews on 2026-12-23 reached the same conclusion. Two of them were independent.
+
+**Evidence from live sets 2 to 5:**
+
+- No activated program gave a wrong real result. All six failed cases were wrong or unsupported statements. Four were saved in the proposal.
+- The AI also writes the examples. In 2 of 6 proposals that can refuse a new task, the refusal could be removed and every example still passed.
+- At 34 of 40 cases passed, a set of ten passes about one time in five. More sets of ten cannot show whether a change helped.
+
+## Decisions
+
+1. **Code describes the program.** Core turns each program and the host's declarations into a structured review: when it runs, its conditions, its action or refusal, and what follows if a step fails. The AI's text stays as a summary, marked as such. A program that cannot be fully described cannot be confirmed.
+2. **The host supplies the words.** Its semantics document gains a label and meaning for each field, what a failed program leaves behind, and what the other side sees when a link does not hold. No renderer knows a host.
+3. **Examples must show the rule working.** Before the proposal is shown, the host runs the examples in isolation. It then runs them against altered copies of the programs: a refusal that never happens, an action that never or always happens, a condition left out, a value left out. An example must notice each one.
+4. **A missing refusal or action blocks the proposal.** The AI gets one chance to add examples. Any other gap is shown to the person as not verified.
+5. **Expected results are fixed before anything runs.** The AI may add examples or correct a program. It may not change an expected result it already gave.
+6. **The decisions stay with the person.** Confirm and check, Approve and Turn on do not change. The early run saves nothing.
+
+## Steps
+
+| Step | Work | Done when |
+| --- | --- | --- |
+| 1. Prototype | Describe the saved proposals of sets 4 and 5 and find the gaps in their examples. No AI calls. | Every program is described or refused. The two unproved refusals are found. A deliberately altered rule reads differently from the original. |
+| 2. Declarations | Add the new facts to the semantics format, Daymark and the inventory host. Leave out relationships that name a hidden operation. Say what counts as having notes. | A test against the real host backs each new fact. |
+| 3. Product | Show the derived review in Studio. Run the example check before the proposal. Show created-task details in Personal examples. Freeze expected results during a repair. | Unit, native and browser checks pass, on both hosts. |
+| 4. Skill | Remove what code now does, and the instruction that a failed write always removes the protection. Keep "I cannot tell" apart from "the application cannot". | The skill is shorter and names no host. |
+| 5. Measurement | Keep a fixed set of retired cases and run each several times. Score behavior, statements in the review, statements in chat and example gaps separately. | A before and after comparison on the same cases. |
+| 6. Acceptance | One fresh set from an independent writer. | See below. |
+
+**Release rule:** no wrong behavior, no unsafe promise and no unproved refusal or action, in any run. Other wrong statements are counted and reported as a rate. The target rate is set from step 5, before step 6 starts.
+
+## Not covered
+
+- Statements in chat can still be wrong. Step 5 measures how often. A second AI pass is considered only then.
+- A program and its examples can share one misunderstanding of the request. Only the person can catch that, which is why the description must be exact.
+- A Team project holds one customization and its events cannot change later. That limit needs its own decision.
+- A later edit can change whether a rule applies. For example, raising a task's priority can make a rule wait for a follow-up that was never created. The review states when each condition is read.
+
+## Progress
+
+- 2026-12-23, step 1 done: all 18 saved proposals of sets 2 to 5 can be described. On the 15 Daymark proposals of sets 4 and 5, 151 altered copies ran without an error. They found both unproved refusals (set 4 case 1, set 5 case 8) and untested conditions or values in seven other proposals.
+- 2026-12-23, steps 2 to 4 done: Core describes programs and makes the altered copies, and both hosts declare the words. Studio shows the derived review. Before a proposal is shown, its examples must pass and must show every refusal and action. The assistant gets one correction and one chance to add examples.
+- Step 5 is next.

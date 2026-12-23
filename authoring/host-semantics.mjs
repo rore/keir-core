@@ -29,7 +29,8 @@ const versions = (value, path) => {
     need(Number.isSafeInteger(item) && item >= 0, `${path}/${index}`, 'a semantic version, or 0 for work saved before versions were recorded');
 };
 
-// Every name a relationship may use: an event, an operation, or one of their input or result fields.
+// Every name a document may use: an event, an operation, or one of their fields. An event has its input fields and what
+// comes with its decision. An operation has its result fields and the arguments a program supplies.
 function published(entries) {
   const events = new Map(), operations = new Map(), names = new Set();
   const add = (id, type, types) => {
@@ -37,10 +38,13 @@ function published(entries) {
     for (const field of Object.keys(types?.[type]?.fields ?? {})) names.add(`${id}.${field}`);
   };
   for (const { entrypoints = {}, capabilities = {}, types } of entries) {
-    for (const [id, event] of Object.entries(entrypoints)) { events.set(id, event); add(id, event.input, types); }
+    for (const [id, event] of Object.entries(entrypoints)) { events.set(id, event); add(id, event.input, types);
+      // Of a result, a person sees only what comes with a decision.
+      if (event.consumer?.kind === 'DECISION') { add(id, event.output, types); names.delete(`${id}.decision`); } }
     for (const [id, operation] of Object.entries(capabilities)) {
       operations.set(id, operation.effect === 'WRITE' || operations.get(id) === true);
       add(id, operation.result, types);
+      for (const [name, { binding }] of Object.entries(operation.parameters ?? {})) if (binding === 'agent') names.add(`${id}.${name}`);
     }
   }
   return { events, operations, names };
@@ -48,7 +52,7 @@ function published(entries) {
 
 function validate(document, entries) {
   const { events, operations, names } = published(entries);
-  closed(document, ['format', 'version', 'compatibleWith', 'incompatibleWith', 'domains', 'events', 'operations', 'relationships', 'limits'], '');
+  closed(document, ['format', 'version', 'compatibleWith', 'incompatibleWith', 'domains', 'events', 'operations', 'fields', 'relationships', 'limits'], '');
   need(document.format === FORMAT, '/format', FORMAT);
   need(Number.isSafeInteger(document.version) && document.version > 0, '/version', 'a positive whole number');
   versions(document.compatibleWith, '/compatibleWith');
@@ -63,20 +67,38 @@ function validate(document, entries) {
   need(record(document.events), '/events', 'an object keyed by event');
   for (const [id, event] of Object.entries(document.events)) {
     need(events.has(id), `/events/${id}`, 'a published event');
-    texts(event, ['when', 'startedBy', 'input', 'result'], `/events/${id}`);
+    texts(event, ['label', 'when', 'startedBy', 'input', 'result', 'failure'], `/events/${id}`);
   }
   need(record(document.operations), '/operations', 'an object keyed by operation');
   for (const [id, operation] of Object.entries(document.operations)) {
     need(operations.has(id), `/operations/${id}`, 'a published operation');
     const write = operations.get(id), { outcomes, ...rest } = record(operation) ? operation : {};
-    closed(operation, ['does', 'appliesTo', ...(write ? ['outcomes'] : [])], `/operations/${id}`);
-    texts(rest, ['does', 'appliesTo'], `/operations/${id}`);
+    closed(operation, ['label', 'does', 'appliesTo', ...(write ? ['outcomes'] : [])], `/operations/${id}`);
+    texts(rest, ['label', 'does', 'appliesTo'], `/operations/${id}`);
     if (write) texts(outcomes, OUTCOMES, `/operations/${id}/outcomes`);
   }
-  for (const [index, relationship] of list(document.relationships, 64, '/relationships')) {
-    const path = `/relationships/${index}`;
-    texts(relationship, ['kind', 'from', 'to', 'fact', 'sameObject', 'condition', 'holds'], path);
+  need(record(document.fields), '/fields', 'an object keyed by event or operation field');
+  for (const [id, field] of Object.entries(document.fields)) {
+    const path = `/fields/${id}`;
+    need(id.includes('.') && names.has(id), path, 'a field of a published event or operation');
+    closed(field, ['label', ...['means', 'values'].filter(name => Object.hasOwn(field ?? {}, name))], path);
+    words(field.label, `${path}/label`);
+    if (Object.hasOwn(field, 'means')) words(field.means, `${path}/means`);
+    if (Object.hasOwn(field, 'values')) {
+      need(record(field.values) && Object.keys(field.values).length > 0, `${path}/values`, 'words for each value');
+      texts(field.values, Object.keys(field.values), `${path}/values`);
+    }
+  }
+  for (const [index, entry] of list(document.relationships, 64, '/relationships')) {
+    const path = `/relationships/${index}`, { during, match, ...relationship } = record(entry) ? entry : {};
+    if (during !== undefined) need(events.has(during), `${path}/during`, 'a published event');
+    if (match !== undefined) {
+      need(record(match) && Object.keys(match).length > 0, `${path}/match`, 'arguments of from, each with the argument of to it must equal');
+      const base = id => [...operations.keys()].find(operation => id === operation || id?.startsWith?.(`${operation}.`));
+      for (const [from, to] of Object.entries(match)) need(names.has(`${base(relationship.from)}.${from}`) && names.has(`${base(relationship.to)}.${to}`), `${path}/match`, 'published arguments of both operations');
+    }
     need(KINDS.includes(relationship.kind), `${path}/kind`, KINDS.join(' or '));
+    texts(relationship, ['kind', 'from', 'to', 'fact', 'sameObject', 'condition', 'holds', ...(relationship?.kind === 'visibility' ? ['otherwise'] : [])], path);
     for (const end of ['from', 'to']) need(names.has(relationship[end]), `${path}/${end}`, 'a published event or operation, or one of its fields');
   }
   for (const [index, limit] of list(document.limits, 64, '/limits')) words(limit, `/limits/${index}`);
@@ -91,7 +113,7 @@ export function readHostSemantics(document, entries) {
     if (!(error instanceof Problem)) throw error;
     return { problem: { path: error.path || '/', expected: error.message } };
   }
-  const undescribed = { events: new Set(), operations: new Set() };
+  const undescribed = { events: new Set(), operations: new Set(), fields: new Set() };
   const keep = (all, described, missing) => Object.fromEntries(Object.entries(all ?? {}).filter(([id]) => {
     if (described && Object.hasOwn(described, id)) return true;
     missing.add(id);
@@ -102,8 +124,14 @@ export function readHostSemantics(document, entries) {
     return { ...entry, entrypoints: keep(entry.entrypoints, covered && document.events, undescribed.events),
       capabilities: keep(entry.capabilities, covered && document.operations, undescribed.operations) };
   }).filter(entry => Object.keys(entry.entrypoints).length > 0);
-  return { semantics: document ?? null, entries: visible,
-    undescribed: { events: [...undescribed.events].sort(), operations: [...undescribed.operations].sort() } };
+  // Facts about something the assistant cannot use would only mislead it.
+  const { events, operations, names } = published(visible), all = published(entries);
+  for (const id of names) if (id.includes('.') && !events.has(id) && !operations.has(id) && !Object.hasOwn(document?.fields ?? {}, id)) undescribed.fields.add(id);
+  const kept = id => !all.names.has(id) || names.has(id);
+  const only = values => Object.fromEntries(Object.entries(values).filter(([id]) => kept(id)));
+  return { semantics: document ? { ...document, events: only(document.events), operations: only(document.operations), fields: only(document.fields),
+    relationships: document.relationships.filter(({ from, to }) => kept(from) && kept(to)) } : null, entries: visible,
+    undescribed: Object.fromEntries(Object.entries(undescribed).map(([kind, ids]) => [kind, [...ids].sort()])) };
 }
 
 // The path of the first program that uses something the catalog leaves out, or null. Takes the candidate programs that readCandidate returns.

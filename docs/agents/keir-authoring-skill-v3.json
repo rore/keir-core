@@ -2,17 +2,22 @@
   "edition": 3,
   "protocol": "keir-authoring-preparation/1",
   "entry": "docs/agents/keir-authoring-skill-v3.md",
-  "bytes": 6580,
-  "sha256": "731b4cb76127275b6c4e7b90e73cb5fed8ca8adf7cd96792066f48d198f6e025",
+  "bytes": 6745,
+  "sha256": "ca8060dfee83ffb1cabfb5d3463074f3d9e4bdaf46f7d74c07c0986733f544e8",
   "tools": {
     "entry": "authoring/prepare-candidate-v3.mjs",
-    "bytes": 17479,
-    "sha256": "f5219c9cfaaf3e4c19e8ef971f03035c05640a4bd2b95fa8428056ecb4b69bed"
+    "bytes": 18336,
+    "sha256": "6ae82bc9c7d1e3359b83141a75bbae451731a5f576aba3a02c075a7be788cd0b"
   },
   "semantics": {
     "entry": "authoring/host-semantics.mjs",
-    "bytes": 7444,
-    "sha256": "49f705000902b12dedc2575aa673201a18eeabbd0afebbc484817ac554d4ded8"
+    "bytes": 10124,
+    "sha256": "5a3ea29a9e24fb1b94f0c1b49bf0bfde6e616e7c2f9eb1d54037bbc5b47dd230"
+  },
+  "review": {
+    "entry": "authoring/review.mjs",
+    "bytes": 24386,
+    "sha256": "171b4f1d713a15645b50ee1267fbf745318e319455b227b0e47420df725f2029"
   },
   "reference": {
     "entry": "docs/specs/language.md",

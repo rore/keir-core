@@ -148,6 +148,29 @@ test('a correction may change only the reported program or case', () => {
   assert.ok(!correctsOnly('/programs/0/source', before, change(value => value.agreement.exclusions.push('Only on Mondays.'))));
 });
 
+test('a correction never changes an expected result that was already given', () => {
+  const before = { candidate: wire() }, change = mutate => {
+    const after = structuredClone(before);
+    mutate(after.candidate);
+    return after;
+  };
+  const facts = change(value => { const [action] = value.cases[0].actions; action.facts = { ...action.facts, extra: 'changed' }; });
+  assert.ok(!correctsOnly('/cases/0/actions/0/args', before, facts));
+  assert.ok(correctsOnly('/candidate/cases/0/actions/0/facts/extra', before, facts));
+  assert.ok(correctsOnly('/cases/0/expected/0/facts', before, facts));
+  assert.ok(!correctsOnly('/cases/0/expected/1/facts', before, facts));
+  assert.ok(!correctsOnly('/cases/0/actions/0/args', before, change(value => { value.cases[0].actions.push(value.cases[0].actions[0]); })));
+  const more = change(value => { value.cases.push({ ...value.cases[0], id: 'another' }); });
+  assert.ok(correctsOnly('/cases', before, more));
+  assert.ok(!correctsOnly('/programs', before, more));
+  assert.ok(!correctsOnly('/cases', { candidate: more.candidate }, before));
+  assert.ok(!correctsOnly('/cases', before, change(value => { value.cases.push(value.cases[0]); value.cases[0] = facts.candidate.cases[0]; })));
+  const sources = change(value => { for (const program of value.programs) program.name = 'other'; });
+  assert.ok(correctsOnly('/programs', before, sources));
+  assert.ok(!correctsOnly('/cases', before, sources));
+  assert.ok(!correctsOnly('/programs', before, change(value => { value.programs[0].entrypoint = 'Check.Other'; })));
+});
+
 test('a program can name only a published model and entrypoint', () => {
   const entries = [{ model: { digest: 'sha256:b' }, entrypoints: { Second: {} } }, { model: { digest: 'sha256:a' }, entrypoints: { First: {}, Second: {} } }];
   const program = value => prepareCandidateTool(isolation, value).parameters.properties.candidate.properties.programs.items.properties;

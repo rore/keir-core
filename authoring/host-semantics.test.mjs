@@ -5,25 +5,29 @@ import { compareSemantics, readHostSemantics, undescribedUse } from './host-sema
 const entries = [
   { model: { digest: 'sha256:a' }, domain: { id: 'example.first', version: '1' },
     types: { In: { kind: 'record', fields: { item: 'Id' } }, Got: { kind: 'record', fields: { flag: 'Boolean' } } },
-    entrypoints: { After: { input: 'In', output: 'Out' } }, capabilities: { 'item.set': { effect: 'WRITE', result: 'Got' }, 'item.get': { effect: 'READ', result: 'Got' } } },
+    entrypoints: { After: { input: 'In', output: 'Out' } }, capabilities: { 'item.set': { effect: 'WRITE', result: 'Got',
+      parameters: { item: { binding: 'agent', type: 'Id' }, actor: { binding: 'host', type: 'Id' } } }, 'item.get': { effect: 'READ', result: 'Got' } } },
   { model: { digest: 'sha256:b' }, domain: { id: 'example.second', version: '3' },
     types: { In: { kind: 'record', fields: { item: 'Id' } }, Got: { kind: 'record', fields: { held: 'Boolean' } } },
     entrypoints: { Before: { input: 'In', output: 'Out' } }, capabilities: { 'hold.get': { effect: 'READ', result: 'Got' } } },
 ];
-const event = { when: 'After it.', startedBy: 'A person.', input: 'The item.', result: 'Nothing else happens.' };
-const read = { does: 'Reads it.', appliesTo: 'The item.' };
+const event = { label: 'After an item is added', failure: 'The item stays.', when: 'After it.', startedBy: 'A person.', input: 'The item.', result: 'Nothing else happens.' };
+const read = { label: 'Read it', does: 'Reads it.', appliesTo: 'The item.' };
 const document = () => ({ format: 'keir-host-semantics/1', version: 3, compatibleWith: [2], incompatibleWith: [1],
   domains: [{ id: 'example.first', version: '1' }, { id: 'example.second', version: '3' }],
   events: { After: { ...event }, Before: { ...event } },
   operations: { 'item.set': { ...read, outcomes: { CONFIRMED: 'It is set.', NONE: 'It is not set.', UNKNOWN: 'It may be set.' } },
     'item.get': { ...read }, 'hold.get': { ...read } },
+  fields: { 'After.item': { label: 'the added item' }, 'Before.item': { label: 'the item' }, 'item.set.item': { label: 'item' },
+    'item.set.flag': { label: 'the flag' }, 'item.get.flag': { label: 'the flag' },
+    'hold.get.held': { label: 'whether the item is held', means: 'An item is held once it is set.', values: { true: 'the item is held', false: 'the item is not held' } } },
   relationships: [{ kind: 'visibility', from: 'item.set', to: 'hold.get.held', fact: 'held is true.', sameObject: 'The item that was set.',
-    condition: 'The write was confirmed.', holds: 'From then on.' }],
+    condition: 'The write was confirmed.', holds: 'From then on.', otherwise: 'The item is not held.', during: 'After' }],
   limits: ['Nothing runs later.'] });
 
 test('a complete document leaves the whole catalog available', () => {
   const result = readHostSemantics(document(), entries);
-  assert.deepEqual(result, { semantics: document(), entries, undescribed: { events: [], operations: [] } });
+  assert.deepEqual(result, { semantics: document(), entries, undescribed: { events: [], operations: [], fields: [] } });
 });
 
 test('undescribed names and uncovered domain versions are left out, and the host is told', () => {
@@ -31,18 +35,36 @@ test('undescribed names and uncovered domain versions are left out, and the host
   delete partial.operations['item.get'];
   delete partial.events.Before;
   const result = readHostSemantics(partial, entries);
-  assert.deepEqual(result.undescribed, { events: ['Before'], operations: ['item.get'] });
+  assert.deepEqual(result.undescribed, { events: ['Before'], operations: ['item.get'], fields: [] });
   assert.deepEqual(result.entries.map(entry => [Object.keys(entry.entrypoints), Object.keys(entry.capabilities)]), [[['After'], ['item.set']]]);
   const uncovered = document();
   uncovered.domains.pop();
-  assert.deepEqual(readHostSemantics(uncovered, entries).undescribed, { events: ['Before'], operations: ['hold.get'] });
+  assert.deepEqual(readHostSemantics(uncovered, entries).undescribed, { events: ['Before'], operations: ['hold.get'], fields: [] });
   assert.deepEqual(readHostSemantics(undefined, entries), { semantics: null, entries: [],
-    undescribed: { events: ['After', 'Before'], operations: ['hold.get', 'item.get', 'item.set'] } });
+    undescribed: { events: ['After', 'Before'], operations: ['hold.get', 'item.get', 'item.set'], fields: [] } });
+});
+
+test('facts about something left out are left out too', () => {
+  const partial = document();
+  delete partial.operations['item.set'];
+  const { semantics, entries: visible } = readHostSemantics(partial, entries);
+  assert.deepEqual(Object.keys(visible[0].capabilities), ['item.get']);
+  assert.deepEqual(semantics.relationships, []);
+  assert.ok(!Object.keys(semantics.fields).some(name => name.startsWith('item.set')));
+  assert.ok(Object.hasOwn(semantics.fields, 'hold.get.held'));
+});
+
+test('a field without words is reported to the host, and the rest stays usable', () => {
+  const partial = document();
+  delete partial.fields['item.set.item'];
+  const result = readHostSemantics(partial, entries);
+  assert.deepEqual(result.undescribed, { events: [], operations: [], fields: ['item.set.item'] });
+  assert.deepEqual(result.entries, entries);
 });
 
 test('a missing relationship is not reported, because no check can know it is missing', () => {
   const result = readHostSemantics({ ...document(), relationships: [] }, entries);
-  assert.deepEqual(result.undescribed, { events: [], operations: [] });
+  assert.deepEqual(result.undescribed, { events: [], operations: [], fields: [] });
 });
 
 test('each malformed part is rejected at its path', () => {
@@ -58,6 +80,13 @@ test('each malformed part is rejected at its path', () => {
     ['/operations/item.set/outcomes', value => { delete value.operations['item.set'].outcomes; }],
     ['/operations/item.set/outcomes/UNKNOWN', value => { delete value.operations['item.set'].outcomes.UNKNOWN; }],
     ['/operations/item.get', value => { value.operations['item.get'].outcomes = {}; }],
+    ['/events/After/failure', value => { delete value.events.After.failure; }],
+    ['/fields/item.set.actor', value => { value.fields['item.set.actor'] = { label: 'actor' }; }],
+    ['/fields/After.item/label', value => { value.fields['After.item'] = {}; }],
+    ['/fields/hold.get.held/values', value => { value.fields['hold.get.held'].values = {}; }],
+    ['/relationships/0/otherwise', value => { delete value.relationships[0].otherwise; }],
+    ['/relationships/0/during', value => { value.relationships[0].during = 'Later'; }],
+    ['/relationships/0/match', value => { value.relationships[0].match = { item: 'item' }; }],
     ['/relationships/0/kind', value => { value.relationships[0].kind = 'other'; }],
     ['/relationships/0/to', value => { value.relationships[0].to = 'hold.get.gone'; }],
     ['/relationships/0/fact', value => { delete value.relationships[0].fact; }],

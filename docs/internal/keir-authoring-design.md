@@ -133,11 +133,13 @@ The agent chooses the logic. Keir tooling constructs well-formed source using th
 
 Return a safe diagnostic containing phase, code, program and field location, declared parameter and expected type when known, permitted correction and whether anything was saved. Preserve first and final rejection categories against the run and dispatch. Keep raw model output, headers, sensitive values and credentials out of diagnostics. Distinguish invalid programs, unsupported requirements, insufficient evidence, provider failure and unknown commit.
 
-Use deterministic validation before another model call. Permit at most one bounded model correction per Send, with the existing journal, cost limit, deadline and cancellation. No chains of special-case retries. Stop on ambiguity, exhausted budget, uncertain delivery or repeated failure. Preserve the discussion and explain what is still possible. A compiler error is the product's problem; do not tell the person to rephrase unchanged requirements.
+Use deterministic validation before another model call. Permit at most one bounded model correction of a program or case per Send, and one addition of examples when they do not show every part of the programs. Both use the existing journal, cost limit, deadline and cancellation. Neither may change an expected result. No chains of special-case retries. Stop on ambiguity, exhausted budget, uncertain delivery or repeated failure. Preserve the discussion and explain what is still possible. A compiler error is the product's problem; do not tell the person to rephrase unchanged requirements.
 
 Use the original operation identity for recovery. On interruption, reload the durable receipt or show what remains unknown. Never replay a paid turn, Confirm or native effect on reload. Preserve unresolved holds and committed work. A stale response cannot overwrite a newer discussion, target or session.
 
 ## 7. Proof and Studio
+
+The derived review and the check that examples cover it are specified in [Show people what a customization really does](../../roadmap/features/checked-authoring-review.md) and [Describe a program](../specs/host-semantics.md#describe-a-program).
 
 Derive the review from the compiled program, exact host contract and saved cases. Let the agent explain it, with links back to the structured facts. Every used event, condition, recipient, effect, timing rule, exception, no-op and relevant failure must be reviewable. If a complete account cannot be produced, block eligibility. Keep raw diagnostics in details.
 

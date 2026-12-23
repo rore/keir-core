@@ -454,6 +454,12 @@ All real results matched in all ten cases, case 8 included. Every proposal passe
 
 **Demo evidence for `51e1ee8`:** 863 unit tests and 354 of 355 browser tests passed. The failing one, "access rejection suspends unresolved recovery without authorizing another add", is intermittent. It failed 1 of 6 repeats on this source and 3 of 24 on `60c8905`, before these changes. Its cause is open.
 
+### Review derived from the program
+
+After set 5, three reviews agreed that the review a person approves must come from the program, not from the assistant. [The plan](../../roadmap/features/checked-authoring-review.md) records the decisions, steps and progress. The user approved it on 2026-12-23. Packet edition 3 changed in place, because it is unreleased.
+
+**Checks:** 26 Core authoring tests pass. The Demo suite passes: 874 unit and 356 browser tests. In the full run, one unit test and two browser tests reached their time limits on a busy machine, because Daymark now runs the examples before it shows a proposal. They passed with longer limits.
+
 ### Cutover obligations found during discovery
 
 | Existing surface | Preserve and verify before removing generation |

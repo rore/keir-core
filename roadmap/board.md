@@ -20,6 +20,7 @@
 - extension-approval-lifecycle
 - host-integration-assistant
 - conversational-authoring
+- checked-authoring-review
 - api-schema-import
 - enrich-followup-expressions
 - guarded-result-dataflow

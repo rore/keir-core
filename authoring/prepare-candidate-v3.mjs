@@ -247,19 +247,27 @@ export function readCandidate(args, isolation) {
   }
 }
 
-// Whether a correction leaves everything outside the reported program or case unchanged. A program also keeps its
-// entrypoint and model, unless that field was reported. The path is one that readCandidate reported, or a host path such as /programs/0/source. Any other path permits no correction.
+const sorted = value => JSON.stringify(value, (_, item) => record(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a < b ? -1 : 1)) : item);
+
+// Whether a correction changes only what it may. An expected result that was already given always stays,
+// unless its own form was the reported problem. The path is one that readCandidate reported, a host path such as
+// /programs/0/source, or one of two whole sections: /programs lets every source change, /cases lets new cases follow the old ones.
+// A program keeps its entrypoint and model, unless that field was reported. Any other path permits no correction.
 export function correctsOnly(path, before, after) {
-  const [, section, index] = /^(?:\/candidate)?\/(programs|cases)\/(\d{1,2})(?:\/|$)/.exec(path) ?? [];
-  if (!section) return false;
-  const rest = args => {
-    const copy = structuredClone(args?.candidate);
-    if (!Array.isArray(copy?.[section]) || copy[section].length <= Number(index)) return null;
-    const { entrypoint, model } = copy[section][index] ?? {};
-    copy[section][index] = section === 'cases' ? null : {
-      ...(!path.endsWith(`/${index}/entrypoint`) && { entrypoint }), ...(!path.endsWith(`/${index}/model`) && { model }) };
-    return JSON.stringify(copy, (_, value) => record(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : 1)) : value);
-  };
-  const first = rest(before);
-  return first !== null && first === rest(after);
+  const [, section, index] = /^(?:\/candidate)?\/(programs|cases)(?:\/(\d{1,2})(?:\/|$)|$)/.exec(path) ?? [];
+  const first = structuredClone(before?.candidate), second = structuredClone(after?.candidate);
+  if (!section || !Array.isArray(first?.[section]) || !Array.isArray(second?.[section])) return false;
+  if (index === undefined && section === 'cases') {
+    if (second.cases.length <= first.cases.length) return false;
+    second.cases.length = first.cases.length;
+  } else {
+    if (index !== undefined && first[section].length <= Number(index)) return false;
+    const step = /\/(?:actions|expected)\/(\d{1,2})\/facts(?:\/|$)/.exec(path)?.[1];
+    const keep = ({ entrypoint, model, id, actions } = {}) => section === 'programs' ? {
+      ...(!path.endsWith(`/${index}/entrypoint`) && { entrypoint }), ...(!path.endsWith(`/${index}/model`) && { model }) }
+      : { ...(!path.endsWith(`/${index}/id`) && { id }), facts: Array.isArray(actions) && !path.endsWith(`/${index}/actions`)
+        ? actions.map((action, at) => at === Number(step ?? -1) ? null : action?.facts ?? null) : null };
+    for (const copy of [first, second]) copy[section] = copy[section].map((item, at) => index === undefined || at === Number(index) ? keep(item ?? undefined) : item);
+  }
+  return sorted(first) === sorted(second);
 }

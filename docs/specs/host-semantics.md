@@ -16,12 +16,20 @@ The host supplies one JSON object for the current scope, with every condition al
 | `version` | A positive whole number for the guarantees described here. Raise it when a guarantee changes. Keep it when only the wording changes. |
 | `compatibleWith`, `incompatibleWith` | Earlier versions whose saved programs still get, or no longer get, the guarantees they were written for. Use `0` for programs saved before versions were recorded. |
 | `domains` | The `{id, version}` of each model the document covers. |
-| `events` | For each event: `when` it runs, what it is `startedBy`, what the `input` identifies, and what the host does with the `result`. |
-| `operations` | For each operation: what it `does` and which object it `appliesTo`. |
+| `events` | For each event: a `label`, `when` it runs, what it is `startedBy`, what the `input` identifies, what the host does with the `result`, and what is left behind when the program itself fails (`failure`). |
+| `operations` | For each operation: a `label`, what it `does` and which object it `appliesTo`. |
+| `fields` | The words for each field, keyed like `policy.get.restricted`. See below. |
 | `relationships` | How one part shows up in another. See below. |
 | `limits` | Other facts that restrict what can be combined. |
 
 A `WRITE` operation also has `outcomes`: the business consequence of each [write receipt](runtime.md), `CONFIRMED`, `NONE` and `UNKNOWN`. A `CONFIRMED` write stays even if the program fails afterwards.
+
+Labels and field words are read by people, because [the review of a program](#describe-a-program) is built from them. Each entry in `fields` has a `label`. Two parts are optional:
+
+- `means`: what the name doesn't say, such as that notes with only spaces count as no notes.
+- `values`: the words for each value. A Boolean used as a condition needs both, such as `{"true": "the lot is held", "false": "the lot is not held"}`.
+
+Describe the input fields of each event, what comes with a decision, the arguments a program supplies, and the result fields of each operation. In the words for a result, `{title}` stands for the value the program supplied as `title`.
 
 Each relationship has these fields:
 
@@ -33,14 +41,30 @@ Each relationship has these fields:
 | `sameObject` | How the objects on both sides correspond. |
 | `condition` | What must be true for it to hold. |
 | `holds` | From when, and until when. |
+| `otherwise` | Only for `visibility`, and required there: what the reading side finds when the write did not happen. |
+| `during` | Optional. The one event whose program can make this link. |
+| `match` | Optional. Pairs of arguments that must be equal, such as `{"title": "title"}`. |
+
+To tie a link to one argument, name it in `from`. For example, `tasks.create.parentTaskId` applies only when a program supplies that argument.
 
 ## Check it
 
-`readHostSemantics(document, entries)` in the [preparation packet](../agents/authoring-companion.md#stage-the-edition-3-preparation-packet) checks the document against the current catalog. It rejects unknown names and missing fields. It also returns the catalog an assistant may use, and lists what it left out because nobody described it. Show that list to the host's developers. `undescribedUse(programs, entries)` finds a program that uses something left out.
+`readHostSemantics(document, entries)` in the [preparation packet](../agents/authoring-companion.md#stage-the-edition-3-preparation-packet) checks the document against the current catalog. It rejects unknown names and missing fields. It also returns the catalog an assistant may use, without the facts about anything it left out, and lists what nobody described. Show that list to the host's developers. `undescribedUse(programs, entries)` finds a program that uses something left out.
 
 The check cannot find a false statement or a missing relationship. Test each relationship against the real host, including its failure case.
 
 An undeclared guarantee is unknown. The assistant must name the gap instead of promising the behavior.
+
+## Describe a program
+
+An assistant's own summary of a program can be wrong. [`review.mjs`](../../authoring/review.mjs) in the same packet describes the program from its source and this document instead. Neither the assistant nor the host writes that text. Both functions take an optional `names`, such as `{"UserId": {"u7": "Sam"}}`, to show a name instead of an exact ID.
+
+- `reviewPrograms(programs, entries, semantics)` returns one rule per program: when it acts or refuses, the values it sets and leaves unset, what follows when a step fails, and what the other programs then find. If any part can't be described exactly, it returns a `problem` instead. Don't let a person confirm such a program.
+- `alteredPrograms(programs, entries, semantics)` returns copies that each differ in one way: a refusal or action that never or always happens, or a condition, value or rejection handler that is left out. Run the examples against each copy. If every example still passes, no example shows that part of the rule.
+
+Treat an unnoticed `never` as a missing example, and don't offer the proposal. Show the person the other unnoticed parts as not verified. A copy that doesn't compile tells you nothing.
+
+The review describes one run of each program. It can't tell whether the program is what the person wanted.
 
 ## When the meaning changes
 
