@@ -13,9 +13,9 @@ An AI assistant turns the request into an extension, written in the Keir languag
 
 Keir's compiler checks the extension against the application's model. Only an extension that compiles can go further.
 
-![Daymark's proposal: the agreed behavior, what stays outside it, and a Confirm and check button.](images/daymark-walkthrough/01-proposal.png)
+![Daymark shows the ready tag condition, the expected results and a Confirm and check button.](images/daymark-walkthrough/01-proposal.png)
 
-*The application presents the proposed behavior in terms the user can review.*
+Under **What it does**, the user checks that the rule applies only to tasks tagged **ready**. **Confirm and check** saves the draft and tests the examples.
 
 ## 2. The application tests it
 
@@ -36,9 +36,11 @@ When a matching task is completed, the application calls the Keir runtime with t
 
 No AI request is made while it runs.
 
-![The completed task shows that it created Follow up, which is now in the task list.](images/daymark-walkthrough/04-runtime.png)
+![The completed task Confirm venue shows Created “Follow up” and an Open task button.](images/daymark-walkthrough/04-runtime.png)
 
-*Follow up is an ordinary saved task that the user can open and edit.*
+Choose **Open task** to see and edit the new task.
+
+*These [Daymark screenshots](images/daymark-walkthrough/README.md) use fictional data and a scripted assistant reply. Daymark ran the checks and created the follow-up.*
 
 ## Next
 
