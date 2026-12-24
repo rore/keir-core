@@ -54,10 +54,32 @@ The [full authoring replacement](../../docs/internal/demo-authoring-rewrite.md) 
 
 The [Studio journey and verification plan](../../docs/internal/daymark-studio-journey-and-verification.md) defines the user steps and exit tests.
 
-[Set 6](../../.agent-workflow/tasks/keir-authoring-rewrite.md#live-acceptance-set-6-target-met) met its recorded target on an earlier build. The [checked authoring review](checked-authoring-review.md) tracks the offline corrections that followed, including restoring the two-request cap and preserving cases during correction. Final combined review, live acceptance and verification of the designated preview remain open.
+[Set 6](../../.agent-workflow/tasks/keir-authoring-rewrite.md#live-acceptance-set-6-target-met) met its recorded target on an earlier build. The subsequent [checked authoring corrections](checked-authoring-review.md#progress) passed independent offline review and CI and are published on both `main` branches. The designated preview was not updated. Live acceptance of the published build and verification of the designated preview remain open.
 
 1. **Verify the configured Personal workflow.** Exercise generated examples for same-project completion on the designated build, including a material revision, native match and near miss, and the same saved examples at both widths. Keep confirmation, approval and activation separate, and expectations independent of the executable.
 2. **Check catalog coverage and the shared experience.** Verify common behavior in both scopes and track remaining visual and interaction issues. If a supported unfamiliar rule still requires a custom checker or prompt, bring that gap to architecture review. Explain capability limits and get consent before narrowing.
+
+### Walkthrough fix list
+
+The implementer's walkthrough on [Demo `0933729`](https://github.com/rore/keir-demo-app/commit/093372924c26fd624f591035ba73187cf20fe918) passed the Personal and Team creation and revision scenarios, including the equipment-loan workflow. Creating a new Team automation after turning off an existing rule failed. The table records the original findings.
+
+**Independent live retest:** A reviewer used live authoring on unpublished Demo source `c89ba342` with Core `ed391ca` at 390 and 1440 px. Personal and Team creation, material revisions, and native Tasks behavior passed. The reviewer also verified restart, retention of the original rule for prior tasks, and creation of a different Team rule in the same project after turning off the previous rule.
+
+**Integrated on Demo `main`: [`7d00a2a`](https://github.com/rore/keir-demo-app/commit/7d00a2a6473338b29c63f86d704d40ef8debfd21), reviewed tree `b63f4590f3477c0388373fd92ca2bf9c799f4ad7`.** The user authorized integration after reviewing the result summary. Offline replay verified stale offer recovery, normal priority in numbered examples, mobile History and Resume, Personal deletion, emergency revocation, and the display of changed examples. Both browser checks passed for dotted action IDs: one for a task created on save and one for a completion follow-up. Independent replay verified that examples use the observed title when it differs from the expectation and refer to the original step when the title is unknown. The provisional error handler was removed. See the [Walkthrough Work Record](../../.agent-workflow/tasks/daymark-walkthrough-fixes.md#result-review) for the evidence. [Hosted checks](https://github.com/rore/keir-demo-app/actions/runs/51549920069) have started, and designated preview verification remains pending.
+
+**Nonblocking follow-ups:**
+
+- Identically titled unlinked Personal follow-ups look alike in the task list. Each original task still opens its own correct follow-up.
+- After emergency revocation, a Team completion error can stay visible when someone adds a different task. Keep the error with the original task.
+
+| Area | Original walkthrough findings |
+| --- | --- |
+| Rule lifecycle | An inactive Team rule interfered with a new request; the rejection cause is unconfirmed. Turning a rule back on required another AI request. Turning off a Team rule did not explain that existing tasks keep their original rule. |
+| Tasks and rule lists | Stale Personal notifications reported unrelated task creation. The customization list could not express a valid OR condition shown correctly in Studio. Team changes were hard to see in Tasks; similar linked tasks were hard to distinguish. Disabled completion lacked a reason. Tags were hidden and the exact-match filter was confusing. |
+| Studio | Personal rules had generic names and unclear all-project scope. Examples were too long and technical; summaries repeated information and used jargon. Empty history showed actions that went nowhere. Progress and Stop were unclear, and competing Resume actions made recovery harder to follow. |
+| First use and layout | Explain customizations with practical examples. Preserve unsent text on persona switch. Simplify configuration and spending information, place errors near the relevant controls on a phone, and fix alignment. |
+
+**Coverage gaps in the original walkthrough:** Mobile Confirm and check, Approve, and Turn on; Resume; emergency revocation; deletion; member removal; budget exhaustion; and network failures. The retests above add phone-width evidence for creation, revision, restart, History and Resume, Personal deletion, and emergency revocation.
 
 ### Original split and redesign target
 
