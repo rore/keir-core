@@ -84,6 +84,8 @@ jobs:
         env:
           KEIR_SCENARIO_PYTHON: python
         run: ./mvnw -B -ntp -Dmaven.repo.local=.tools/maven/repository -Pcoverage verify
+      - name: Check the batch compiler launcher
+        run: node --test compiler-java/batch/batch.test.mjs
       - name: Install pinned Node dependencies
         run: npm ci --prefix runtime-node --cache .tools/npm-cache --ignore-scripts --no-audit --no-fund
       - name: Node regression and coverage

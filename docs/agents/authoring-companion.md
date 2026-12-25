@@ -52,7 +52,7 @@ The packet contains:
 | [language.md](../specs/language.md) | The language reference that the assistant receives with the instructions. |
 | [prepare-candidate-v3.mjs](../../authoring/prepare-candidate-v3.mjs) | Builds and reads the `prepare_candidate` tool. |
 | [host-semantics.mjs](../../authoring/host-semantics.mjs) | Checks the host's semantics document. |
-| [review.mjs](../../authoring/review.mjs) | [Describes each program](../specs/host-semantics.md#describe-a-program) for the person, and makes the altered copies that test its examples. |
+| [review.mjs](../../authoring/review.mjs) | [Describes each program](../specs/host-semantics.md#describe-a-program) for the person, and [checks what its examples show](../specs/host-semantics.md#check-what-the-examples-show). |
 
 Edition 3 replaces the single text argument of `prepare_candidate` with typed fields built from the host's case declarations. Build the tool with `prepareCandidateTool(isolation, entries, { snapshot, base })` and decode a call with `readCandidate(args, isolation)`. Pass only the entries that `readHostSemantics` returns, so a program can name only a published model and entrypoint. Give the assistant the filtered [semantics document](../specs/host-semantics.md) as `semantics`. Supplying `snapshot` and `base` saves the assistant from copying those identifiers.
 

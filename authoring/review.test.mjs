@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { readHostSemantics } from './host-semantics.mjs';
-import { alteredPrograms, reviewLines, reviewPrograms, changedExamples } from './review.mjs';
+import { alteredPrograms, reviewLines, reviewPrograms, changedExamples, verifyExamples } from './review.mjs';
 
 // The inventory host: its own models and semantics document, with nothing about it in the code under test.
 const read = name => JSON.parse(readFileSync(new URL(`../examples/java-host/lot-verification/${name}.json`, import.meta.url)));
@@ -268,4 +268,117 @@ test('a revision lists each saved example that it changes or drops', () => {
   // Inside a record, only the value that differs is listed.
   const [was, is] = [{ to: 'a', at: '1' }, { to: 'a', at: '2' }].map(made => ({ ...example('Made', 1), expected: [{ step: 'Do', facts: { made } }] }));
   assert.deepEqual(changedExamples([was], [is])[0].changes, [{ step: 1, part: 'facts', name: 'made.at', before: '1', after: '2' }]);
+});
+
+// Two rules and a host that only counts: `seen` lists what ran, and each test says what a copy changes.
+const rules = ['Received', 'BeforeRelease'].map(entrypoint => ({ entrypoint, source: entrypoint }));
+const twoCases = ['One', 'Two'].map(id => ({ id, actions: [{ id: 'Do' }], expected: [{ step: 'Do', facts: { held: true } }] }));
+const copyOf = (kind, index = 0) => ({ kind, rule: rules[index].entrypoint, what: kind, index, program: { ...rules[index], source: `${kind} copy` } });
+const known = (held = true) => ({ outcome: held ? { status: 'PASS' } : { status: 'FAIL', row: 0 }, rows: [{ step: 'Do', state: 'KNOWN', facts: { held } }] });
+const unclear = { outcome: { status: 'INCONCLUSIVE', row: 0 }, rows: [{ step: 'Do', state: 'UNKNOWN' }] };
+const ran = (...entrypoints) => ({ invocations: entrypoints.map(entrypoint => ({ step: 'Do', entrypoint })) });
+async function verify(altered, answer, { cases = twoCases, ...options } = {}) {
+  const seen = [], artifacts = { Received: 'a', BeforeRelease: 'b' };
+  const result = await verifyExamples({ programs: rules, cases, artifacts }, altered, {
+    async run({ programs, artifacts, scenario, altered }) {
+      seen.push(`${altered ? programs.find(({ source }) => source.endsWith('copy')).source : 'original'} ${scenario.id}`);
+      return answer({ programs, artifacts, id: scenario.id, altered });
+    },
+    compile: async copies => copies.map(({ program }) => `artifact of ${program.source}`), check() {}, ...options });
+  return { ...result, seen };
+}
+const gap = (kind, checked, index) => { const { rule, what } = copyOf(kind, index); return { kind, rule, what, checked }; };
+
+test('only a known contradiction shows that an example covers a part', async () => {
+  const copies = [copyOf('condition'), copyOf('never'), copyOf('value')];
+  const detected = await verify(copies, ({ altered, artifacts, id }) => {
+    assert.equal(artifacts.BeforeRelease, 'b');
+    return known(!(altered && artifacts.Received === 'artifact of never copy' && id === 'Two'));
+  });
+  assert.deepEqual([detected.status, detected.gaps], ['PASSED', [gap('condition', true), gap('value', true)]]);
+  const unproved = await verify(copies, () => known());
+  assert.deepEqual([unproved.status, unproved.gaps], ['UNPROVED', copies.map(({ kind }) => gap(kind, true))]);
+  assert.equal((await verify([], () => ({ ...known(), outcome: { status: 'PASS', row: null } }))).status, 'PASSED', 'Java reports a null row.');
+  // An unknown example does not hide a known contradiction in another one, or in another step of the same one.
+  const mixed = await verify([copyOf('never')], ({ altered, id }) => !altered ? known() : id === 'One' ? unclear : known(false));
+  assert.deepEqual([mixed.status, mixed.gaps], ['PASSED', []]);
+  const cases = [{ id: 'One', actions: [{ id: 'Do' }, { id: 'Then' }], expected: ['Do', 'Then'].map(step => ({ step, facts: { held: true } })) }];
+  const pass = { outcome: { status: 'PASS' }, rows: ['Do', 'Then'].map(step => ({ step, state: 'KNOWN', facts: { held: true } })) };
+  const partly = { outcome: { status: 'FAIL', row: 0 }, rows: [{ step: 'Do', state: 'KNOWN', facts: { held: false } }, { step: 'Then', state: 'UNKNOWN' }] };
+  assert.equal((await verify([copyOf('never')], ({ altered }) => altered ? partly : pass, { cases })).status, 'PASSED');
+  assert.deepEqual(await verify([copyOf('never')], () => partly, { cases }), { status: 'UNAVAILABLE', at: 0, seen: ['original One'] });
+});
+
+test('a copy without a usable result proves nothing, and only a missing refusal or action stops the proposal', async () => {
+  const row = known(false).rows[0], unknown = unclear.rows[0];
+  const malformed = [null, {}, { ...known(), rows: [] }, { ...known(false), rows: [{ ...row, step: 'Other' }] }, { ...known(false), rows: [row, row] },
+    { rows: known(false).rows }, { ...known(false), outcome: { status: 'FAIL' } }, { ...known(false), outcome: { status: 'FAIL', row: 1 } }, { ...known(), outcome: { status: 'REJECT' } },
+    { ...unclear, outcome: { status: 'FAIL', row: 0 } }, { ...unclear, outcome: { status: 'PASS' } }, { ...known(false), invocations: null },
+    { ...known(false), ...ran('Unlisted') }, { ...known(false), invocations: [{ step: 'Other', entrypoint: 'Received' }] },
+    // The outcome must be the one that the rows and the fixed facts give.
+    { ...known(false), outcome: { status: 'FAIL', row: '0' } }, { ...known(), outcome: { status: 'FAIL', row: 0 } }, { ...known(false), outcome: { status: 'PASS' } }, { ...unclear, outcome: { status: 'INCONCLUSIVE', row: 1 } },
+    // A row has facts exactly when it is known.
+    ...[{ step: 'Do', state: 'KNOWN' }, { ...row, facts: null }, { ...row, facts: [] }, { ...row, note: '' }, { ...row, state: 'OTHER' }].map(row => ({ ...known(false), rows: [row] })),
+    { ...unclear, rows: [{ ...unknown, facts: { held: false } }] }];
+  const stopped = async (answer, message) => {
+    for (const [kind, status] of [['never', 'UNAVAILABLE'], ['value', 'PASSED']]) {
+      // The second example would detect the copy, but a copy whose check broke is not tried again.
+      const result = await verify([copyOf(kind)], ({ altered, id }) => !altered ? known() : id === 'One' ? answer() : known(false));
+      assert.deepEqual([result.status, result.gaps, result.seen.slice(2)], [status, [gap(kind, false)], [`${kind} copy One`]], message);
+    }
+  };
+  for (const report of malformed) await stopped(() => report, JSON.stringify(report));
+  await stopped(() => { throw new Error('Crashed.'); }, 'An error');
+  const unsure = await verify([copyOf('never')], ({ altered }) => altered ? unclear : known());
+  assert.deepEqual([unsure.status, unsure.gaps, unsure.seen.length], ['UNAVAILABLE', [gap('never', false)], 4]);
+  for (const report of [...malformed, unclear]) assert.deepEqual(await verify([], ({ id }) => id === 'Two' ? report : known()), { status: 'UNAVAILABLE', at: 1, seen: ['original One', 'original Two'] });
+  const copies = [copyOf('value'), copyOf('never')], detects = ({ altered }) => known(!altered);
+  for (const compile of [async () => { throw new Error('No compiler.'); }, async () => null, async () => ['one'], async () => ['one', 'two', 'three']])
+    assert.deepEqual(await verify(copies, detects, { compile }), { status: 'UNAVAILABLE', gaps: [gap('value', false), gap('never', false)], seen: ['original One', 'original Two'] });
+  assert.deepEqual((await verify(copies, detects, { compile: async () => [null, 'artifact'] })).gaps, [gap('value', false)]);
+  assert.equal((await verify(copies, detects, { limitMs: 0 })).status, 'UNAVAILABLE');
+});
+
+test('a result that arrives after the time limit proves nothing, and nothing more is run', async t => {
+  let clock = 0;
+  t.mock.method(performance, 'now', () => clock);
+  for (const [first, late] of [[known(), 'One'], [known(false), 'One'], [known(), 'Two']]) {
+    clock = 0;
+    const result = await verify([copyOf('never'), copyOf('value')], ({ altered, id }) => {
+      if (altered && id === late) clock = 100;
+      return !altered ? known() : id === 'One' ? first : known(false);
+    }, { limitMs: 100, workers: 1 });
+    assert.deepEqual([result.status, result.gaps], ['UNAVAILABLE', [gap('never', false), gap('value', false)]]);
+    assert.deepEqual(result.seen.slice(2), late === 'One' ? ['never copy One'] : ['never copy One', 'never copy Two']);
+  }
+  // A stop is passed on even when it comes too late.
+  clock = 0;
+  const stop = new Error('Stale.');
+  await assert.rejects(verify([copyOf('never')], ({ altered }) => { if (altered) { clock = 100; throw stop; } return known(); }, { limitMs: 100, check(error) { if (error) throw error; } }), stop);
+});
+
+test('failed examples are reported together, before any copy is compiled', async () => {
+  const compile = () => assert.fail('A copy was compiled.');
+  const { status, failures } = await verify([copyOf('never')], () => known(false), { compile });
+  assert.deepEqual([status, failures], ['FAILED', ['One', 'Two'].map(id => ({ id, step: 'Do', expected: { held: true }, observed: { held: false } }))]);
+});
+
+test('an example is skipped only when a record shows that the changed rule did not run', async () => {
+  const copies = [copyOf('value'), copyOf('value', 1)], replayed = async records => (await verify(copies, ({ id, altered }) => ({ ...known(), ...(!altered && records[id]) }))).seen.slice(2).length;
+  assert.equal(await replayed({}), 4, 'Without a record, every example runs.');
+  assert.equal(await replayed({ One: ran('Received'), Two: ran('BeforeRelease') }), 2);
+  assert.equal(await replayed({ One: ran(), Two: ran() }), 0, 'An empty record shows that nothing ran.');
+  assert.equal(await replayed({ One: ran() }), 2);
+  // Skipping everything still leaves the part unproved.
+  assert.equal((await verify([copyOf('never')], () => ({ ...known(), ...ran() }))).status, 'UNPROVED');
+});
+
+test('the host can stop at any point, and other errors are only missing results', async () => {
+  const stop = new Error('Stale.'), copies = [copyOf('never')];
+  const check = error => { if (error === stop) throw error; };
+  await assert.rejects(verify(copies, () => { throw stop; }, { check }), stop);
+  await assert.rejects(verify(copies, ({ altered }) => { if (altered) throw stop; return known(); }, { check }), stop);
+  await assert.rejects(verify(copies, () => known(), { check, compile: async () => { throw stop; } }), stop);
+  await assert.rejects(verify(copies, () => known(), { check() { throw stop; } }), stop);
+  assert.equal((await verify(copies, ({ altered }) => { if (altered) throw new Error('Crashed.'); return known(); }, { check })).status, 'UNAVAILABLE');
 });

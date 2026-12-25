@@ -63,14 +63,53 @@ Earlier readers reject an unknown field. Upgrade the packet before publishing `r
 An assistant's own summary of a program can be wrong. [`review.mjs`](../../authoring/review.mjs) in the same packet describes the program from its source and this document instead. Neither the assistant nor the host writes that text. Both functions take an optional `names`, such as `{"UserId": {"u7": "Sam"}}`, to show a name instead of an exact ID.
 
 - `reviewPrograms(programs, entries, semantics)` returns one rule per program: when it acts or refuses, the values it sets and leaves unset, what follows when a step fails, and what the other programs then find. If any part can't be described exactly, it returns a `problem` instead. Don't let a person confirm such a program.
-- `alteredPrograms(programs, entries, semantics)` returns copies that each differ in one way: a refusal or action that never or always happens, or a condition, value or rejection handler that is left out. Run the examples against each copy. If every example still passes, no example shows that part of the rule.
+- `alteredPrograms(programs, entries, semantics)` returns copies that each differ in one way: a refusal or action that never or always happens, or a condition, value or rejection handler that is left out. If every example still passes on a copy, no example shows that part of the rule.
+- `verifyExamples({ programs, cases, artifacts }, altered, host)` [runs the examples](#check-what-the-examples-show) on the originals and on each copy, and decides whether the proposal can be offered.
 - `changedExamples(saved, cases)` lists saved examples that changed or disappeared. Compare ordered actions, including their IDs and references, inputs and expected results. An omitted value differs from an explicit `null`. Show the list in the host's words before the person confirms. New examples are not listed.
 
 Apply the [decision contract](pre-operation-decisions.md#decision-contract) when describing a handler. A business rejection blocks the operation even when the handler returns `ALLOW`. Only a completed decision can allow the host's own checks to continue.
 
-First require the originals to pass. An example detects a change only when it gives a known result that contradicts its fixed expectation. Compilation failure, timeout and unknown observations provide no such evidence. Every `never` copy needs a demonstrated difference before the host can offer the proposal. For `always`, `condition`, `value` and `handler`, show each remaining gap. Distinguish examples that all passed on the copy from a check that could not finish.
-
 The review describes one run of each program. It can't tell whether the program is what the person wanted.
+
+## Check what the examples show
+
+`verifyExamples` first requires every original example to pass. Then it runs them on the altered copies. An example detects a change only when it gives a known result that contradicts its fixed expectation. A compilation failure, a timeout, a malformed report or an unknown observation proves nothing.
+
+```js
+const verdict = await verifyExamples({ programs, cases, artifacts }, alteredPrograms(programs, entries, semantics), {
+  async run({ programs, artifacts, scenario, altered }) {
+    // Fix what must run, and what it must show, before anything runs.
+    const { initial, actions, expected } = scenario, bundle = admit(programs, artifacts);
+    const fixed = { bundleDigest: bundle.bundleDigest, caseDigest: digest(scenario), rows: expected };
+    // The observer gets the case identity, but not the expected rows. It returns the identities of what it really ran.
+    const { bundleDigest, caseDigest, rows, invocations } = await observe(bundle, { initial, actions, caseDigest: fixed.caseDigest });
+    return { outcome: compareMiniApp(fixed, { bundleDigest, caseDigest, rows }), rows, invocations };
+  },
+  compile: (copies, expires) => compileTogether(copies, expires),
+  check(error) { if (error ? isStop(error) : cancelled()) throw error ?? new Error('Stopped.'); },
+});
+```
+
+The host keeps its authority. It resolves the trusted definitions, compiles, admits each set of artifacts, runs each example in isolation, and compares the rows with [`compareMiniApp`](mini-app.md#compare-a-fixed-case) or its Java equivalent. Compute the expected bundle and case identities yourself before the run. Never copy them from the observation, and never pass `expected` to the code that runs the example.
+
+| Callback | Contract |
+| --- | --- |
+| `run` | Returns `outcome`, the `rows` that were compared and `invocations`. The outcome must be the one that these rows and the expected facts give. Otherwise the report is malformed. `invocations` lists `{step, entrypoint}` for every rule that ran, and is empty when none did. Leave it out if nothing records this. Then every example runs on every copy. |
+| `compile` | Returns one artifact for each copy, in order, or `null` for a copy that did not compile. `expires` is on the `performance.now()` clock. The [batch launcher](../../compiler-java/README.md#compile-several-sources-in-one-process) compiles all copies in one process. If the call fails, no copy counts as tested. |
+| `check` | Called before each copy, and with the error when `run` or `compile` fails. Throw to stop, for example after a cancellation. If it returns, the error only means that this result is missing. |
+
+An error or a malformed report ends the check of that copy, so no later example can count for it. After a valid unknown result, a later example can still detect the copy.
+
+The copies share a budget of 60 seconds, including compilation. When it runs out, no other example starts and a late result is dropped. Up to three copies run at once. Change these with `limitMs` and `workers`. The host bounds a single run.
+
+| `status` | Meaning for the host |
+| --- | --- |
+| `FAILED` | `failures` lists each example that gave another known result. Don't offer the proposal. |
+| `UNAVAILABLE` | The original example at index `at` gave no usable result. Without `at`, a `never` copy could not be tested. Don't offer the proposal. |
+| `UNPROVED` | Every example still passes when an action or a refusal never happens. Don't offer the proposal. |
+| `PASSED` | The proposal can be offered. Show each of the `gaps`. |
+
+A gap has the `kind`, `rule` and `what` of its copy. `checked` is `true` when every example passed on the copy, so another example can close the gap. It is `false` when the check could not finish.
 
 ## When the meaning changes
 

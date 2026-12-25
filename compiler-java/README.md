@@ -32,6 +32,24 @@ The compiler returns artifact bytes and their SHA-256 on success, or an ordered 
 
 Packaging also creates `target/keir-compiler-java-0.1.0-SNAPSHOT-cli.jar` with its dependencies. The CLI takes the source and DCM paths in that order. On success the compiler writes canonical artifact bytes to stdout. On failure it writes safe JSON diagnostics to stderr and returns nonzero. Input reads stop at the raw-byte ceiling. A host launching the CLI must bound output, wall time and concurrency, terminate and reap the process on cancellation, and preserve stdout as bytes.
 
+## Compile several sources in one process
+
+Starting Java takes far longer than compiling one source. To compile many, such as the [altered copies](../docs/specs/host-semantics.md#describe-a-program) of a proposal, use the [batch launcher](batch/dev/keir/compiler/batch/BatchCli.java). It calls the unchanged compiler once for each source, so every artifact has the same bytes as from the CLI.
+
+Build it against the compiler JAR your host pins:
+
+```sh
+node compiler-java/batch/build.mjs keir-compiler-java-0.5.0-cli.jar keir-compiler-batch.jar
+```
+
+The same JDK build always produces the same bytes. Pin them next to the compiler. The launcher isn't part of a release package yet.
+
+Run `dev.keir.compiler.batch.BatchCli` with both JARs on the class path and one input file. The class comment gives the binary format. Each source gets an artifact, a code and path that explain the rejection, or a failure without details. A rejected source doesn't affect the others.
+
+Use the output only when the process exits with 0 and it holds exactly one result per source, followed by the count. Otherwise discard all of it. The host bounds time and output as for the CLI. One batch takes at most 8,192 sources, 48 MiB of input and 64 MiB of output, with the usual limits for each document.
+
+To test the launcher against a built compiler: `node --test compiler-java/batch/batch.test.mjs`.
+
 <a id="implementation-reference-for-earlier-examples"></a>
 
 [Build the original read and simulated-write artifacts](../docs/internal/implementation-reference.md#original-compiler-examples).
