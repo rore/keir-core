@@ -107,6 +107,10 @@ Leave time for this. If the operation must end by `D` and you need `R` for your 
 
 [Exact rules for decisions](specs/pre-operation-decisions.md#host-invocation-and-consistency-obligations)
 
+## Several extensions as one unit
+
+One request can need extensions at several moments, such as "create a check" and later "block until the check is done". [Mini-apps](mini-apps.md#look-inside) shows how to load, test and turn on such a set together.
+
 <a id="example-node-host"></a>
 <a id="use-the-same-artifact-in-java"></a>
 ## Example hosts

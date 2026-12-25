@@ -40,11 +40,12 @@ No AI request is made while it runs.
 
 Choose **Open task** to see and edit the new task.
 
-*These [Daymark screenshots](images/daymark-walkthrough/README.md) use fictional data and a scripted assistant reply. Daymark ran the checks and created the follow-up.*
+*These [Daymark screenshots](images/daymark-walkthrough/README.md) show a real session with a real AI reply. Only the people and the tasks are made up.*
 
 ## Next
 
 - [Run and change a small extension](quickstart.md).
+- [See how several extensions work together](mini-apps.md) as a mini-app.
 - [See what extensions can express](customizations.md).
 - [Look inside Keir](inside-keir.md): the model, the language, the compiler and the runtime.
 - [Embed Keir](embedding.md) to connect your own data and operations.

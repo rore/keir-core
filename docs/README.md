@@ -6,6 +6,7 @@ The pages are in four levels. Start at the top, and go deeper when you need more
 
 - [What Keir is and how it works](../README.md)
 - [Guided tour](guided-tour.md): follow a request until it's a running extension
+- [Mini-apps](mini-apps.md): several extensions that work together, with a walkthrough
 - [Keir rules by example](customizations.md): what extensions can express
 
 ## 2. Build with Keir
@@ -33,7 +34,7 @@ The [Keir specification](specs/README.md) is the complete technical reference.
 | What happens during execution, failure or timeout? | [Runtime](specs/runtime.md) |
 | How does an application call Keir? | [Java and Node.js API](specs/host-model-binding.md) |
 | How does an extension check an operation before it's saved? | [Pre-operation decisions](specs/pre-operation-decisions.md) |
-| How do several extensions work together as one mini-app? | [Mini-app contract](specs/mini-app.md) |
+| How do several extensions work together as one mini-app? | [Mini-app contract](specs/mini-app.md). Start with [Mini-apps](mini-apps.md) |
 | How are example results checked? | [Simulation protocol](specs/single-effect.md#ordered-simulation-protocol-and-acceptance) |
 | What do the files look like? | [JSON schemas](../schemas/) |
 

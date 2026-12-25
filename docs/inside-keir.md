@@ -136,6 +136,8 @@ If the extension never asked for a write, there is no record.
 | **If it fails** | The app doesn't save | The original save stays |
 | **Example** | Require notes | Create a follow-up |
 
+Some requests need both kinds, or several moments. Then the app can treat a set of extensions as one unit. See [Mini-apps](mini-apps.md).
+
 **Reference:** [Decisions before saving](specs/pre-operation-decisions.md)
 
 ## What the app provides

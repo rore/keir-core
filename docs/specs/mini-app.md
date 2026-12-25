@@ -1,5 +1,7 @@
 # Mini-app contract
 
+This page has the exact rules. For an introduction with an example, read [Mini-apps](../mini-apps.md).
+
 A mini-app pins independently compiled Keir programs to several host hooks. A host can admit those programs as a unit and compare an ordered set of native observations with independent expectations. For example, the [JVM inventory fixture](../../examples/java-host/README.md#run-the-two-hook-inventory-fixture) checks that receiving a lot marks it for inspection and that the mark prevents release of the same lot.
 
 ## Package entry points
