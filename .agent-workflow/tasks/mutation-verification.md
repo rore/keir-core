@@ -94,4 +94,8 @@ Verification adequacy: The reviewer matched the Core module and manifest to the 
 
 ## Integration
 
-The user authorized integration on 25 December 2026. The [owning feature](../../roadmap/features/checked-authoring-review.md#progress) records the result and remains open for its other work. Core supplies the launcher source and the pinned packet. Demo records the Core commit in `vendor/compiler-batch-provenance.json` and selects the matching packet by digest. This change includes no release or preview update.
+The user authorized integration on 25 December 2026. Both commits were verified on `main`: [Core `48d7054`](https://github.com/rore/keir-core/commit/48d7054448aa68f958598ee0b016416a7587c52c) and [Demo `eceb45d`](https://github.com/rore/keir-demo-app/commit/eceb45db8a24a23bad880faa2b12689e983a95dc). Demo's only change since review was to record the verified launcher status and Core revision in `vendor/compiler-batch-provenance.json`. The source digest matched that revision. The packet selector resolved it independently.
+
+The hosted [Core contract checks](https://github.com/rore/keir-core/actions/runs/51782318783) passed on Linux with Temurin 21, including the batch launcher, Java and Node regression suites and cross-runtime comparisons. The [Demo checks](https://github.com/rore/keir-demo-app/actions/runs/51782504896) passed, including the build, Node tests, pinned Core packet and browser tests.
+
+**Closed on 25 December 2026.** Both steps are complete. The [owning feature](../../roadmap/features/checked-authoring-review.md#progress) remains open for its other work. This integration did not publish a release.
