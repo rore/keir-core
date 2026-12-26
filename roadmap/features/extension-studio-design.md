@@ -10,6 +10,8 @@ repo: "keir-demo-app"
 
 ## Summary
 
+**Studio release polish.** [Daymark `076123e`](https://github.com/rore/keir-demo-app/commit/076123ec9cbc16e8da80e17bfd5828ea1ca9a72e) resolves eight Personal and Team presentation findings and fixes the short-window test timing without weakening its checks. The [polish review](../../.agent-workflow/tasks/studio-release-polish.md#result-review) and [readiness review](../../.agent-workflow/tasks/studio-rule-readiness.md#result-review) record the independent approvals. The backed local demo update follows hosted verification of this exact revision.
+
 **Studio layout refresh.** [Daymark `0e31d5f`](https://github.com/rore/keir-demo-app/commit/0e31d5fb70f89778874af99b083e45d8b52a9fa5) makes Conversation and Rule easier to find in Personal and Team. A late reply leaves open evidence in place and read-only. After a lost activation response, Studio shows uncertainty until it can verify what's in use. Confirmation, approval and activation remain separate. The [Work Record](../../.agent-workflow/tasks/studio-layout.md#result-review) records the independent technical and UX approvals and the targeted checks. The preview was not updated with this delivery.
 
 **Task edit validation.** [Daymark `dda63f4`](https://github.com/rore/keir-demo-app/commit/dda63f434bc93370d880f36c936e9afef7c52b3f) keeps the save error visible and focused, including on phones and in short windows. The [Work Record](../../.agent-workflow/tasks/task-edit-validation.md#result-review) records the independent review, keyboard recovery checks and preserved input. The local demo update follows hosted verification of the combined revision.
