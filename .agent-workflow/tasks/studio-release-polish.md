@@ -81,8 +81,10 @@ Agent technical review: **GO for integration.** All eight findings are addressed
 
 Reviewed revision: combined patch SHA-256 `218aca26d7422c014993b66d13942eff2290a27a58ef33e0e37f7c5d9c758b64` on Daymark `dda63f4`.
 
-Verification adequacy: The architect matched the working diff and all three patch digests. The active-proof link is hidden only when the visible proof matches the verified selection and approval; other paths remain available. Team recovery preserves the single activation write and read-only check, and an independent failed reread after turning a rule off still showed an unverified state. Review also confirmed restore paging, genuine unread replies, wording, focus and narrow layouts. Hosted verification remains due on the exact release revision.
+Verification adequacy: The architect matched the working diff and all three patch digests. The active-proof link is hidden only when the visible proof matches the verified selection and approval; other paths remain available. Team recovery preserves the single activation write and read-only check, and an independent failed reread after turning a rule off still showed an unverified state. Review also confirmed restore paging, genuine unread replies, wording, focus and narrow layouts.
 
 ## Integration
 
-[Daymark `076123e`](https://github.com/rore/keir-demo-app/commit/076123ec9cbc16e8da80e17bfd5828ea1ca9a72e) combines the exact reviewed polish and readiness patches. The designated local demo remains on its previous build until hosted verification passes.
+[Daymark `076123e`](https://github.com/rore/keir-demo-app/commit/076123ec9cbc16e8da80e17bfd5828ea1ca9a72e) combines the exact reviewed polish and readiness patches. [Hosted verification](https://github.com/rore/keir-demo-app/actions/runs/51968887265) passed on that commit. An isolated Team journey also prepared, checked and replaced a rule using the pinned Core `5538135` packet and scripted replies.
+
+The authorized local update serves the exact built assets at the usual URL. The backup passed SQLite integrity and foreign-key checks. All 38 tables, the schema at version 25, and Assistant settings were unchanged after startup and readback. All three demo accounts could read projects, saved customizations and Assistant setup. The previous build, `71404f6`, was rehearsed as a rollback on a copy of the schema 25 database. No paid authoring calls were made; this verifies the Studio release, not broader live-provider qualification.
