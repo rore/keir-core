@@ -178,7 +178,8 @@ function wording(semantics, names = {}) {
   const literal = (node, other) => typeof node.value !== 'string' ? value(node)
     : other?.field && Object.hasOwn(field(other.field).values ?? {}, node.value) ? field(other.field).values[node.value] : named(node.type ?? other?.type, node.value);
   // {title} in the host's words stands for the value the program supplied to that operation.
-  const fill = (text, { field: id, args }) => text.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (_, name) => {
+  const fill = (text, { field: id, args }, item) => text.replace(/\{(#item|[A-Za-z][A-Za-z0-9]*)\}/g, (match, name) => {
+    if (name === '#item') return item ?? match;
     need(args && Object.hasOwn(args, name), '', `a value for ${name} in the description of ${id}`);
     return value(args[name]);
   });
@@ -213,8 +214,12 @@ function wording(semantics, names = {}) {
       return fill(values.true, node);
     }
     if (node.not?.field) { condition(node.not); return fill(field(node.not.field).values.false, node.not); }
-    if (node.op === 'in') return `${literal(node.args[0])} is one of ${value(node.args[1])}`;
-    if (node.not?.op === 'in') return `${literal(node.not.args[0])} is not one of ${value(node.not.args[1])}`;
+    if (node.op === 'in' || node.not?.op === 'in') {
+      const [member, list] = (node.not ?? node).args, item = side(member, list);
+      const contains = list.field && field(list.field).contains;
+      return contains ? fill(contains[!node.not], list, item)
+        : `${part(list)} ${node.not ? 'do not include' : 'include'} ${item}`;
+    }
     if (node.call === 'has') return `${value(node.args[0])} is set`;
     if (node.not?.call === 'has') return `${value(node.not.args[0])} is not set`;
     if (compared[node.op]) {
@@ -434,7 +439,7 @@ export function alteredPrograms(programs, entries, semantics, names) {
 // - {status: 'UNAVAILABLE', at}: example `at` gave no usable result. Without `at`, a `never` copy could not be tested.
 // - {status: 'UNPROVED', gaps}: every example also passes when an action or a refusal never happens.
 // - {status: 'PASSED', gaps}: the proposal can be offered, with its gaps shown.
-// A gap is {kind, rule, what, checked}. `checked` is true when every example passed on the copy, and false when nobody can tell.
+// A gap is {kind, rule, what, checked}, plus copyId if supplied. `checked` is true when every example passed on the copy, and false when nobody can tell.
 //
 // The host supplies:
 // - run({programs, artifacts, scenario, altered}): runs one example in isolation and returns {outcome, rows, invocations}.
@@ -486,7 +491,8 @@ export async function verifyExamples({ programs, cases, artifacts }, altered, { 
       results[at] = await examine(copy, compiled[at]);
     }
   }));
-  const gaps = altered.flatMap(({ kind, rule, what }, at) => results[at] === true ? [] : [{ kind, rule, what, checked: results[at] === false }]);
+  const gaps = altered.flatMap(({ kind, rule, what, copyId }, at) => results[at] === true ? []
+    : [{ kind, rule, what, checked: results[at] === false, ...(copyId !== undefined && { copyId }) }]);
   const unproved = gaps.filter(({ kind }) => kind === 'never');
   return { status: unproved.some(({ checked }) => !checked) ? 'UNAVAILABLE' : unproved.length ? 'UNPROVED' : 'PASSED', gaps };
 }

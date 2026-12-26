@@ -24,10 +24,13 @@ The host supplies one JSON object for the current scope, with every condition al
 
 A `WRITE` operation also has `outcomes`: the business consequence of each [write receipt](runtime.md), `CONFIRMED`, `NONE` and `UNKNOWN`. A `CONFIRMED` write stays even if the program fails afterwards.
 
-Labels and field words are read by people, because [the review of a program](#describe-a-program) is built from them. Each entry in `fields` has a `label`. Two parts are optional:
+Labels and field words are read by people, because [the review of a program](#describe-a-program) is built from them. Each entry in `fields` has a `label`. Three parts are optional:
 
 - `means`: what the name doesn't say, such as that notes with only spaces count as no notes. Don't say here how one step affects another. That belongs in `relationships`, so that a missing relationship stays visible.
 - `values`: the words for each value. A Boolean used as a condition needs both, such as `{"true": "the lot is held", "false": "the lot is not held"}`.
+- `contains`: phrases for membership, such as `{"true": "the lot is marked {#item}", "false": "the lot is not marked {#item}"}`. The field must be a list in every model that declares it. Supply both phrases, each with exactly one `{#item}`. Use a plural label for the default wording: “the lot's labels include …” or “the lot's labels do not include …”.
+
+The review inserts the member once, using `values` for a known choice or quoting a text literal. In an operation result, `{item}` still names an argument. Inserted text is never expanded again. Update the reader before publishing `contains` because older readers reject unknown fields.
 
 Describe the input fields of each event, what comes with a decision, the arguments a program supplies, and the result fields of each operation. In the words for a result, `{title}` stands for the value the program supplied as `title`.
 
@@ -109,7 +112,7 @@ The copies share a budget of 60 seconds, including compilation. When it runs out
 | `UNPROVED` | Every example still passes when an action or a refusal never happens. Don't offer the proposal. |
 | `PASSED` | The proposal can be offered. Show each of the `gaps`. |
 
-A gap has the `kind`, `rule` and `what` of its copy. `checked` is `true` when every example passed on the copy, so another example can close the gap. It is `false` when the check could not finish.
+A gap has the `kind`, `rule` and `what` of its copy. If the host supplies a `copyId` on a copy, the gap includes it too. Use a distinct ID for each copy when matching gaps across checks of the same programs. Two copies can have the same wording. `checked` is `true` when every example passed on the copy, so another example can close the gap. It is `false` when the check could not finish.
 
 ## When the meaning changes
 

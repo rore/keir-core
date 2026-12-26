@@ -11,13 +11,13 @@
   },
   "semantics": {
     "entry": "authoring/host-semantics.mjs",
-    "bytes": 10866,
-    "sha256": "e130596f2d026f5122eed54f262256165ee4fd41dbc3aa05e5fd0af9c88f7993"
+    "bytes": 11551,
+    "sha256": "aab03c45116b01644c6451953abe88087302b00d2f8e0042aed2e1fd1e836a9c"
   },
   "review": {
     "entry": "authoring/review.mjs",
-    "bytes": 36590,
-    "sha256": "6eff91aff39d9230621dae7e8d35b5c80bac68c8955233ad364080555fb0ade0"
+    "bytes": 36872,
+    "sha256": "f8db57541473d0fdfaba36d67ee7555899c7455f62c2901e8b88b92602dc8fb5"
   },
   "reference": {
     "entry": "docs/specs/language.md",

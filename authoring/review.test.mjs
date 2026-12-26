@@ -20,7 +20,7 @@ const review = (...programs) => reviewPrograms(programs, lots.entries, lots.sema
 test('a review says when each rule acts, what it does and what follows when it does not', () => {
   assert.equal(reviewLines(review(mark(), hold())).join('\n'), `After a lot is received
   Started by: A person receiving a lot. A lot can be received once.
-  Mark the lot, when: “customs” is one of the lot's labels and “cleared” is not one of the lot's labels
+  Mark the lot, when: the lot's labels include “customs” and the lot's labels do not include “cleared”
     lot: the received lot; time: the time the lot was received
     If this does not happen: The lot stays in stock without a mark. The receipt is not undone.
     If this is unclear: The lot is in stock, and it may or may not be marked.
@@ -37,6 +37,21 @@ Before a lot is released
 test('a link is stated only when the other rule reads it', () => {
   assert.deepEqual(review(mark()).rules[0].actions[0].later, []);
   assert.equal(review(mark(), hold()).rules[0].actions[0].later.length, 1);
+});
+
+test('membership names and operation arguments are filled once, including in example gaps', () => {
+  const entries = structuredClone(lots.entries), semantics = structuredClone(lots.semantics);
+  const entry = entries.find(item => item.model.digest === 'receive');
+  entry.capabilities['labels.get'] = { effect: 'READ', result: 'Intake', parameters: { item: { type: 'String', binding: 'agent' } } };
+  semantics.operations['labels.get'] = { label: 'Read labels' };
+  semantics.fields['labels.get.labels'] = { label: 'labels', values: { a: 'first' },
+    contains: { true: '{item} has {#item}', false: '{item} lacks {#item}' } };
+  const source = JSON.parse(mark("'a' in found.labels && !('{item}' in found.labels)").source);
+  source.steps.unshift({ id: 'found', call: 'labels.get', args: { item: { literal: '{#item}' } } });
+  const programs = [{ ...mark(), source: JSON.stringify(source) }];
+  const expected = ['“{#item}” has first', '“{#item}” lacks “{item}”'];
+  assert.deepEqual(reviewPrograms(programs, entries, semantics).rules[0].actions[0].when, { all: expected });
+  assert.deepEqual(alteredPrograms(programs, entries, semantics).filter(c => c.kind === 'condition').map(c => c.what), expected);
 });
 
 // Two events that share their operations. The host declares what a change made in one of them means for a later read.
@@ -123,15 +138,15 @@ test('a changed rule reads differently', () => {
 test('nested choices and grouped conditions keep their meaning', () => {
   const when = cel => review(mark(cel)).rules[0].actions[0].when;
   assert.deepEqual(when("('a' in input.labels || 'b' in input.labels) && 'c' in input.labels"),
-    { all: [{ any: ['“a” is one of the lot\'s labels', '“b” is one of the lot\'s labels'] }, '“c” is one of the lot\'s labels'] });
+    { all: [{ any: ["the lot's labels include “a”", "the lot's labels include “b”"] }, "the lot's labels include “c”"] });
   assert.deepEqual(when("!('a' in input.labels && 'b' in input.labels)"),
-    { any: ['“a” is not one of the lot\'s labels', '“b” is not one of the lot\'s labels'] });
-  assert.deepEqual(when("'a' in input.labels ? 'b' in input.labels : false"), { all: ['“a” is one of the lot\'s labels', '“b” is one of the lot\'s labels'] });
-  assert.equal(when("'it\\'s ? DENY' in input.labels"), '“it\'s ? DENY” is one of the lot\'s labels');
+    { any: ["the lot's labels do not include “a”", "the lot's labels do not include “b”"] });
+  assert.deepEqual(when("'a' in input.labels ? 'b' in input.labels : false"), { all: ["the lot's labels include “a”", "the lot's labels include “b”"] });
+  assert.equal(when("'it\\'s ? DENY' in input.labels"), "the lot's labels include “it's ? DENY”");
 });
 
 test('a condition that repeats inside its own opposite is said once', () => {
-  const when = cel => review(mark(cel)).rules[0].actions[0].when, [a, b] = ['a', 'b'].map(name => `“${name}” is one of the lot's labels`);
+  const when = cel => review(mark(cel)).rules[0].actions[0].when, [a, b] = ['a', 'b'].map(name => `the lot's labels include “${name}”`);
   assert.deepEqual(when("'a' in input.labels && !('a' in input.labels && !('b' in input.labels))"), { all: [a, b] });
   assert.deepEqual(when("'a' in input.labels || (!('a' in input.labels) && 'b' in input.labels)"), { any: [a, b] });
   assert.equal(when("'a' in input.labels && ('a' in input.labels || 'b' in input.labels)"), a);
@@ -148,8 +163,13 @@ test('a shorter condition always means the same as the source', () => {
     if (kind === 2) return [`(${left[0]} || ${right[0]})`, labels => left[1](labels) || right[1](labels)];
     return [`!${left[0]}`, labels => !left[1](labels)];
   };
-  const holds = (when, labels) => when.all ? when.all.every(part => holds(part, labels)) : when.any ? when.any.some(part => holds(part, labels))
-    : when === 'always' ? true : when === 'never' ? false : labels.includes(when[1]) !== when.includes('is not');
+  const holds = (when, labels) => {
+    if (when.all) return when.all.every(part => holds(part, labels));
+    if (when.any) return when.any.some(part => holds(part, labels));
+    if (when === 'always' || when === 'never') return when === 'always';
+    const [, negative, label] = /^the lot's labels (do not )?include “([abc])”$/.exec(when);
+    return labels.includes(label) !== !!negative;
+  };
   for (let count = 0; count < 3000; count++) {
     const [cel, truth] = build(4), when = review(mark(cel)).rules[0].actions[0].when;
     for (let bits = 0; bits < 8; bits++) {
@@ -171,7 +191,7 @@ test('what cannot be described exactly is a problem, not a guess', () => {
 test('altered copies cover every action, refusal, condition and supplied value', () => {
   const list = (...programs) => alteredPrograms(programs, lots.entries, lots.semantics).map(({ kind, index, what }) => [kind, index, what]);
   assert.deepEqual(list(mark(), hold()), [
-    ['condition', 0, "“customs” is one of the lot's labels"], ['condition', 0, "“cleared” is not one of the lot's labels"],
+    ['condition', 0, "the lot's labels include “customs”"], ['condition', 0, "the lot's labels do not include “cleared”"],
     ['never', 0, 'Mark the lot'], ['always', 0, 'Mark the lot'],
     ['never', 1, 'Refuse: the lot is held'], ['always', 1, 'Allow: the lot is not held']]);
   const [first] = alteredPrograms([mark()], lots.entries, lots.semantics);
@@ -205,7 +225,7 @@ test('a condition has the same copies whether it has a name or is written in pla
   const args = condition => program('receive', 'LotReceived', [{ id: 'marked', call: 'lot.mark', args: binds({ lot: `${condition} ? input.lot : input.lot`, at: 'input.receivedAt' }) }],
     { status: `${condition} ? 'DONE' : 'NONE'` });
   assert.deepEqual(list(args("'a' in input.labels && 'b' in input.labels")).filter(([kind]) => kind === 'condition').map(([, what]) => what),
-    ["“a” is one of the lot's labels", "“b” is one of the lot's labels"]);
+    ["the lot's labels include “a”", "the lot's labels include “b”"]);
   assert.deepEqual(alteredPrograms([mark(), program('receive', 'LotReceived', [{ id: 'told', let: bind("'a' in input.labels && 'b' in input.labels") },
     { id: 'marked', call: 'lot.mark', args: binds({ lot: 'input.lot', at: 'input.receivedAt' }) }], { status: "told ? 'DONE' : 'NONE'" })], lots.entries, lots.semantics)
     .filter(({ kind, index }) => index === 1 && kind === 'condition'), []);
@@ -288,6 +308,11 @@ async function verify(altered, answer, { cases = twoCases, ...options } = {}) {
   return { ...result, seen };
 }
 const gap = (kind, checked, index) => { const { rule, what } = copyOf(kind, index); return { kind, rule, what, checked }; };
+
+test('a gap retains the host copy ID even when it is zero', async () => {
+  const { gaps } = await verify([{ ...copyOf('condition'), copyId: 0 }], () => known());
+  assert.deepEqual(gaps, [{ ...gap('condition', true), copyId: 0 }]);
+});
 
 test('only a known contradiction shows that an example covers a part', async () => {
   const copies = [copyOf('condition'), copyOf('never'), copyOf('value')];

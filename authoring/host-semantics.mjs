@@ -32,10 +32,14 @@ const versions = (value, path) => {
 // Every name a document may use: an event, an operation, or one of their fields. An event has its input fields and what
 // comes with its decision. An operation has its result fields and the arguments a program supplies.
 function published(entries) {
-  const events = new Map(), operations = new Map(), names = new Set();
+  const events = new Map(), operations = new Map(), names = new Set(), listFields = new Map();
+  const field = (id, declaration, types) => {
+    names.add(id);
+    listFields.set(id, listFields.get(id) !== false && types?.[declaration.type ?? declaration]?.kind === 'list');
+  };
   const add = (id, type, types) => {
     names.add(id);
-    for (const field of Object.keys(types?.[type]?.fields ?? {})) names.add(`${id}.${field}`);
+    for (const [name, declaration] of Object.entries(types?.[type]?.fields ?? {})) field(`${id}.${name}`, declaration, types);
   };
   for (const { entrypoints = {}, capabilities = {}, types } of entries) {
     for (const [id, event] of Object.entries(entrypoints)) { events.set(id, event); add(id, event.input, types);
@@ -44,14 +48,14 @@ function published(entries) {
     for (const [id, operation] of Object.entries(capabilities)) {
       operations.set(id, operation.effect === 'WRITE' || operations.get(id) === true);
       add(id, operation.result, types);
-      for (const [name, { binding }] of Object.entries(operation.parameters ?? {})) if (binding === 'agent') names.add(`${id}.${name}`);
+      for (const [name, parameter] of Object.entries(operation.parameters ?? {})) if (parameter.binding === 'agent') field(`${id}.${name}`, parameter, types);
     }
   }
-  return { events, operations, names };
+  return { events, operations, names, listFields };
 }
 
 function validate(document, entries) {
-  const { events, operations, names } = published(entries);
+  const { events, operations, names, listFields } = published(entries);
   closed(document, ['format', 'version', 'compatibleWith', 'incompatibleWith', 'domains', 'events', 'operations', 'fields', 'relationships', 'limits'], '');
   need(document.format === FORMAT, '/format', FORMAT);
   need(Number.isSafeInteger(document.version) && document.version > 0, '/version', 'a positive whole number');
@@ -81,12 +85,18 @@ function validate(document, entries) {
   for (const [id, field] of Object.entries(document.fields)) {
     const path = `/fields/${id}`;
     need(id.includes('.') && names.has(id), path, 'a field of a published event or operation');
-    closed(field, ['label', ...['means', 'values'].filter(name => Object.hasOwn(field ?? {}, name))], path);
+    closed(field, ['label', ...['means', 'values', 'contains'].filter(name => Object.hasOwn(field ?? {}, name))], path);
     words(field.label, `${path}/label`);
     if (Object.hasOwn(field, 'means')) words(field.means, `${path}/means`);
     if (Object.hasOwn(field, 'values')) {
       need(record(field.values) && Object.keys(field.values).length > 0, `${path}/values`, 'words for each value');
       texts(field.values, Object.keys(field.values), `${path}/values`);
+    }
+    if (Object.hasOwn(field, 'contains')) {
+      need(listFields.get(id), `${path}/contains`, 'a list field in every model that declares it');
+      texts(field.contains, ['true', 'false'], `${path}/contains`);
+      for (const [key, phrase] of Object.entries(field.contains))
+        need(phrase.split('{#item}').length === 2, `${path}/contains/${key}`, 'exactly one {#item}');
     }
   }
   for (const [index, entry] of list(document.relationships, 64, '/relationships')) {

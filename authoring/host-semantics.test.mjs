@@ -30,6 +30,25 @@ test('a complete document leaves the whole catalog available', () => {
   assert.deepEqual(result, { semantics: document(), entries, undescribed: { events: [], operations: [], fields: [] } });
 });
 
+test('membership phrases need a list and one item in each direction', () => {
+  const doc = document(), catalog = structuredClone(entries);
+  const contains = { true: 'includes {#item}', false: 'excludes {#item}' };
+  doc.fields['After.item'] = { label: 'choices', values: { a: 'first' }, contains };
+  const problem = () => readHostSemantics(doc, catalog).problem?.path;
+  assert.equal(problem(), '/fields/After.item/contains');
+  catalog[0].types.Choices = { kind: 'list', element: 'String', maxItems: 3 };
+  catalog[0].types.In.fields.item = { type: 'Choices' };
+  assert.equal(problem(), undefined);
+  for (const invalid of [{ true: contains.true }, { ...contains, other: 'extra' }, { ...contains, false: '{item}' },
+    { ...contains, true: '{#item} {#item}' }, null]) {
+    doc.fields['After.item'].contains = invalid;
+    assert.match(problem(), /^\/fields\/After.item\/contains/);
+  }
+  doc.fields['After.item'].contains = contains;
+  catalog[1].entrypoints.After = { input: 'In' };
+  assert.equal(problem(), '/fields/After.item/contains');
+});
+
 test('undescribed names and uncovered domain versions are left out, and the host is told', () => {
   const partial = document();
   delete partial.operations['item.get'];
