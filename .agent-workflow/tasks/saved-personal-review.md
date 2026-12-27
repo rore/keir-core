@@ -38,7 +38,7 @@
 
 **Approvals:** Approved by user 2026-12-27: "don't ask me for approvals. i approved driving this feature set, meaning i approved everything concerning it"
 
-**State:** Ready to implement
+**State:** Blocked
 <!-- agent-workflow:end -->
 
 ## Plan review
@@ -88,3 +88,7 @@ The superseding unpublished SDK from `4da4e6a` (SHA-256 `d91ca04586104a614bf9ae5
 The second independent reviewer confirmed the precedence issue on `56665c3`, including the first pair of a four-section chain. They also found that Studio did not show which labels were attached to individual section IDs, and a runtime upgrade would invalidate a Live review's pin. The SDK exposes label and ID together in revision review, keeps the visibility condition in the wording, and adds the four-section check. Daymark owns the corresponding Studio rendering and stable definition pin.
 
 The unpublished SDK from `731e5b9` passed both installed smokes. It rejects missing first-pair overlap in a four-section rule and shows deliberately swapped labels next to their exact section IDs in the checked rule. SDK archive SHA-256: `fd0fb08048f0e6d9639e8e5308096527e5e4d6ab2a57b08de77caaf0af9f13c8`; edition-4 pin: `sha256:fc680ec0c1dcb135011c014f66ea39a6fe22f500423965d8d96cdc981ed050ed`. This supersedes all earlier SDK candidates. Daymark's project-resolution check on the earlier SDK already rejected invented IDs and passed both retained diagnostics. Daymark is combining that correction with the presentation and definition-pin follow-ups on the new archive for the focused result review.
+
+The [corrected Daymark checkpoint](https://github.com/rore/keir-demo-app/commit/6b83ba3b29591d046fab95b92a6f31fec1cb6001) passed its build, 17 focused Node checks and both isolated browser cases on the qualified SDK archive. This is the exact tree under focused independent re-review. It tests project-name resolution from provider-visible context, rejection of invented IDs, the exact label-to-ID mapping in expected and observed examples, and readback with compatible runtime metadata. The earlier candidate remains recoverable. Integration and a persistent isolated demo are pending.
+
+Focused re-review confirmed exact section labels, the stable runtime pin and scoped project lookup. Two findings block integration: negated predicates and branching in a selected clause could hide an untested overlap; and project renames could leave the saved rule's wording and decision token stale. The SDK checks both outcomes of the later predicate while the earlier choice wins and rejects unsupported nested choices. Daymark is correcting the display and decision freshness without changing the stored project ID, revision or evidence.

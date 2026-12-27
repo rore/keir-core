@@ -26,6 +26,15 @@ function choiceTestBefore(source, end, expected) {
   if (from !== undefined && matchesChoiceTest(text, expected)) return { from, to: question, text };
 }
 
+function requireOrderedChoices(tree, path) {
+  // Visibility may wrap the ordered choices with an empty result when hidden.
+  let choice = tree.no?.value === '' && tree.yes?.if ? tree.yes : tree;
+  while (choice.if) {
+    need(!choice.yes.if, path, 'ordered choices: first ? "a" : second ? "b" : "c"');
+    choice = choice.no;
+  }
+}
+
 export function reviewEvaluationPrograms(programs, entries, semantics, names, view) {
   const base = reviewPrograms(programs, entries, semantics, names);
   if (base.problem) return base;
@@ -91,7 +100,9 @@ export function alteredEvaluationPrograms(programs, entries, semantics, names) {
     const conditions = (binding, put, path) => {
       if (!binding.cel) return;
       const parts = [], ends = [];
-      dependencies(parse(binding.cel, parts, ends));
+      const tree = parse(binding.cel, parts, ends);
+      requireOrderedChoices(tree, path);
+      dependencies(tree);
       for (const { from, to, neutral, node } of parts)
         add(flat(words.describe(resolve(node, scope))), copy => put(copy, changedExpression(binding, from, to, neutral)));
       // Two adjacent choices can both match. Use the parser's branch paths
@@ -110,9 +121,12 @@ export function alteredEvaluationPrograms(programs, entries, semantics, names) {
         need(head && tail, path, 'adjacent choices with a separate Boolean binding for each condition');
         const earlier = flat(words.describe(resolve(first.path.at(-1), scope)));
         const later = flat(words.describe(resolve(second.path.at(-1), scope)));
-        // Give the later branch priority only when both tests match.
-        add(`Which result takes precedence: ${earlier} or ${later}`, copy =>
-          put(copy, changedExpression(binding, head.from, head.to, `(${head.text}) && !(${tail.text}) `)));
+        // Check both sides of the later test under the earlier choice. The
+        // later test may be phrased as either a match or a near miss.
+        for (const test of [`!(${tail.text})`, `(${tail.text})`]) {
+          add(`Which result takes precedence: ${earlier} or ${later}`, copy =>
+            put(copy, changedExpression(binding, head.from, head.to, `(${head.text}) && ${test} `)));
+        }
       }
     };
     for (const [name, binding] of Object.entries(original.return.record)) {

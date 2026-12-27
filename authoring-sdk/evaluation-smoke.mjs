@@ -83,9 +83,15 @@ const provider = {
     const { currentContext: { base, snapshot }, currentUserMessage } = JSON.parse(request.input);
     const inline = currentUserMessage.startsWith('inline');
     const four = currentUserMessage.startsWith('four');
-    const selection = currentUserMessage === 'reverse' ? 'second ? "second" : first ? "first" : "other"'
-      : inline ? 'input.first == true ? ("first") : (!(!input.second) ? "second" : "other")'
-        : 'first ? "first" : second ? "second" : ' + (four ? 'third ? "third" : "other"' : '"other"');
+    const selections = {
+      reverse: 'second ? "second" : first ? "first" : "other"',
+      negated: 'first ? "first" : !second ? "other" : "second"',
+      'nested-first': '!input.first ? (input.second ? "second" : "other") : "first"',
+      'nested-branch': 'first ? (third ? "third" : "first") : second ? "second" : "other"',
+    };
+    const selection = selections[currentUserMessage.replace(/-no-overlap$/, '')]
+      ?? (inline ? 'input.first == true ? ("first") : (!(!input.second) ? "second" : "other")'
+        : 'first ? "first" : second ? "second" : ' + (four ? 'third ? "third" : "other"' : '"other"'));
     // The four-section case covers the last pair. Omitting "Both" leaves
     // only the first pair untested, which the old check silently accepted.
     const examples = four ? [...suite,
@@ -141,7 +147,8 @@ async function command(action, text) {
   try { state = await authoring.command(session, request); }
   catch (error) { state = await authoring.read(session); throw error; }
 }
-for (const text of ['incomplete', 'reverse', 'no-overlap', 'inline-no-overlap', 'four-no-overlap']) {
+for (const text of ['incomplete', 'reverse', 'no-overlap', 'inline-no-overlap', 'four-no-overlap',
+  'negated-no-overlap', 'nested-first-no-overlap', 'nested-branch-no-overlap']) {
   await command('send', text).catch(error => { assert.ok(error.code); });
   assert.equal(state.proposal, undefined);
 }
@@ -149,6 +156,8 @@ missingInvocation = true;
 await command('send', 'classify').catch(error => { assert.ok(error.code); });
 assert.equal(state.proposal, undefined);
 missingInvocation = false;
+await command('send', 'negated');
+assert.equal(state.proposal.source.view.sections.length, 3);
 await command('send', 'four');
 assert.equal(state.proposal.source.view.sections.length, 4);
 await command('send', 'inline');
