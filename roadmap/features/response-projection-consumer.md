@@ -1,7 +1,7 @@
 ---
 id: "response-projection-consumer"
 title: "Saved reviews, editable rules and controlled actions on existing records"
-status: "queued"
+status: "in-progress"
 priority: "low"
 commitment: "committed"
 milestone: "Extend host behavior safely"
@@ -49,4 +49,4 @@ Continue through all six checkpoints. Each needs working software, a repeatable 
 
 **Design input:** [Response transformation, sections 6.5 and 13D](../../docs/internal/design-baseline/public/host-integration-and-hook-contracts-v0.5.md); [Focus-list example, section 4C](../../docs/internal/design-baseline/public/task-management-poc.md).
 
-Queued for assignment. Live provider qualification, publication and changes to real data or the running demo require their usual authorization; they do not gate the six offline implementation checkpoints.
+Milestone 1 is in contract and demo design review. Follow the [Work Record](../../.agent-workflow/tasks/saved-personal-review.md) for the first saved Personal review. Live provider qualification, publication and changes to real data or the running demo require their usual authorization; they do not gate the six offline implementation checkpoints.
