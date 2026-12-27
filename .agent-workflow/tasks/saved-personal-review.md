@@ -27,24 +27,26 @@
 
 **Material assumptions:** Use existing nominal identity slots and closed model records for the first review. Admit no capabilities in the Daymark review model. Settings editing, dynamic groups, portable text matching, simulated effects and Apply once remain in their later milestones.
 
-**Plan:** Review the proposed `REQUEST / ON_READ / EVALUATION` lifecycle, explicit zero-write enforcement and package compatibility first. Establish fresh invocation identity, deadline and fail-closed typed readback. Then verify two rules through one generic SDK review path and one Daymark Personal review path using the fixture in the technical brief. Build the Daymark journey on the real compiler and runtime before expanding.
+**Plan:** Add `REQUEST / ON_READ / EVALUATION` to DCM `/4` only. Reuse the existing compiler/runtime zero-write checks, prepare/invoke APIs and outcome. Verify compatibility before SDK and Daymark adopt the packages. Extend generic review and mutation checks to exact evaluation outputs, then wire one Daymark Personal review page to Studio preview and normal Tasks. See Plan review for the contract and interaction details.
 
 **Verification plan:** Shared Java/Node cases cover the same artifacts, bounded declared reads, invalid mixed lifecycle, guarded-write rejection, malformed inputs and outcomes, missing authorization and expiry. Examples catch wrong visibility, dropped exclusion and reversed precedence. In Daymark, one account authors a revision that reverses which section wins for a task missing both tags and a date, while both sections stay populated. The task moves only after activation. Verify distinct reviews through the same integration, scoped records, no writes during preview or read, reload, desktop/mobile and failure without disrupting Tasks.
 
-**Plan review:** Independent technical and applicable human plan reviews pending.
+**Plan review:** Agent technical review: architect approved the contract direction and verification on Core `79b999e`; designer reviewed the Daymark journey on `0705877`. See Plan review below. Human approval of the contract plan is pending.
 
 **Approvals:** Owner authorized starting the six milestones, with a working Daymark demo for each. Contract-level plan review, paid provider checks, package release and changes to the running demo follow their applicable approvals.
 
 **State:** Blocked
 <!-- agent-workflow:end -->
 
-The public lifecycle and compatibility contract needs technical review before schema changes. Align the first Daymark journey in parallel on disposable data.
+## Plan review
 
-## Contract proposal for review
+The architect confirmed that the existing invocation APIs and effect ceiling are sufficient. The designer recommended one Personal review page reachable from Tasks or Studio. The plan below adopts those findings. The installed Core 0.5.2 Node runtime accepts the retained event model and rejects the new lifecycle tuple.
 
 - Use `REQUEST / ON_READ / EVALUATION` with the existing protected invocation: `event.id` is a fresh per-item request ID, `event.source` is the authorized record's host-defined identity, and `requestKey` remains an opaque host key. The host authorizes both enumeration and result disclosure. Core validates the input, typed identity, deadline and output, and enforces declared READ limits and zero possible writes at compilation, preparation and dispatch.
 - Reuse the closed record and runtime outcome. Only a validated, on-time `COMPLETED` result with empty effects is usable. Denied, invalid, expired and cancelled runs cannot become hidden rows. Use a single prepared handle per pinned revision with fresh contexts, one authorized snapshot and an overall cap/deadline. Daymark starts without any capability calls.
-- Keep source, lowered artifact, model fingerprint, descriptor and invocation shapes where possible. Review whether a versioned additive DCM extension with an exact new producer pin suffices or needs a distinct format/profile. Keep the earlier compiler, runtimes, archived approval bytes and preparation packet unchanged. Qualify old and new packages explicitly.
+- Keep source `/3`, artifact and scenario `/4`, and descriptor recipe `/3`. Give DCM `/4` its own entrypoint schema branch so the new lifecycle does not widen `/3`. Keep the compiler contract pin `0.5.0` only if existing accepted inputs still produce identical bytes. Pin evaluation support to the exact new package builds, model and consumer. Prove the old compiler and both old runtimes reject the new model, even when targeting a sibling hook. Keep previously published bytes and approvals unchanged. Return to review if those compatibility checks require a wider format or producer change.
 - The SDK uses host declarations to describe returned fields and verify independently fixed expected outputs; it does not import Daymark's task predicates, labels or data. Daymark supplies the section order, authorized record projection, checked draft preview, per-person selection and Tasks renderer. Show and test the user-authored precedence change before broader grouping, editable settings or any effect milestones.
 
 For the precedence check, the draft moves the task missing both fields from **Missing tags** to **Missing due date**. Untagged dated and tagged undated tasks stay in their own sections, so both sections remain populated. Check the draft and preview that exact movement while Tasks still uses Live; approve and turn on separately, then reopen Tasks and verify the movement. Keep the second account's unrelated review unchanged.
+
+From Tasks, open **Personal review** across the user's authorized Personal projects and default to Live. Studio's **Preview draft** opens the same page at the exact checked draft. Back restores the originating Tasks or Studio view. Keep Proposal, Draft and Live distinct; never substitute Live results for a missing draft. Show section, task, project and the reason the rule placed it there. Distinguish an empty collection, all hidden, an incomplete scan and unavailable results. Keep ordinary Tasks usable. Verify both widths, keyboard navigation, reload and stale-version readback.
