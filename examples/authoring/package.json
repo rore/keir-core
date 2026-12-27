@@ -1,0 +1,10 @@
+{
+  "name": "keir-authoring-example",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.14.1" },
+  "dependencies": {
+    "@keir/authoring": "file:keir-authoring-0.1.1.tgz",
+    "@keir/runtime-node": "file:keir-runtime-node-0.5.2.tgz"
+  }
+}

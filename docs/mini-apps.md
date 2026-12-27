@@ -57,6 +57,8 @@ The camera loan is only an example. In an inventory system, one extension could 
 
 This half shows what a developer needs to support mini-apps. You should know how a single extension works first. See [Inside Keir](inside-keir.md).
 
+In a Node.js application, the [authoring SDK](../authoring-sdk/README.md) does the compiling, loading, comparing and approving described here. You still declare how the parts connect, run the examples and call each extension at its moment.
+
 ### Each extension is compiled separately
 
 There is no special "mini-app language". Each part is an ordinary extension with its own source and its own model. This is the one that blocks the loan, as the assistant wrote it, shown here as YAML:

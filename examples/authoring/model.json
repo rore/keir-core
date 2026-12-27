@@ -1,0 +1,37 @@
+{
+  "format": "keir-dcm/4",
+  "domain": { "id": "example.bookings", "version": "1" },
+  "hostKey": { "source": "requestKey", "type": "example.RequestKey/1" },
+  "types": {
+    "AttemptId": { "kind": "nominal", "base": "String" },
+    "ScopeId": { "kind": "nominal", "base": "String" },
+    "UserId": { "kind": "nominal", "base": "String" },
+    "RoomId": { "kind": "nominal", "base": "String" },
+    "Decision": { "kind": "enum", "values": ["ALLOW", "DENY"] },
+    "Booking": { "kind": "record", "fields": { "roomId": "RoomId", "guests": "Integer" } },
+    "Room": { "kind": "record", "fields": { "allowsGuests": "Boolean", "seats": "Integer" } },
+    "Result": { "kind": "record", "fields": { "decision": "Decision", "message": "String" } }
+  },
+  "capabilities": {
+    "rooms.get": {
+      "effect": "READ",
+      "version": "1",
+      "parameters": {
+        "actorId": { "type": "UserId", "binding": "host" },
+        "roomId": { "type": "RoomId", "binding": "agent" }
+      },
+      "result": "Room",
+      "errors": ["ROOM_NOT_FOUND"]
+    }
+  },
+  "entrypoints": {
+    "BeforeBooking": {
+      "trigger": "REQUEST",
+      "placement": "BEFORE_COMMIT",
+      "input": "Booking",
+      "output": "Result",
+      "event": { "idType": "AttemptId", "sourceType": "ScopeId" },
+      "consumer": { "id": "example.booking.decision", "kind": "DECISION", "version": "1" }
+    }
+  }
+}

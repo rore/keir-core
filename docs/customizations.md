@@ -91,7 +91,7 @@ Result: 184.95
 
 ## From a sketch to a running extension
 
-The app's assistant can help draft the extension. Keir compiles it against the app's declared capabilities. The app supplies example inputs and simulated service responses for review, records approval and controls activation. Keir then runs the compiled version through the app's services without another AI request. 
+The app's assistant can help draft the extension. Keir compiles it against the app's declared capabilities. The app supplies example inputs and simulated service responses for review, records approval and controls activation. Keir then runs the compiled version through the app's services without another AI request.
 
 Before-save decisions are read-only. An extension responding after an event may contain at most one call that can change data. The app still enforces permissions and current business facts when saving, and checks uncertain outcomes before retrying.
 

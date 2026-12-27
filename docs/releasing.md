@@ -15,7 +15,7 @@
 
 Publish `@keir/authoring` under `authoring-sdk-v<version>` with its own tarball and `SHA256SUMS`, even when Core also changes. Keep Core as GitHub's latest release. Link the compatible releases from both sets of notes and update the [installation table](installation.md#choose-a-release). Preserve existing tags, downloads and checksums. Core 0.5.2 includes the original SDK archive for pinned installs.
 
-Use the verified Core release's compiler, batch launcher, notices and matching runtime. Build Studio and the packet with `authoring-sdk/build.mjs` and pack the SDK. Before publishing, compare the tarball's source files to the tagged source, verify the embedded inputs against the prior release, and smoke-test the installed SDK with the matching runtime. Verify both the draft download and a fresh download after publication against the staged checksum.
+Use the verified Core release's compiler, batch launcher, notices and matching runtime. Build Studio and the packet with `authoring-sdk/build.mjs` and pack the SDK. Before publishing, compare the tarball's source files to the tagged source, verify the embedded inputs against the prior release, and smoke-test the installed SDK with the matching runtime. Verify both the draft download and a fresh download after publication against the staged checksum. Then update the versions in the [example](../examples/authoring/package.json), the [SDK guide](../authoring-sdk/README.md) and the [install guide](installation.md#install-the-authoring-sdk), and run the example with the new packages.
 
 ## Verify the Daymark rollout
 

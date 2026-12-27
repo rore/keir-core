@@ -1,0 +1,37 @@
+{
+  "format": "keir-host-semantics/1",
+  "version": 1,
+  "compatibleWith": [],
+  "incompatibleWith": [],
+  "domains": [{ "id": "example.bookings", "version": "1" }],
+  "events": {
+    "BeforeBooking": {
+      "label": "Before a booking is saved",
+      "when": "After the person submits a booking and before it is saved.",
+      "startedBy": "A person submitting a booking.",
+      "input": "The room being booked and the number of outside guests.",
+      "result": "ALLOW lets the app continue with its own checks. DENY stops the booking and shows the message.",
+      "failure": "The booking is not saved."
+    }
+  },
+  "operations": {
+    "rooms.get": {
+      "label": "Look up a room",
+      "does": "Reads the room's current settings.",
+      "appliesTo": "The room with the supplied ID."
+    }
+  },
+  "fields": {
+    "BeforeBooking.roomId": { "label": "room" },
+    "BeforeBooking.guests": { "label": "number of outside guests" },
+    "BeforeBooking.message": { "label": "message", "means": "Shown to the person when the booking is refused. Empty when it is allowed." },
+    "rooms.get.roomId": { "label": "room" },
+    "rooms.get.allowsGuests": {
+      "label": "guest setting",
+      "values": { "true": "the room allows guests", "false": "the room does not allow guests" }
+    },
+    "rooms.get.seats": { "label": "number of seats" }
+  },
+  "relationships": [],
+  "limits": ["The person who books is not counted as a guest."]
+}

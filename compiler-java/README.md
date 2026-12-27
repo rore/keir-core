@@ -42,7 +42,7 @@ Build it against the compiler JAR your host pins:
 node compiler-java/batch/build.mjs keir-compiler-java-0.5.0-cli.jar keir-compiler-batch.jar
 ```
 
-The same JDK build always produces the same bytes. Pin them next to the compiler. The launcher isn't part of a release package yet.
+The same JDK build always produces the same bytes. Pin them next to the compiler. The [authoring SDK](../authoring-sdk/README.md) includes a built launcher. The compiler ZIP doesn't.
 
 Run `dev.keir.compiler.batch.BatchCli` with both JARs on the class path and one input file. The class comment gives the binary format. Each source gets an artifact, a code and path that explain the rejection, or a failure without details. A rejected source doesn't affect the others.
 

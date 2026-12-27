@@ -11,7 +11,7 @@ This guide is for developers adding Keir to their own application. The applicati
 
 Before you start, read [Inside Keir](inside-keir.md) and [install the packages](installation.md). You can also [run a complete example](quickstart.md#run-the-example) first.
 
-To add a conversation where people describe, check and approve extensions, see [Embed Keir authoring](../authoring-sdk/README.md). The runtimes also work on their own.
+This guide connects the runtime, which works on its own. To let people describe, check and approve extensions in your application, continue with [Build an authoring assistant](agents/extension-assistant.md).
 
 ## Choose when extensions run
 
@@ -38,6 +38,8 @@ If an AI assistant writes extensions for your application, also write a [semanti
 Customers can combine published operations in new ways without a model change. When you do change the model, its fingerprint changes too.
 
 ## 2. Compile and review an extension
+
+These steps are the same whether a developer or an assistant wrote the extension. In a Node.js application, the [authoring SDK](../authoring-sdk/README.md) handles them, and you supply the code that runs an example.
 
 1. Put your model's [fingerprint](model-fingerprint.md) in the extension's header.
 2. [Compile](../examples/README.md#compile-the-rule) the extension against the model. The result is the **artifact**.

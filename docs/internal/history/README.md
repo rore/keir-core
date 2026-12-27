@@ -15,6 +15,7 @@ This archive holds earlier contracts, walkthroughs, and design records. Start wi
 - [Write and compile a catalog-bound read extension](manual-authoring.md)
 - [Design a catalog-bound read host integration](catalog-bound-host-walkthrough.md)
 - [Run a read simulation offline](read-simulation-guide.md) and [look up its report contract](read-simulation-contract.md)
+- [Install Core 0.3.0 step by step](installation-core-0.3.0.md), with its exact packages
 - [First authoring guide](../../agents/customer-authoring-guide-v1.md), preserved at its original source pin
 
 ## Design and engineering records

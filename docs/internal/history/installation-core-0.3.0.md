@@ -1,6 +1,6 @@
 # Installation example: Core 0.3.0 and companion edition 5
 
-This versioned example preserves the exact packages, commands and verification for this release. Start with the [installation guide](../installation.md) for the general process and release selection.
+This versioned example preserves the exact packages, commands and verification for this release. Start with the [installation guide](../../installation.md) for the general process and release selection.
 
 Use this path to consume **Core 0.3.0 without cloning Keir**. [GitHub Releases](https://github.com/rore/keir-core/releases/tag/v0.3.0) distributes the compiler ZIP, Node.js tarball and Java Maven repository ZIP. The Keir packages are not installed from npm or Maven Central. Their third-party dependencies still come from the normal npm and Maven repositories.
 
@@ -51,7 +51,7 @@ if ($actual -ne $expected) { throw 'Compiled artifact differs from the released 
 
 The expected digest is `sha256:8f0d93951b2026ccd82aaaf3ade53fc77fd755a5ed61f2b69719f8b9b8a5d0a1`. This comparison applies to the unchanged bundled source and model. After editing a rule, compile it again, test it and establish a new trusted artifact pin through your application's review process.
 
-The source already contains the bundled model's canonical fingerprint. A raw file hash is not a general model fingerprint: formatting can change raw bytes without changing the canonical model. See the [model identity rules](../specs/domain-model.md) and [canonical digest rules](../specs/compiler-artifact.md#canonical-bytes-and-digest-rules) before changing a model.
+The source already contains the bundled model's canonical fingerprint. A raw file hash is not a general model fingerprint: formatting can change raw bytes without changing the canonical model. See the [model identity rules](../../specs/domain-model.md) and [canonical digest rules](../../specs/compiler-artifact.md#canonical-bytes-and-digest-rules) before changing a model.
 
 ## Install and run in Node.js
 
@@ -171,10 +171,10 @@ java -cp (Get-Content -Raw classpath.txt).Trim() Consumer.java
 if ($LASTEXITCODE -ne 0) { throw 'Java host failed' }
 ```
 
-The Java output is the same two lines as Node. Both hosts verify the artifact before preparation and check the complete successful outcome and empty effects. They register every model operation in simulation mode, including the write operation that this decision cannot call. They do not perform a native operation. A real host must retain [selection, authorization and commit checks](../embedding.md#before-a-native-operation); ALLOW alone is not authority to commit.
+The Java output is the same two lines as Node. Both hosts verify the artifact before preparation and check the complete successful outcome and empty effects. They register every model operation in simulation mode, including the write operation that this decision cannot call. They do not perform a native operation. A real host must retain [selection, authorization and commit checks](../../embedding.md#before-a-native-operation); ALLOW alone is not authority to commit.
 
 ## Verification boundary
 
 This path was checked with the released Core 0.3.0 and companion edition 5 bytes, JDK 21, Node.js 24 and Maven 3.10.0 in a consumer directory outside either source repository. Compilation matched the bundled artifact digest, and both installed runtimes passed the checks above. The check used isolated caches seeded from existing third-party dependency caches, with normal registry resolution for npm. Maven resolved Keir from the extracted repository and used cached third-party dependencies. It establishes consumer package/API compatibility, not a complete fresh empty-cache installation or anonymous GitHub access. The commands above use normal online dependency resolution for a new consumer.
 
-Continue with [embedding](../embedding.md) to connect your own operations, or the [repository quickstart](../quickstart.md) to explore the larger examples.
+Continue with [embedding](../../embedding.md) to connect your own operations, or the [repository quickstart](../../quickstart.md) to explore the larger examples.
