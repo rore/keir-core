@@ -80,6 +80,8 @@ Three reviews on 2026-12-23 reached the same conclusion. Two of them were indepe
 
 ## Follow-up
 
+- **Keep Live / Draft comparison after confirmation.** The independent SDK 0.1.2 walkthrough found that Daymark loses the version switch after saving a replacement, even though the previous rule remains live. See the [saved-version switch Work Record](../../.agent-workflow/tasks/daymark-saved-version-switch.md).
+
 - **Proposal / Live switch delivered.** On `b18d826`, a text acknowledgment could obscure an unsaved rename and leave a misleading save claim in the conversation. The switch retains valid pending proposals after text replies, gives a newer saved draft its own view, and keeps historical proposals readable without a confirm action. The backed rollout to `1b2144f` preserved the active rule, saved work and settings. See the [delivery record](../../.agent-workflow/tasks/daymark-proposal-switch.md).
 
 - **Historical Personal tag-count evidence corrected.** Older scenarios could count multiple spellings of the same tag separately and record a pass for a result Daymark would not produce when saving a task. As of `1b2144f`, new checks reject noncanonical tag input. Both affected reports were verified as historical and cannot authorize a new choice. Original reports and existing native selections are preserved. See the [verification record](../../.agent-workflow/tasks/daymark-historical-tag-evidence.md).
