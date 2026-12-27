@@ -23,7 +23,7 @@
     "./studio/rules": { "types": "./dist/studio/rules.d.ts", "default": "./dist/studio/rules.js" }
   },
   "types": "./index.d.ts",
-  "files": ["*.mjs", "!build.mjs", "!smoke.mjs", "!evaluation-smoke.mjs", "*.d.mts", "index.d.ts", "dist"],
+  "files": ["*.mjs", "!build.mjs", "!smoke.mjs", "!evaluation-smoke.mjs", "!configured-smoke.mjs", "*.d.mts", "index.d.ts", "dist"],
   "dependencies": { "ajv": "8.20.0" },
   "devDependencies": { "@types/node": "22.19.0", "@types/react": "19.3.0", "typescript": "7.0.2" },
   "peerDependencies": { "@keir/runtime-node": "0.6.0", "react": ">=18" },

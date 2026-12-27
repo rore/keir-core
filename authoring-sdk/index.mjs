@@ -63,6 +63,7 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
       && approval.revisionId === revisionId && approval.digest === approvalDigest(revision));
     const bundle = admitted(revision, context, exact);
     if (bundle.configDigest !== undefined) {
+      requireState(evidence.configDigest === bundle.configDigest);
       requireState(evidence.cases.every(({ invocations }, index) =>
         validInvocations(bundle, revision.source.cases[index].actions, invocations, context.isolation)));
       requireState(Object.keys(bundle.bindings).every(hook =>
@@ -150,8 +151,8 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
         host.validatePlan?.({ programs, cases, ...(view && { view }) });
       },
       examine: (prepared, altered, { signal }) => verifyProposal(guide, prepared, altered, {
-        hostId: host.id, compiler, resolveDefinition, check, signal,
-        run: ({ programs, artifacts, scenario }) => observe(readBundle({ programs, artifacts, preparation: guide.manifestDigest }, resolveDefinition), scenario,
+        hostId: host.id, compiler, resolveDefinition, isolation, check, signal,
+        run: ({ programs, artifacts, scenario, params }) => observe(readBundle({ programs, artifacts, preparation: prepared.preparation, params }, resolveDefinition), scenario,
           { host, isolation, actor, target: host.id, signal }),
       }),
     });
@@ -230,6 +231,7 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
       const { bundle, revision } = selected;
       return { revisionId: revision.revisionId, evidenceId: revision.evidence.id, bundleDigest: bundle.bundleDigest,
         manifestBytes: bundle.manifestBytes, artifacts: Object.fromEntries(Object.entries(bundle.bindings).map(([k, v]) => [k, v.artifact])),
+        ...(bundle.configDigest !== undefined && { params: bundle.params, configDigest: bundle.configDigest }),
         ...(revision.source.view && { view: structuredClone(revision.source.view) }) };
     },
     async command(session, input) {
@@ -299,7 +301,8 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
         const eligible = passed && Object.keys(bundle.bindings).every(hook =>
           cases.some(item => item.invocations.some(({ entrypoint }) => entrypoint === hook)));
         const proof = checkReceipt(revision.revisionId, revision.draftVersion, { passed, outcomes }, eligible);
-        const evidence = { ...proof, id: proof.evidenceId, cases, bundleDigest: bundle.bundleDigest, sourceDigest: revision.sourceDigest };
+        const evidence = { ...proof, id: proof.evidenceId, cases, bundleDigest: bundle.bundleDigest, sourceDigest: revision.sourceDigest,
+          ...(bundle.configDigest !== undefined && { configDigest: bundle.configDigest }) };
         const { approval: _approval, execution: _execution, ...unchecked } = revision;
         state.draft = { ...unchecked, evidence };
       } else if (action === 'approve') {

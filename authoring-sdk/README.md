@@ -133,6 +133,8 @@ For a [read-only evaluation](../docs/specs/host-model-binding.md#read-only-evalu
 
 An evaluation model requires the edition-4 preparation packet. `createAuthoring()` selects it automatically. When using the separate components, load `readPackagedPreparationPacket({ evaluation: true })` through `loadPreparationPacket()` and keep `source.preparation` with the revision. An optional `source.view` contains the entrypoint, its String section field and ordered `{id, label}` sections. Keep that view with the exact checked source. Validate any host-specific meaning before review and again before rendering the result.
 
+With a configured `keir-dcm/5` model, use the edition-5 packet (`{ settings: true }`) and keep the complete resolved `source.params` with the revision. On first authoring, the SDK materializes the program's declared defaults. When checking a saved configuration, `observeCase()` receives those exact values. Pass them to `prepareMiniApp()` and record each invocation's `configDigest` from its actual runtime outcome. The observation is rejected if the digest is absent or belongs to another configuration, even when the returned facts match. A settings-only edit preserves the artifact bundle digest and needs its own approval and evidence.
+
 ### 2. The provider: which AI to call
 
 `createAuthoringProvider` supports the two models in the table above. To use another model, write an object with a `complete(request)` method. It returns text or one tool call, and the number of tokens used. See the [types](https://github.com/rore/keir-core/blob/main/authoring-sdk/index.d.ts).

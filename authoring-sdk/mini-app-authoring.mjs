@@ -106,6 +106,8 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
         const named = packet.alteredPrograms(programs, entries, semantics, labels);
         const { status, at, failures, gaps } = await examine({
           programs, cases, artifacts, ...(candidate.view && { view: candidate.view }),
+          ...(prepared.preparation && { preparation: prepared.preparation }),
+          ...(prepared.params !== undefined && { params: prepared.params }),
         }, open ? altered.filter(copy => open.has(copy.copyId)) : altered, { signal });
         if (at !== undefined) throw new PreparationError('EXAMPLES_UNAVAILABLE', `/cases/${at}`);
         const earlier = saved?.() ?? [];
@@ -121,9 +123,10 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
         const shown = gaps.map(({ copyId, ...gap }) => ({ ...gap, rule: named[copyId].rule, what: named[copyId].what }));
         const proposal = { kind, target, base, snapshot: snapshot(), isolationDigest,
            ...(hostId && { hostId }),
-          source: { parameters: { kind }, programs, agreement, cases, review: { rules: review.rules, gaps: shown, ...(examples.length && { examples }) },
-            ...(prepared.preparation && { preparation: prepared.preparation, ...(candidate.view && { view: candidate.view }) }),
-            ...(semantics && { semantics: semanticsIdentity(semantics) }) },
+           source: { parameters: { kind }, programs, agreement, cases, review: { rules: review.rules, gaps: shown, ...(examples.length && { examples }) },
+             ...(prepared.preparation && { preparation: prepared.preparation, ...(candidate.view && { view: candidate.view }) }),
+             ...(prepared.params !== undefined && { params: prepared.params }),
+             ...(semantics && { semantics: semanticsIdentity(semantics) }) },
           artifacts, bundleDigest: prepared.bundleDigest };
         if (Buffer.byteLength(json(proposal)) > 65536) throw new PreparationError('CANDIDATE_TOO_LARGE', '/candidate');
         const terminal = { status: 'AWAITING_USER', proposal, message: 'Review the proposed behavior and expected examples before confirming.' };

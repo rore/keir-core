@@ -106,7 +106,10 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
     }
     artifacts[entrypoint] = result.artifact;
   }
-  const bundle = admitPublishedMiniApp(candidate.programs, artifacts, resolveDefinition, useHostRegistry, admit);
+  // Only a new proposal materializes defaults. Saved revisions must carry
+  // their complete values explicitly, including when they match the defaults.
+  const params = configured ? JSON.parse(Buffer.from(artifacts[candidate.programs[0].entrypoint]).toString('utf8')).params?.defaults : undefined;
+  const bundle = admitPublishedMiniApp(candidate.programs, artifacts, resolveDefinition, useHostRegistry, admit, params);
   for (const [index, { digest: caseDigest, frozen }] of cases.entries()) {
     const { expected } = JSON.parse(frozen);
     const identity = { bundleDigest: bundle.bundleDigest, caseDigest };
@@ -117,7 +120,8 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
   }
   check(candidate);
   const preparation = configured ? SETTINGS_PACKET_PIN : evaluation ? EVALUATION_PACKET_PIN : undefined;
-  return { bundleDigest: bundle.bundleDigest, artifacts, cases, ...(preparation && { preparation }) };
+  return { bundleDigest: bundle.bundleDigest, artifacts, cases, ...(preparation && { preparation }),
+    ...(configured && { params: bundle.params, configDigest: bundle.configDigest }) };
 }
 
 function validateEvaluationCases(programs, cases, models, view, isolation) {
@@ -156,8 +160,9 @@ function validateEvaluationCases(programs, cases, models, view, isolation) {
     throw new PreparationError('CASE_COVERAGE_UNAVAILABLE', '/view/sections');
 }
 
-export function admitPublishedMiniApp(programs, artifacts, resolveDefinition, useHostRegistry, admit = admissionModel) {
+export function admitPublishedMiniApp(programs, artifacts, resolveDefinition, useHostRegistry, admit = admissionModel, params) {
   const models = {}, hooks = {}, bindings = {};
+  let configured = false;
   if (Object.keys(artifacts).length !== programs.length) throw new PreparationError('ARTIFACT_MISMATCH', '/programs');
   for (const [index, { model, entrypoint, source }] of programs.entries()) {
     const host = resolveDefinition(model, entrypoint);
@@ -168,12 +173,19 @@ export function admitPublishedMiniApp(programs, artifacts, resolveDefinition, us
       useHostRegistry ? pins => resolveDefinition(pins.modelRef.digest, pins.hook) : undefined);
     if (artifact.sourceDigest !== canonicalSourceDigest(source))
       throw new PreparationError('ARTIFACT_MISMATCH', `/programs/${index}/source`);
+    configured ||= artifact.format === 'keir-artifact/5';
     const artifactDigest = digest(bytes);
     bindings[entrypoint] = { artifact: bytes, host, hook: entrypoint };
     models[entrypoint] = boundModel;
     hooks[entrypoint] = artifactDigest;
   }
+  if (configured !== (params !== undefined))
+    throw new PreparationError('SETTINGS_INVALID', '/params');
   const manifestBytes = Buffer.from(json({ format: 'keir-mini-app/1', hooks }));
-  const { bundleDigest } = prepareMiniApp(manifestBytes, artifacts, models);
-  return { bundleDigest, manifestBytes, hooks, bindings };
+  const settings = configured ? structuredClone(params) : undefined;
+  const prepared = configured ? prepareMiniApp(manifestBytes, artifacts, models, settings) : prepareMiniApp(manifestBytes, artifacts, models);
+  const { bundleDigest, configDigest } = prepared;
+  if (configured && (typeof configDigest !== 'string' || !/^sha256:[a-f0-9]{64}$/.test(configDigest)))
+    throw new PreparationError('SETTINGS_INVALID', '/params');
+  return { bundleDigest, manifestBytes, hooks, bindings, ...(configured && { configDigest, params: settings }) };
 }

@@ -3,14 +3,22 @@ import { randomUUID } from 'node:crypto';
 import { AuthoringError } from './authoring-provider.mjs';
 import { admitPublishedMiniApp, compileBatchInTurn, PreparationError } from './mini-app-preparation.mjs';
 import { digest, json } from './identity.mjs';
-import { declaresEvaluation, EVALUATION_PACKET_PIN, supportsEvaluation } from './preparation-packet.mjs';
+import { declaresEvaluation, declaresSettings, EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN, supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
 
-export function verifyProposal(packet, prepared, altered, { compiler, resolveDefinition, hostId, check, signal, run }) {
-  if (!supportsEvaluation(packet) && prepared.programs.some(({ model, entrypoint }) =>
-    declaresEvaluation(JSON.parse(resolveDefinition(model, entrypoint).dcmBytes))))
+export function verifyProposal(packet, prepared, altered, { compiler, resolveDefinition, hostId, isolation, check, signal, run }) {
+  const models = prepared.programs.map(({ model, entrypoint }) => JSON.parse(resolveDefinition(model, entrypoint).dcmBytes));
+  const configured = models.some(declaresSettings);
+  if (configured && !supportsSettings(packet)) throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
+  if (!supportsEvaluation(packet) && models.some(declaresEvaluation))
     throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
   return packet.verifyExamples(prepared, altered, {
-    run,
+    run: configured ? async input => {
+      const bundle = readBundle({ ...input, preparation: SETTINGS_PACKET_PIN, params: prepared.params }, resolveDefinition);
+      const observed = await run({ ...input, params: structuredClone(bundle.params), preparation: SETTINGS_PACKET_PIN });
+      if (!validInvocations(bundle, input.scenario.actions, observed?.invocations, isolation))
+        throw new PreparationError('INVALID_INVOCATION_EVIDENCE', '/cases');
+      return observed;
+    } : run,
     async compile(copies, deadline) {
       const definitions = prepared.programs.map(({ model, entrypoint }) => resolveDefinition(model, entrypoint));
       const compiled = await compileBatchInTurn(compiler, copies.map(({ index, program }) => ({ source: Buffer.from(program.source), definition: definitions[index] })),
@@ -24,10 +32,12 @@ export function verifyProposal(packet, prepared, altered, { compiler, resolveDef
   });
 }
 
-export function readBundle({ programs, artifacts, preparation }, resolveDefinition) {
+export function readBundle({ programs, artifacts, preparation, params }, resolveDefinition) {
   const bytes = Object.fromEntries(Object.entries(artifacts).map(([hook, value]) => [hook, Buffer.from(value)]));
-  const bundle = admitPublishedMiniApp(programs, bytes, resolveDefinition, true);
-  if (preparation !== EVALUATION_PACKET_PIN && Object.values(bundle.bindings).some(({ host }) => declaresEvaluation(JSON.parse(host.dcmBytes))))
+  const bundle = admitPublishedMiniApp(programs, bytes, resolveDefinition, true, undefined, params);
+  if (bundle.configDigest !== undefined) {
+    if (preparation !== SETTINGS_PACKET_PIN) throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
+  } else if (preparation !== EVALUATION_PACKET_PIN && Object.values(bundle.bindings).some(({ host }) => declaresEvaluation(JSON.parse(host.dcmBytes))))
     throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
   return bundle;
 }
@@ -65,7 +75,8 @@ export function validInvocations(bundle, actions, invocations, isolation) {
 export async function observeHost(bundle, { initial, actions, caseDigest, host, isolation, actor, target, signal, check }) {
   const artifacts = Object.fromEntries(Object.entries(bundle.bindings).map(([name, binding]) => [name, Buffer.from(binding.artifact)]));
   const result = await host.observeCase({ actor, target, signal, initial: structuredClone(initial), actions: structuredClone(actions),
-    caseDigest, artifacts, manifestBytes: Buffer.from(bundle.manifestBytes) });
+    caseDigest, artifacts, manifestBytes: Buffer.from(bundle.manifestBytes),
+    ...(bundle.configDigest !== undefined && { params: structuredClone(bundle.params) }) });
   signal?.throwIfAborted();
   check?.();
   if (result?.bundleDigest !== bundle.bundleDigest || result.caseDigest !== caseDigest)

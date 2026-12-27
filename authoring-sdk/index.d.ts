@@ -36,8 +36,8 @@ export type Provider = {
     continuation?: unknown;
   }>;
 };
-type Bindings = { manifestBytes: Buffer; artifacts: Record<string, Buffer> };
-type Trace = { invocations: { step: string; entrypoint: string }[]; rows: object[] };
+type Bindings = { manifestBytes: Buffer; artifacts: Record<string, Buffer>; params?: Record<string, unknown> };
+type Trace = { invocations: { step: string; entrypoint: string; configDigest?: string }[]; rows: object[] };
 export type Host = {
   id: string;
   discover(): { snapshot: string; status: string; entries: object[] };
@@ -54,5 +54,5 @@ export function createAuthoring(options: { host: Host; store: Store; provider: P
 }): {
   read(session: Session): Promise<StudioState>;
   command(session: Session, input: Command): Promise<StudioState>;
-  selected(): Promise<(Bindings & { revisionId: string; evidenceId: string; bundleDigest: string; view?: EvaluationView }) | null>;
+  selected(): Promise<(Bindings & { revisionId: string; evidenceId: string; bundleDigest: string; configDigest?: string; view?: EvaluationView }) | null>;
 };

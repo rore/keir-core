@@ -9,6 +9,7 @@ import { compiler as COMPILER, batch as BATCH } from './dist/compiler-pins.mjs';
 
 const IDENTITY = 'keir-compiler-java/0.5.0';
 const EVALUATION_PRODUCER = 'keir-compiler-java/0.6.0';
+const SETTINGS_PRODUCER = 'keir-compiler-java/0.7.0';
 const SOURCE_LIMIT = 65_536, OUTPUT_LIMIT = 1_048_576, ERROR_LIMIT = 16_384;
 // The launcher has the same limits. All three count the framing around the documents.
 const BATCH_JOBS = 8_192, BATCH_INPUT = 48 * 1_048_576, BATCH_OUTPUT = 64 * 1_048_576;
@@ -264,7 +265,8 @@ export function createCompiler({ modelBytes, javaExecutable } = {}, {
     const model = JSON.parse(utf8.decode(trusted.dcmBytes));
     const evaluates = model.format === 'keir-dcm/4'
       && Object.values(model.entrypoints).some(entry => entry.consumer.kind === 'EVALUATION');
-    if (trusted.pins.compiler !== (evaluates ? EVALUATION_PRODUCER : IDENTITY)) throw 0;
+     const producer = model.format === 'keir-dcm/5' ? SETTINGS_PRODUCER : evaluates ? EVALUATION_PRODUCER : IDENTITY;
+     if (trusted.pins.compiler !== producer) throw 0;
     return Buffer.from(trusted.dcmBytes);
   }
 
