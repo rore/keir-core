@@ -21,7 +21,7 @@
 - Release → qualify exact asset checksums, verify draft and published downloads against them, check changed install/build/test commands and keep exact revisions in this record.
 **Plan review:** Agent technical review: GO on the revised plan below.
 **Approvals:** User authorized the coordinated GitHub Release and consumer integration. The live rollout is outside this task.
-**State:** Ready to implement
+**State:** Ready for review
 <!-- agent-workflow:end -->
 
 ## Plan review
@@ -36,3 +36,28 @@ The reviewer approved the revision for implementation, including verifying draft
 - Moved the shared modules into `authoring-sdk/`. The builder packages verified inputs and the verifier checks the installed SDK using an independent teaching host. The 52 preparation contract tests and 13 packaging/verifier unit checks passed. The locked SDK build emitted Studio and its declarations.
 - Built the six release assets from `d95df86`. The installed packages matched 130 complete outcomes per Java and Node runtime and passed mini-app admission and observation checks. Suppressing the inventory marker changed the same bundle and case from PASS to FAIL and allowed the release that the unchanged expectation refused. The no-React SDK install, TypeScript check, scripted Send, and single and batch compilation passed after giving the TypeScript 7 smoke command `--types node`. The fix only changes the verifier command.
 - Independent Core review matched all five checksummed assets, both embedded JAR pins, compiler notices and all six packet files. The retained companion build and verifier passed 23 checks; source teaching-host setup passed 19. The documented preparation archive command produced the exact pinned bytes.
+- The full installed verifier passed offline with the corrected TypeScript 7 check. [Contract CI](https://github.com/rore/keir-core/actions/runs/52092048565) and [packaging CI](https://github.com/rore/keir-core/actions/runs/52092048556) passed on Core `fcab4cb`. The only changes from the asset source are this record, verification arguments and a qualification-workflow inventory update; the package and contract inputs are identical.
+- The Core 0.5.2 GitHub draft targets `d95df86`. All six downloaded assets passed verification against the original staged checksum file, SHA-256 `c9a6b06927ea43b8edf317fadb7e81b041cb44a75b7679a168eab6ea7b4330f6`.
+- Ran the installation guide's asset selection and checksum checks against the verified draft download. The documented compiler ZIP and `java -jar` command reproduced the stock example's exact artifact. The clean SDK and runtime install command passed in a separate host.
+- The local Seerr pilot at `b72522e` used the same verified SDK and runtime archives. The frozen install, server and client type checks, SQLite initialization and duplicate-setup rejection passed. All 11 focused tests passed without skips, including independent expectations and four detected altered programs at each cutoff. The Chromium journey passed with CSRF and OpenAPI validation enabled. The rating-6 request for two seasons moved from pending at cutoff 6 to blocked at cutoff 7. A concurrent browser run timed out; the standalone run passed within the same limit. The timeout's cause is unconfirmed.
+- Daymark tree `b709cb5f81a9a246c6cb51a881108550a24aade8` used the same archives. Clean offline install and build passed, as did 31 compiler checks, 20 package and SDK checks, 32 retained database checks and eight selected Chromium journeys across Personal and Team. Example-review failures during overlapping runs passed on isolated reruns. On an authentic retained Team database, authorized readback preserved the case and original receipt, the native event created the expected linked task for the assigned person, and completion remained blocked until the linked task completed.
+
+## Result review
+
+Agent technical review: GO for Daymark integration and for publication once the hosted Daymark check passes.
+
+Reviewed revision: Core release inputs `d95df86`, Core integration `fcab4cb`, Daymark tree `b709cb5` and local Seerr package integration.
+
+Verification adequacy: Both consumers use the staged bytes. The reviewer confirmed that Daymark keeps native guards and historical readers, verifies the packaged default and fails closed for an invalid explicit override. The required Personal and Team journeys use installed assets with no packet skips. The Seerr cases keep the independent expectations, native authority and both cutoff revisions. The reviewer found no blocking documentation or public-content issue.
+
+## Integration
+
+Daymark `c9a4fa0` is on `main` with the exact reviewed tree. [Hosted Daymark CI](https://github.com/rore/keir-demo-app/actions/runs/52093069470) is the remaining publication gate.
+
+Hosted CI passed build and Node checks and reported 397 browser passes, two documented JVM skips and one failure in the approved-proof variant of `continuous-authoring.spec.mjs`. After navigation to the archived discussion, the browser kept the current discussion and enabled approval controls. The trace shows no archived discussion read. The failing test and route-handling source are unchanged from the Daymark base. Publication is held while the routing race is diagnosed and verified.
+
+Independent review approved binding the current Workspace entry to its accepted hash as well as its entry ID and session. A late read can complete after the browser changes the URL and before it dispatches `hashchange`. It must not replace the new URL or redirect the new entry. Exercise the exact ordering with the existing approved-proof browser test and preserve the read-only and no-write assertions.
+
+The targeted regression held the scoped reload read, changed the hash, and released the read before handling `hashchange`. On `c9a4fa0` the old read erased the archived hash. The independent reviewer confirmed the fix keeps the entry and session checks on the same three route callbacks. The regression also requires one exact archived read, read-only UI and no approval or activation write.
+
+The reviewed correction passed TypeScript, the production build and all 17 browser cases across continuous authoring, exact discussion navigation and Studio settings recovery. The exact reviewed patch `781c4a77…` is on Daymark `main` as `c7bcea4`. [Hosted CI for the corrected tree](https://github.com/rore/keir-demo-app/actions/runs/52095486678) is the remaining publication gate.
