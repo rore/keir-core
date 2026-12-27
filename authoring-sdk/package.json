@@ -16,6 +16,7 @@
     "./mini-app-authoring": "./mini-app-authoring.mjs",
     "./mini-app-preparation": "./mini-app-preparation.mjs",
     "./preparation-packet": "./preparation-packet.mjs",
+    "./review-comparison": "./review-comparison.mjs",
     "./verification": "./verification.mjs",
     "./studio": { "types": "./dist/studio/index.d.ts", "default": "./dist/studio/index.js" },
     "./studio/rule-changes": { "types": "./dist/studio/rule-changes.d.ts", "default": "./dist/studio/rule-changes.js" },

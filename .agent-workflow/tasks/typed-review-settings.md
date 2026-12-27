@@ -48,3 +48,7 @@
 - Capture one bounded authorized task snapshot and logical time with both revision/configuration pins and selection generation. Pair by stable ID, use one overall deadline, and retain failed and hidden outcomes. Compare in this order: failure, newly visible/hidden, section moved, reordered by the item's ordering key or policy, unchanged. A shift caused only by another item entering is not a reorder. Show reason and placement changes, counts and partial results. Recheck the scope, data and selection before disclosure. Preview changes neither selection nor approval.
 
 First prove wrong-configuration rejection and empty exclusions with real packages, then verify the editor. Milestone 1 is integrated. Publication and changes to the running demo retain separate authorization.
+
+## Implementation
+
+Daymark accepted the host slice and is tracing the existing review, selection and snapshot paths. The SDK now rejects missing or mismatched configuration witnesses on each observed invocation and checks saved witnesses again before approval and selection. It also classifies paired review rows without treating a shift from another entrant as a reorder. Both focused checks and the two retained SDK smokes passed with the changes layered on the installed Milestone 1 packages. Configured artifact admission and an end-to-end check against the new runtimes are still pending.

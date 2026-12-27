@@ -7,7 +7,7 @@ import { authoringTranscript } from './authoring-transcript.mjs';
 import { miniAppAuthoringHandler, readAuthoringCatalog, resolvePublishedDefinition } from './mini-app-authoring.mjs';
 import { validateScopedOperations } from './mini-app-preparation.mjs';
 import { declaresEvaluation, loadPreparationPacket, readPackagedPreparationPacket, supportsEvaluation } from './preparation-packet.mjs';
-import { checkReceipt, observe, readBundle, savedReceipt, verifyProposal } from './verification.mjs';
+import { checkReceipt, observe, readBundle, savedReceipt, validInvocations, verifyProposal } from './verification.mjs';
 
 export { sqliteStore } from './sqlite.mjs';
 
@@ -60,7 +60,14 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
       && evidence.cases.every((item, i) => item.caseDigest === identity(revision.source.cases[i]) && item.outcome.status === 'PASS')
       && evidence.bundleDigest === bundleDigest && approval?.evidenceId === evidence.id
       && approval.revisionId === revisionId && approval.digest === approvalDigest(revision));
-    return admitted(revision, context, exact);
+    const bundle = admitted(revision, context, exact);
+    if (bundle.configDigest !== undefined) {
+      requireState(evidence.cases.every(({ invocations }, index) =>
+        validInvocations(bundle, revision.source.cases[index].actions, invocations, context.isolation)));
+      requireState(Object.keys(bundle.bindings).every(hook =>
+        evidence.cases.some(({ invocations }) => invocations.some(({ entrypoint }) => entrypoint === hook))));
+    }
+    return bundle;
   }
   async function selection(state) {
     if (!state || state.selection === 'UNINITIALIZED' && state.active === null) return { status: 'NOT_SET_UP' };

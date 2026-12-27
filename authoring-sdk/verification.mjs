@@ -34,10 +34,15 @@ export function readBundle({ programs, artifacts, preparation }, resolveDefiniti
 
 export function validInvocations(bundle, actions, invocations, isolation) {
   if (!Array.isArray(invocations) || invocations.length > actions.length * Object.keys(bundle.bindings).length) return false;
+  const { configDigest } = bundle;
+  const configured = configDigest !== undefined;
+  if (configured && (typeof configDigest !== 'string' || !/^sha256:[a-f0-9]{64}$/.test(configDigest))) return false;
   const seen = new Set();
   let previous = -1;
   for (const invocation of invocations) {
-    if (!invocation || Object.keys(invocation).length !== 2) return false;
+    if (!invocation || Object.keys(invocation).length !== (configured ? 3 : 2)
+        || !Object.hasOwn(invocation, 'step') || !Object.hasOwn(invocation, 'entrypoint')) return false;
+    if (configured && (!Object.hasOwn(invocation, 'configDigest') || invocation.configDigest !== configDigest)) return false;
     const { step, entrypoint } = invocation;
     const index = actions.findIndex(action => action.id === step);
     if (index < 0 || index < previous || typeof entrypoint !== 'string' || !Object.hasOwn(bundle.bindings, entrypoint)) return false;
