@@ -3,8 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { AuthoringError } from './authoring-provider.mjs';
 import { admitPublishedMiniApp, compileBatchInTurn, PreparationError } from './mini-app-preparation.mjs';
 import { digest, json } from './identity.mjs';
+import { declaresEvaluation, EVALUATION_PACKET_PIN, supportsEvaluation } from './preparation-packet.mjs';
 
 export function verifyProposal(packet, prepared, altered, { compiler, resolveDefinition, hostId, check, signal, run }) {
+  if (!supportsEvaluation(packet) && prepared.programs.some(({ model, entrypoint }) =>
+    declaresEvaluation(JSON.parse(resolveDefinition(model, entrypoint).dcmBytes))))
+    throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
   return packet.verifyExamples(prepared, altered, {
     run,
     async compile(copies, deadline) {
@@ -20,9 +24,12 @@ export function verifyProposal(packet, prepared, altered, { compiler, resolveDef
   });
 }
 
-export function readBundle({ programs, artifacts }, resolveDefinition) {
+export function readBundle({ programs, artifacts, preparation }, resolveDefinition) {
   const bytes = Object.fromEntries(Object.entries(artifacts).map(([hook, value]) => [hook, Buffer.from(value)]));
-  return admitPublishedMiniApp(programs, bytes, resolveDefinition, true);
+  const bundle = admitPublishedMiniApp(programs, bytes, resolveDefinition, true);
+  if (preparation !== EVALUATION_PACKET_PIN && Object.values(bundle.bindings).some(({ host }) => declaresEvaluation(JSON.parse(host.dcmBytes))))
+    throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
+  return bundle;
 }
 
 export function validInvocations(bundle, actions, invocations, isolation) {
@@ -40,6 +47,12 @@ export function validInvocations(bundle, actions, invocations, isolation) {
     if (seen.has(identity)) return false;
     seen.add(identity);
     previous = index;
+  }
+  const evaluations = Object.entries(bundle.bindings).flatMap(([hook, { host }]) => host?.dcmBytes
+    && JSON.parse(host.dcmBytes).entrypoints[hook]?.consumer?.kind === 'EVALUATION' ? [hook] : []);
+  for (const { id, operation } of actions) {
+    const offered = isolation?.operations.find(item => item.id === operation)?.entrypoints;
+    if (evaluations.some(hook => offered?.includes(hook) && !seen.has(json([id, hook])))) return false;
   }
   return true;
 }

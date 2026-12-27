@@ -26,6 +26,7 @@ export function RuleLines({ rule }: { rule: RuleFacts }) {
   return <>
     {rule.refuses && (rule.refuses.when === "never" ? <p>Returns ALLOW if the decision completes.</p>
       : <><p>Returns DENY {when(rule.refuses.when)}.</p>{rule.refuses.when !== "always" && <p>Otherwise returns ALLOW if the decision completes.</p>}<Values items={rule.refuses.shows} /></>)}
+    {rule.returns && <Values items={rule.returns} />}
     {rule.actions.map((action, index) => <div key={index}><p>{action.does} {when(action.when)}.</p><Values items={action.values} /></div>)}
   </>;
 }
@@ -39,7 +40,7 @@ export function RuleChangeList({ changes, before, after, version, inUse, formatV
   changes: RuleChange[]; before: RuleFacts[]; after: RuleFacts[]; version: number | string; inUse: boolean;
   formatValue?: (value: string | undefined, field: string | undefined) => string; formatField?: (field: string) => string;
 }) {
-  const parts = (event: string) => Math.max(...[before, after].map(items => items.filter(item => item.event === event).reduce((sum, item) => sum + item.actions.length + (item.refuses ? 1 : 0), 0)));
+  const parts = (event: string) => Math.max(...[before, after].map(items => items.filter(item => item.event === event).reduce((sum, item) => sum + item.actions.length + (item.refuses || item.returns ? 1 : 0), 0)));
   return <section aria-label="What changes">
     <h4>What changes from version {version}</h4>
     {changes.length ? changes.map((change, index) => {

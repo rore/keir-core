@@ -59,6 +59,9 @@ function Source({ source, previous, previousId, evidence, inUse = false }: { sou
   return <>
     {changes && before && <RuleChangeList changes={changes} before={before} after={after} version={previousId ?? "saved"} inUse={inUse} />}
     <h4>What it does</h4><RuleSummary rules={after} />
+    {source.view && <section aria-label="Section order"><h4>Section order</h4>
+      <ol>{source.view.sections.map(({ id, label }) => <li key={id}>{label}</li>)}</ol>
+    </section>}
     {!!source.review.gaps.length && <section aria-label="Not tested by the examples"><h4>Example coverage</h4><ul>
       {source.review.gaps.map((gap, index) => <li key={index}>{gap.rule}: {gap.what}{!gap.checked && " (coverage could not be determined)"}</li>)}
     </ul></section>}

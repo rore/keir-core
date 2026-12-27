@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { loadPreparationPacket, readPreparationPacket } from './preparation-packet.mjs';
 
 const sdk = new URL('./', import.meta.url);
-const packet = await readPreparationPacket(fileURLToPath(new URL('../', sdk)));
+const packet = await readPreparationPacket(fileURLToPath(new URL('../', sdk)), { evaluation: true });
 if (!await loadPreparationPacket(packet ?? {})) throw new Error('Invalid pinned Core preparation packet');
 for (const [key, bytes] of Object.entries(packet)) {
-  if (key.endsWith('Bytes')) await writeFile(new URL(`dist/${key}`, sdk), bytes);
+  if (bytes instanceof Uint8Array) await writeFile(new URL(`dist/${key}`, sdk), bytes);
 }
 execFileSync(process.execPath, [fileURLToPath(new URL('node_modules/typescript/bin/tsc', sdk)),
   '--ignoreConfig', '--declaration', '--strict', '--skipLibCheck', '--target', 'es2022', '--module', 'commonjs',

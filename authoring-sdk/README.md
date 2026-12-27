@@ -129,6 +129,10 @@ Two more are optional. `validatePlan()` rejects a proposal that your application
 
 One host can offer several moments, such as "after a loan is added" and "before it's completed". The assistant can then propose several extensions that work together as a [mini-app](https://github.com/rore/keir-core/blob/main/docs/mini-apps.md).
 
+For a [read-only evaluation](../docs/specs/host-model-binding.md#read-only-evaluation), describe the input and all returned fields and offer an isolated operation that invokes only that entrypoint. An example must compare the complete result and identify the invocation. Report the actual checked runtime values, including unexpected values, without giving the observer the expected result. Keep authorization, collection traversal and real data in the host.
+
+An evaluation model requires the edition-4 preparation packet. `createAuthoring()` selects it automatically. When using the separate components, load `readPackagedPreparationPacket({ evaluation: true })` through `loadPreparationPacket()` and keep `source.preparation` with the revision. An optional `source.view` contains the entrypoint, its String section field and ordered `{id, label}` sections. Keep that view with the exact checked source. Validate any host-specific meaning before review and again before rendering the result.
+
 ### 2. The provider: which AI to call
 
 `createAuthoringProvider` supports the two models in the table above. To use another model, write an object with a `complete(request)` method. It returns text or one tool call, and the number of tokens used. See the [types](https://github.com/rore/keir-core/blob/main/authoring-sdk/index.d.ts).

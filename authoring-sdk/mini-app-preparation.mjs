@@ -2,6 +2,7 @@ import { compareMiniApp, prepareMiniApp } from '@keir/runtime-node/mini-app';
 import Ajv from 'ajv';
 import { admissionModel, canonicalSourceDigest, digest, json } from './identity.mjs';
 import { isCompilerDiagnosticCode, sourceLiteralRepair } from './compiler.mjs';
+import { declaresEvaluation, EVALUATION_PACKET_PIN, supportsEvaluation } from './preparation-packet.mjs';
 
 export class PreparationError extends Error {
   constructor(code, path) {
@@ -58,20 +59,27 @@ export function validateScopedOperations(cases, isolation, entries, { checkExpec
 
 // The caller parses the Core wire, owns the base/snapshot check and supplies
 // current published definitions and the native case validator.
-export async function preparePublishedMiniApp(candidate, { compiler, resolveDefinition, validatePlan, check, signal, useHostRegistry, admit }) {
+export async function preparePublishedMiniApp(candidate, { compiler, resolveDefinition, validatePlan, check, signal, useHostRegistry, admit, packet, isolation }) {
   check(candidate);
   // Freeze the independent expectations before compilation can return anything.
   const cases = candidate.cases.map(scenario => {
     const frozen = json(scenario);
     return { digest: digest(frozen), frozen };
   });
-  validatePlan(candidate.programs, cases.map(({ frozen }) => JSON.parse(frozen)));
   const definitions = candidate.programs.map(({ model, entrypoint }, index) => {
     const definition = resolveDefinition(model, entrypoint);
     if (!definition || definition.pins.modelRef.digest !== model || definition.pins.hook !== entrypoint)
       throw new PreparationError('MODEL_NOT_AVAILABLE', `/programs/${index}/model`);
     return definition;
   });
+  const models = definitions.map(definition => JSON.parse(definition.dcmBytes));
+  const evaluation = models.some(declaresEvaluation);
+  if (evaluation && !supportsEvaluation(packet))
+    throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
+  if (candidate.view !== undefined && (!evaluation || !packet.validView(candidate.view)))
+    throw new PreparationError('INVALID_EVALUATION_VIEW', '/view');
+  validatePlan(candidate.programs, cases.map(({ frozen }) => JSON.parse(frozen)), candidate.view);
+  if (evaluation) validateEvaluationCases(candidate.programs, candidate.cases, models, candidate.view, isolation);
   const artifacts = {};
   for (const [index, { source, entrypoint }] of candidate.programs.entries()) {
     check(candidate);
@@ -104,7 +112,43 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
     if (result.status !== 'INCONCLUSIVE') throw new PreparationError('CASE_EXPECTATIONS_INVALID', `/cases/${index}/expected`);
   }
   check(candidate);
-  return { bundleDigest: bundle.bundleDigest, artifacts, cases };
+  return { bundleDigest: bundle.bundleDigest, artifacts, cases, ...(evaluation && { preparation: EVALUATION_PACKET_PIN }) };
+}
+
+function validateEvaluationCases(programs, cases, models, view, isolation) {
+  const evaluated = programs.flatMap(({ entrypoint }, index) => {
+    const model = models[index], hook = model.entrypoints[entrypoint];
+    return hook?.consumer?.kind === 'EVALUATION' ? [{ entrypoint, fields: model.types[hook.output].fields }] : [];
+  });
+  const sections = new Set(view?.sections.map(({ id }) => id)), covered = new Set(), shown = new Set();
+  if (evaluated.length) validateScopedOperations(cases, isolation, models);
+  if (view) {
+    const evaluation = evaluated.find(({ entrypoint }) => entrypoint === view.entrypoint);
+    if (evaluation?.fields[view.sectionField] !== 'String')
+      throw new PreparationError('INVALID_EVALUATION_VIEW', '/view/sectionField');
+  }
+  for (const [index, { actions, expected }] of cases.entries()) {
+    for (const [step, action] of actions.entries()) {
+      const hooks = isolation?.operations.find(({ id }) => id === action.operation)?.entrypoints;
+      const evaluation = evaluated.find(({ entrypoint }) => hooks?.includes(entrypoint));
+      if (!evaluation) continue;
+      const at = `/cases/${index}/expected/${step}/facts`, { entrypoint, fields } = evaluation;
+      const facts = expected[step]?.facts;
+      if (hooks.length !== 1 || !facts || !Object.keys(facts).every(name => Object.hasOwn(fields, name))
+        || !Object.entries(fields).every(([name, declaration]) => declaration.optional || Object.hasOwn(facts, name)))
+        throw new PreparationError('EVALUATION_OUTPUT_REQUIRED', at);
+      covered.add(entrypoint);
+      if (entrypoint === view?.entrypoint) {
+        const section = facts[view.sectionField];
+        if (section !== '' && !sections.has(section)) throw new PreparationError('INVALID_EVALUATION_VIEW', at);
+        shown.add(section);
+      }
+    }
+  }
+  if (evaluated.some(({ entrypoint }) => !covered.has(entrypoint)))
+    throw new PreparationError('CASE_COVERAGE_UNAVAILABLE', '/cases');
+  if (view?.sections.some(({ id }) => !shown.has(id)))
+    throw new PreparationError('CASE_COVERAGE_UNAVAILABLE', '/view/sections');
 }
 
 export function admitPublishedMiniApp(programs, artifacts, resolveDefinition, useHostRegistry, admit = admissionModel) {

@@ -3,7 +3,9 @@ import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export const PACKET_PIN = 'sha256:31eb1773c3aeda291d7c7fa06eccb13336886fafc8edda3f3425b5c1ed831d7d';
+export const EVALUATION_PACKET_PIN = 'sha256:0e6f7c55376e2efdf803b26cacb008eb35d36e089a529e3bcd9e699dcf8aa405';
 const profile = { language: 'keir/3', model: 'keir-dcm/4', producer: 'keir-compiler-java/0.5.0', bundle: 'keir-mini-app/1' };
+const evaluationProfile = { ...profile, producer: 'keir-compiler-java/0.6.0' };
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const matches = (bytes, pin) => bytes instanceof Uint8Array && bytes.length > 0 && bytes.length <= 65536
   && bytes.length === pin?.bytes && digest(bytes) === `sha256:${pin.sha256}`;
@@ -15,8 +17,16 @@ const entries = {
   semanticsBytes: 'authoring/host-semantics.mjs',
   reviewBytes: 'authoring/review.mjs',
 };
+const evaluationEntries = {
+  evaluationInstructions: 'docs/agents/keir-evaluation.md',
+  evaluationTools: 'authoring/evaluation-packet.mjs',
+  evaluationReview: 'authoring/review-evaluation.mjs',
+};
+const evaluationPackets = new WeakSet();
+export const declaresEvaluation = model => Object.values(model?.entrypoints ?? {}).some(hook => hook.consumer?.kind === 'EVALUATION');
+export const supportsEvaluation = packet => evaluationPackets.has(packet);
 
-async function readPacket(pathFor) {
+async function readPacket(pathFor, evaluation) {
   const read = async (key, entry) => {
     const limit = key === 'manifestBytes' ? 4096 : 65536;
     const file = await open(pathFor(key, entry), 'r');
@@ -35,16 +45,22 @@ async function readPacket(pathFor) {
     } finally { await file.close(); }
   };
   try {
-    const bytes = await Promise.all(Object.entries(entries).map(async ([key, entry]) => [key, await read(key, entry)]));
+    const files = evaluation ? { ...entries, ...evaluationEntries, evaluationManifest: 'docs/agents/keir-authoring-skill-v4.json' } : entries;
+    const bytes = await Promise.all(Object.entries(files).map(async ([key, entry]) => [key, await read(key, entry)]));
     return { ...Object.fromEntries(bytes), manifestDigest: PACKET_PIN };
   } catch { return null; }
 }
 
-export const readPreparationPacket = directory => directory ? readPacket((_, entry) => join(directory, entry)) : null;
-export const readPackagedPreparationPacket = () => readPacket(key => new URL(`./dist/${key}`, import.meta.url));
+export const readPreparationPacket = (directory, { evaluation = false } = {}) =>
+  directory ? readPacket((_, entry) => join(directory, entry), evaluation) : null;
+export const readPackagedPreparationPacket = ({ evaluation = false } = {}) =>
+  readPacket(key => new URL(`./dist/${key}`, import.meta.url), evaluation);
 
 // The trusted manifest digest is selected by the host, outside the packet.
-export async function loadPreparationPacket({ manifestBytes, manifestDigest, skillBytes, referenceBytes, toolBytes, semanticsBytes, reviewBytes }) {
+export async function loadPreparationPacket({
+  manifestBytes, manifestDigest, skillBytes, referenceBytes, toolBytes, semanticsBytes, reviewBytes,
+  evaluationManifest, evaluationInstructions, evaluationTools, evaluationReview,
+}) {
   try {
     if (!(manifestBytes instanceof Uint8Array) || manifestBytes.length > 4096 || digest(manifestBytes) !== manifestDigest) return null;
     const manifest = JSON.parse(utf8.decode(manifestBytes));
@@ -59,6 +75,24 @@ export async function loadPreparationPacket({ manifestBytes, manifestDigest, ski
     if (typeof readCandidate !== 'function' || typeof correctsOnly !== 'function' || prepareCandidateTool?.(null)?.name !== 'prepare_candidate'
          || typeof compareSemantics !== 'function' || typeof readHostSemantics !== 'function' || typeof undescribedUse !== 'function'
         || typeof alteredPrograms !== 'function' || typeof changedExamples !== 'function' || typeof replacesOnly !== 'function' || typeof reviewPrograms !== 'function' || typeof verifyExamples !== 'function') return null;
-    return { instructions, correctsOnly, replacesOnly, changedExamples, prepareCandidateTool, readCandidate, compareSemantics, readHostSemantics, undescribedUse, reviewPrograms, alteredPrograms, verifyExamples, manifestDigest };
+    const packet = { instructions, correctsOnly, replacesOnly, changedExamples, prepareCandidateTool, readCandidate, compareSemantics,
+      readHostSemantics, undescribedUse, reviewPrograms, alteredPrograms, verifyExamples, manifestDigest };
+    if (evaluationManifest === undefined) return packet;
+    if (manifestDigest !== PACKET_PIN || !(evaluationManifest instanceof Uint8Array) || evaluationManifest.length > 4096
+      || digest(evaluationManifest) !== EVALUATION_PACKET_PIN) return null;
+    const evaluation = JSON.parse(utf8.decode(evaluationManifest));
+    if (evaluation.edition !== 4 || evaluation.protocol !== manifest.protocol || evaluation.retained !== PACKET_PIN
+      || json(evaluation.profile) !== json(evaluationProfile)
+      || !matches(evaluationInstructions, evaluation.instructions) || !matches(evaluationTools, evaluation.tools)
+      || !matches(evaluationReview, evaluation.review)) return null;
+    const { evaluationTool, evaluationCandidate, evaluationSemantics, validView } = await load(evaluationTools);
+    const review = await load(Buffer.concat([reviewBytes, Buffer.from('\n'), evaluationReview]));
+    const upgraded = Object.freeze({ ...packet, manifestDigest: EVALUATION_PACKET_PIN,
+      instructions: `${utf8.decode(evaluationInstructions)}\n\n${instructions}`,
+      prepareCandidateTool: evaluationTool(prepareCandidateTool), readCandidate: evaluationCandidate(readCandidate),
+      readHostSemantics: evaluationSemantics(readHostSemantics), validView, alteredPrograms: review.alteredEvaluationPrograms,
+      reviewPrograms: review.reviewEvaluationPrograms, verifyExamples: review.verifyEvaluationExamples });
+    evaluationPackets.add(upgraded);
+    return upgraded;
   } catch { return null; }
 }

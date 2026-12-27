@@ -1,0 +1,147 @@
+// Run from a consumer with the candidate SDK and runtime installed.
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { createAuthoring, sqliteStore } from '@keir/authoring';
+import { createCompiler } from '@keir/authoring/compiler';
+import { digest, json } from '@keir/authoring/identity';
+import { preparePublishedMiniApp } from '@keir/authoring/mini-app-preparation';
+import { EVALUATION_PACKET_PIN, loadPreparationPacket, readPackagedPreparationPacket } from '@keir/authoring/preparation-packet';
+import { bindModel, invokeProgram } from '@keir/runtime-node';
+import { prepareMiniApp } from '@keir/runtime-node/mini-app';
+
+const entrypoint = 'Review', domain = { id: 'example.read-review', version: '1' };
+const input = { available: 'Boolean', excluded: 'Boolean', first: 'Boolean', second: 'Boolean' };
+const output = { visible: 'Boolean', section: 'String' };
+const dcm = {
+  format: 'keir-dcm/4', domain, hostKey: { source: 'requestKey', type: 'example.ReviewKey' }, capabilities: {},
+  types: { Id: { kind: 'nominal', base: 'String' }, Input: { kind: 'record', fields: input },
+    Output: { kind: 'record', fields: output } },
+  entrypoints: { [entrypoint]: { trigger: 'REQUEST', placement: 'ON_READ', input: 'Input', output: 'Output', effectGrant: 0,
+    event: { idType: 'Id', sourceType: 'Id' }, consumer: { id: 'example.review', kind: 'EVALUATION', version: '1' } } },
+};
+const dcmBytes = Buffer.from(json(dcm)), model = { digest: digest(dcmBytes), domainId: domain.id, domainVersion: domain.version };
+const definition = { dcmBytes, definitionId: 'review', pins: { hook: entrypoint, modelRef: model, compiler: 'keir-compiler-java/0.6.0' } };
+const { boundModel, diagnostic } = bindModel(dcmBytes, {});
+assert.equal(diagnostic, null);
+const sections = [{ id: 'first', label: 'First' }, { id: 'second', label: 'Second' }, { id: 'other', label: 'Other' }];
+const view = { entrypoint, sectionField: 'section', sections };
+const schema = fields => ({ type: 'object', additionalProperties: false, required: Object.keys(fields),
+  properties: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, { type: value.toLowerCase() }])) });
+const isolation = { initial: schema({}), operations: [{ id: 'review.item', entrypoints: [entrypoint],
+  input: schema(input), observation: schema(output) }] };
+const doc = {
+  format: 'keir-host-semantics/1', version: 1, compatibleWith: [], incompatibleWith: [], domains: [domain],
+  events: { Review: { label: 'Review an item', when: 'On read.', startedBy: 'Reading.', input: 'Item facts.',
+    result: 'The section for an included item.', failure: 'No result is available.' } },
+  operations: {}, relationships: [], limits: [],
+  fields: Object.fromEntries(Object.keys({ ...input, ...output }).map(name => [`Review.${name}`,
+    { label: name, values: { true: name, false: `not ${name}` } }])),
+};
+let missingInvocation = false, providerCalls = 0;
+const host = {
+  id: domain.id,
+  discover: () => ({ status: 'COMPLETE', snapshot: 'fixture', entries: [{
+    model, format: dcm.format, domain, entrypoints: dcm.entrypoints, capabilities: dcm.capabilities, types: dcm.types,
+  }] }),
+  semantics: () => doc,
+  isolation: () => isolation,
+  resolveDefinition: () => definition,
+  async observeCase({ actions, caseDigest, manifestBytes, artifacts }) {
+    const bundle = prepareMiniApp(manifestBytes, artifacts, { [entrypoint]: boundModel });
+    const rows = [], invocations = [];
+    for (const { id, args } of actions) {
+      const out = await invokeProgram(bundle.hooks[entrypoint], args, { event: { id, source: 'sample' }, requestKey: {},
+        bindings: {}, deadline: { clock: { nowMs: () => 0 }, expiresAtMs: 1000 } });
+      assert.equal(out.classification, 'COMPLETED');
+      assert.deepEqual(out.effects, []);
+      rows.push({ step: id, state: 'KNOWN', facts: out.result });
+      if (!missingInvocation) invocations.push({ step: id, entrypoint });
+    }
+    return { bundleDigest: bundle.bundleDigest, caseDigest, rows, invocations };
+  },
+};
+const steps = [
+  { id: 'show', let: { cel: 'input.available && !input.excluded' } },
+  { id: 'first', let: { cel: 'input.first' } },
+  { id: 'second', let: { cel: 'input.second' } },
+];
+const suite = [
+  ['First', true, false, true, false, 'first'],
+  ['Second', true, false, false, true, 'second'],
+  ['Other', true, false, false, false, 'other'],
+  ['Both', true, false, true, true, 'first'],
+  ['Excluded', true, true, true, false, ''],
+  ['Unavailable', false, false, true, false, ''],
+];
+const provider = {
+  async complete(request) {
+    providerCalls++;
+    const text = message => ({ text: message, calls: [], usage: { inputTokens: 1, outputTokens: 1 } });
+    if (request.toolResult) return text('The checks finished.');
+    const { currentContext: { base, snapshot }, currentUserMessage } = JSON.parse(request.input);
+    const selection = currentUserMessage === 'reverse' ? 'second ? "second" : first ? "first" : "other"'
+      : 'first ? "first" : second ? "second" : "other"';
+    const actions = suite.filter(([id]) => currentUserMessage !== 'no-overlap' || id !== 'Both')
+      .map(([id, available, excluded, first, second, section]) => ({
+      id, operation: 'review.item', args: { available, excluded, first, second },
+      facts: currentUserMessage === 'incomplete' ? { visible: section !== '' } : { visible: section !== '', section },
+    }));
+    return { ...text(''), calls: [{ id: 'prepare', name: 'prepare_candidate', arguments: { candidate: {
+      base, snapshot, view, agreement: { outcomes: ['Show each matching item once.'], exclusions: [] },
+      programs: [{ model: model.digest, entrypoint, domain, name: 'classify', steps,
+        return: [{ name: 'visible', value: { cel: 'show' } }, { name: 'section', value: { cel: `show ? (${selection}) : ""` } }] }],
+      cases: [{ id: 'Classification', initial: {}, actions }],
+    } } }] };
+  },
+};
+const session = { actor: 'example', sessionId: 'fixture', authorize() {} };
+const oldGuide = await loadPreparationPacket(await readPackagedPreparationPacket());
+const old = createAuthoring({ host, provider, store: sqliteStore(new DatabaseSync(':memory:')), packet: oldGuide });
+await assert.rejects(old.command(session, { action: 'send', version: 0, operationId: 'old', text: 'classify' }), /AUTHORING_GUIDE_UNAVAILABLE/);
+await assert.rejects(preparePublishedMiniApp({ programs: [{ model: model.digest, entrypoint }], cases: [] }, {
+  packet: oldGuide, resolveDefinition: () => definition, check() {}, validatePlan: () => assert.fail('Old packet entered preparation'),
+}), { code: 'EVALUATION_PACKET_REQUIRED' });
+assert.equal(providerCalls, 0);
+const pkg = await readPackagedPreparationPacket({ evaluation: true });
+assert.ok(await loadPreparationPacket(pkg));
+assert.equal(await loadPreparationPacket({ ...pkg, evaluationReview: Buffer.from('changed') }), null);
+
+const db = new DatabaseSync(':memory:');
+const storage = sqliteStore(db);
+let tamper = false;
+const authoring = createAuthoring({ host, provider, compiler: createCompiler(), store: {
+  ...storage,
+  async read() {
+    const state = await storage.read();
+    if (tamper) state.active.source.view.sections.reverse();
+    return state;
+  },
+} });
+let state = await authoring.read(session), count = 0;
+async function command(action, text) {
+  const request = { action, version: state.version, operationId: `cmd-${++count}`, text };
+  try { state = await authoring.command(session, request); }
+  catch (error) { state = await authoring.read(session); throw error; }
+}
+for (const text of ['incomplete', 'reverse', 'no-overlap']) {
+  await command('send', text).catch(error => { assert.ok(error.code); });
+  assert.equal(state.proposal, undefined);
+}
+missingInvocation = true;
+await command('send', 'classify').catch(error => { assert.ok(error.code); });
+assert.equal(state.proposal, undefined);
+missingInvocation = false;
+await command('send', 'classify');
+assert.deepEqual(state.proposal.source.view, view);
+assert.equal(state.proposal.source.preparation, EVALUATION_PACKET_PIN);
+assert.deepEqual(state.proposal.source.review.rules[0].returns.map(({ label }) => label), ['section', 'visible']);
+await command('confirm');
+assert.ok(state.draft.evidence.passed && state.draft.evidence.eligible);
+await command('approve');
+assert.equal(state.active, null);
+await command('activate');
+assert.deepEqual((await authoring.selected()).view, view);
+assert.equal(state.selection.status, 'LIVE');
+tamper = true;
+assert.equal((await authoring.read(session)).selection.status, 'BLOCKED');
+console.log('Evaluation SDK passes exact case checks, rejects incomplete results and missing invocations, and activates the approved ordered view.');

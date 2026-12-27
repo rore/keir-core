@@ -1,10 +1,12 @@
 import type { RuleFacts } from "./rule-changes";
 
 export type StudioAction = "send" | "confirm" | "check" | "approve" | "activate" | "disable";
+export type EvaluationView = { entrypoint: string; sectionField: string; sections: { id: string; label: string }[] };
 export type StudioSource = {
   review: { rules: RuleFacts[]; gaps: { rule: string; what: string; checked: boolean }[]; examples?: unknown[] };
   cases: unknown[];
   agreement: unknown;
+  view?: EvaluationView;
 };
 export type StudioState = {
   version: number;

@@ -6,13 +6,13 @@ import { AuthoringError } from './authoring-provider.mjs';
 import { authoringTranscript } from './authoring-transcript.mjs';
 import { miniAppAuthoringHandler, readAuthoringCatalog, resolvePublishedDefinition } from './mini-app-authoring.mjs';
 import { validateScopedOperations } from './mini-app-preparation.mjs';
-import { loadPreparationPacket, readPackagedPreparationPacket } from './preparation-packet.mjs';
+import { declaresEvaluation, loadPreparationPacket, readPackagedPreparationPacket, supportsEvaluation } from './preparation-packet.mjs';
 import { checkReceipt, observe, readBundle, savedReceipt, verifyProposal } from './verification.mjs';
 
 export { sqliteStore } from './sqlite.mjs';
 
-async function packagedPacket() {
-  const packet = await loadPreparationPacket(await readPackagedPreparationPacket() ?? {});
+async function packagedPacket(evaluation) {
+  const packet = await loadPreparationPacket(await readPackagedPreparationPacket({ evaluation }) ?? {});
   if (!packet) throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
   return packet;
 }
@@ -33,7 +33,12 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
   // The catalog is static for this store. Live session checks surround every command and dispatch.
   const scope = { target: host.id, authorize() { requireState(host.id === scope.target); } };
   const catalog = () => JSON.parse(readAuthoringCatalog(host, scope));
-  const guideFor = () => packet ?? packagedPacket();
+  async function guideFor(entries) {
+    const evaluation = entries.some(declaresEvaluation);
+    const guide = packet ?? await packagedPacket(evaluation);
+    if (evaluation && !supportsEvaluation(guide)) throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
+    return guide;
+  }
   const inputs = () => ({ host: scope.target, catalog: catalog(), isolation: host.isolation(), semantics: host.semantics() });
   const fingerprint = () => identity(inputs());
   const executionDigest = context => identity({ host: context.host, catalog: context.catalog, isolation: context.isolation });
@@ -43,7 +48,7 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
       && revision.isolationDigest === identity(context.isolation)
       && revision.sourceDigest === identity(revision.source)
       && revision.source.cases.length > 0);
-    const bundle = readBundle({ programs: revision.source.programs, artifacts: revision.artifacts }, resolveWith(context));
+    const bundle = readBundle({ ...revision.source, artifacts: revision.artifacts }, resolveWith(context));
     requireState(bundle.bundleDigest === revision.bundleDigest);
     return bundle;
   }
@@ -65,7 +70,7 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
       requireState(revision && state.selection === revision.revisionId);
       const context = inputs();
       if (revision.execution) {
-        const guide = await guideFor();
+        const guide = await guideFor(context.catalog.entries);
         const described = guide.readHostSemantics(context.semantics, context.catalog.entries);
         const previous = revision.execution.semantics;
         requireState(!described.problem && described.semantics && Number.isSafeInteger(previous?.version)
@@ -107,9 +112,9 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
   }
   async function send(state, input, session, write, current) {
     const { actor, sessionId, signal } = session;
-    const guide = await guideFor();
     const context = inputs();
     const { catalog: published, isolation, semantics } = context;
+    const guide = await guideFor(published.entries);
     const snapshot = identity(context), resolveDefinition = resolveWith(context);
     let prior;
     try { if (state.draft) { admitted(state.draft, context); prior = state.draft.source; } } catch { /* Historical draft source is not provider context. */ }
@@ -119,9 +124,9 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
     const pending = pendingOffer(state, session, context);
     if (pending) {
       try {
-        const { agreement, cases, programs } = pending.source;
+        const { agreement, cases, programs, view } = pending.source;
         validateScopedOperations(cases, isolation, described.entries);
-        unsavedProposal = { agreement, cases, programs };
+        unsavedProposal = { agreement, cases, programs, ...(view && { view }) };
       } catch { /* Stale or invalid unsaved material is not provider context. */ }
     }
     const base = identity({ actor, sessionId, version: state.version, snapshot });
@@ -132,13 +137,13 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
     const handler = miniAppAuthoringHandler(guide, {
       compiler, check, hostId: host.id, target: scope.target, base, snapshot: () => snapshot, isolation,
       isolationDigest: identity(isolation), described: () => described, saved: () => prior?.cases ?? [], resolveDefinition,
-      validatePlan(programs, cases) {
+      validatePlan(programs, cases, view) {
         validateScopedOperations(cases, isolation, published.entries);
-        host.validatePlan?.({ programs, cases });
+        host.validatePlan?.({ programs, cases, ...(view && { view }) });
       },
       examine: (prepared, altered, { signal }) => verifyProposal(guide, prepared, altered, {
         hostId: host.id, compiler, resolveDefinition, check, signal,
-        run: ({ programs, artifacts, scenario }) => observe(readBundle({ programs, artifacts }, resolveDefinition), scenario,
+        run: ({ programs, artifacts, scenario }) => observe(readBundle({ programs, artifacts, preparation: guide.manifestDigest }, resolveDefinition), scenario,
           { host, isolation, actor, target: host.id, signal }),
       }),
     });
@@ -216,7 +221,8 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
       requireState(selected.status === 'LIVE');
       const { bundle, revision } = selected;
       return { revisionId: revision.revisionId, evidenceId: revision.evidence.id, bundleDigest: bundle.bundleDigest,
-        manifestBytes: bundle.manifestBytes, artifacts: Object.fromEntries(Object.entries(bundle.bindings).map(([k, v]) => [k, v.artifact])) };
+        manifestBytes: bundle.manifestBytes, artifacts: Object.fromEntries(Object.entries(bundle.bindings).map(([k, v]) => [k, v.artifact])),
+        ...(revision.source.view && { view: structuredClone(revision.source.view) }) };
     },
     async command(session, input) {
       const { actor, sessionId, signal, authorize } = session;
@@ -294,7 +300,7 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
         const context = inputs();
         admitted(draft, context);
         const execution = { digest: executionDigest(context), semantics: semanticsIdentity(context.semantics) };
-        const guide = await guideFor();
+        const guide = await guideFor(context.catalog.entries);
         const described = guide.readHostSemantics(context.semantics, context.catalog.entries);
         requireState(!described.problem && described.semantics && execution.semantics);
         const toApprove = { ...draft, execution };

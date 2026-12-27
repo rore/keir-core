@@ -1,6 +1,6 @@
 export type Phrase = string | { all: Phrase[] } | { any: Phrase[] };
 export type Labelled = { label: string; value: string }[];
-export type RuleFacts = { entrypoint: string; event: string; refuses?: { when: Phrase; shows: Labelled }; actions: { does: string; when: Phrase; values: Labelled }[] };
+export type RuleFacts = { entrypoint: string; event: string; refuses?: { when: Phrase; shows: Labelled }; returns?: Labelled; actions: { does: string; when: Phrase; values: Labelled }[] };
 export type ComparedRules = { programs: { entrypoint: string; source: string }[]; rules: (RuleFacts & { handled?: { does: string; code: string }[] })[] };
 export type RuleChange = { event: string; label: string; part: string; field?: string; before?: string; after?: string; whole?: boolean };
 
@@ -14,8 +14,9 @@ export const when = (value: Phrase) => value === "always" ? "every time" : value
 type Part = { label: string; when: Phrase; values: Labelled };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const whole = ({ when: condition, values }: Part) => [when(condition), ...values.map(({ label, value }) => `${label} ${value}`)].join(", ");
-const partsOf = ({ refuses, actions, handled = [] }: ComparedRules["rules"][number], refusalLabel: string): Part[] => [
+const partsOf = ({ refuses, returns, actions, handled = [] }: ComparedRules["rules"][number], refusalLabel: string): Part[] => [
   ...(refuses && refuses.when !== "never" ? [{ label: refusalLabel, when: refuses.when, values: refuses.shows }] : []),
+  ...(returns?.length ? [{ label: "Returns", when: "always", values: returns }] : []),
   ...actions.map(({ does, when: condition, values }) => ({ label: does, when: condition, values })),
   ...handled.map(({ does, code }) => ({ label: "Stops there", when: `“${does}” is rejected (${code})`, values: [] })),
 ];

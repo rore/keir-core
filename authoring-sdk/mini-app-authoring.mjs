@@ -64,7 +64,7 @@ function failureHint(failures) {
   return `The examples ran in isolation and gave other results than expected.\n${lines.join('\n')}\nThese examples are unchanged from the saved version: ${failures.map(({ id }) => id).join(', ')}. For each one, decide from the person's request alone. If the request changes the result, replace only that example, under the same ID and in the same place, and send everything else unchanged. If the request does not change it, the program is wrong and cannot be corrected here: do not replace the example, and reply that the change could not be prepared.`;
 }
 const missing = { never: 'nothing shows this happening', always: 'nothing shows this not happening', condition: 'nothing shows what happens when only this is not met',
-  value: 'nothing shows this value', handler: 'nothing shows this rejection' };
+  value: 'nothing shows this value', handler: 'nothing shows this rejection', evaluation: 'no example distinguishes this changed result' };
 const gapHint = gaps => `The examples pass, but they do not show every part of the programs:\n${gaps.slice(0, 16)
   .map(({ kind, rule, what }) => `- ${rule}. ${what}: ${missing[kind]}.`).join('\n')}\nAdd examples after the existing ones to show these parts. Keep the existing examples, the programs and everything else unchanged. Leave out a part that the declared actions and facts cannot show.`;
 
@@ -86,16 +86,20 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
         const { programs, agreement, cases } = candidate;
         const { semantics, entries } = described(), hidden = packet.undescribedUse(programs, entries);
         if (hidden) throw new PreparationError('CAPABILITY_UNAVAILABLE', hidden);
-        const prepared = await preparePublishedMiniApp(candidate, { compiler, resolveDefinition, validatePlan, signal, check, useHostRegistry: !!hostId, admit });
+        const prepared = await preparePublishedMiniApp(candidate, { compiler, resolveDefinition, validatePlan, signal, check,
+          useHostRegistry: !!hostId, admit, packet, isolation });
         const artifacts = Object.fromEntries(Object.entries(prepared.artifacts).map(([hook, bytes]) => [hook, Buffer.from(bytes).toString('utf8')]));
         const labels = names?.(), review = packet.reviewPrograms(programs, entries, semantics, labels);
         if (review.problem) throw Object.assign(new PreparationError('REVIEW_UNAVAILABLE', review.problem.path), { expected: review.problem.expected });
         // Added examples cannot hide what the earlier ones already showed, so only the open parts of the same programs run again.
         // Two different parts can have identical wording. Copy order depends only on the programs and catalog.
-        const open = tested?.programs === json(programs) && tested.open;
+        const plan = json({ programs, view: candidate.view });
+        const open = tested?.plan === plan && tested.open;
         const altered = packet.alteredPrograms(programs, entries, semantics).map((copy, copyId) => ({ ...copy, copyId }));
         const named = packet.alteredPrograms(programs, entries, semantics, labels);
-        const { status, at, failures, gaps } = await examine({ programs, cases, artifacts }, open ? altered.filter(copy => open.has(copy.copyId)) : altered, { signal });
+        const { status, at, failures, gaps } = await examine({
+          programs, cases, artifacts, ...(candidate.view && { view: candidate.view }),
+        }, open ? altered.filter(copy => open.has(copy.copyId)) : altered, { signal });
         if (at !== undefined) throw new PreparationError('EXAMPLES_UNAVAILABLE', `/cases/${at}`);
         const earlier = saved?.() ?? [];
         if (status === 'FAILED') {
@@ -111,6 +115,7 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
         const proposal = { kind, target, base, snapshot: snapshot(), isolationDigest,
            ...(hostId && { hostId }),
           source: { parameters: { kind }, programs, agreement, cases, review: { rules: review.rules, gaps: shown, ...(examples.length && { examples }) },
+            ...(prepared.preparation && { preparation: prepared.preparation, ...(candidate.view && { view: candidate.view }) }),
             ...(semantics && { semantics: semanticsIdentity(semantics) }) },
           artifacts, bundleDigest: prepared.bundleDigest };
         if (Buffer.byteLength(json(proposal)) > 65536) throw new PreparationError('CANDIDATE_TOO_LARGE', '/candidate');
@@ -119,7 +124,7 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
         // More examples cannot help when a refusal or an action could not be tested at all.
         if (status === 'UNAVAILABLE') throw new PreparationError('EXAMPLES_UNAVAILABLE', '/cases');
         if (unshown.length && !retry && cases.length < 16) {
-          tested = { programs: json(programs), open: new Set(gaps.map(gap => gap.copyId)) };
+          tested = { plan, open: new Set(gaps.map(gap => gap.copyId)) };
           retry = { path: '/cases', args: structuredClone(args) };
           throw refuse({ code: 'EXAMPLES_INCOMPLETE' }, '/cases', gapHint(unshown), status === 'PASSED' && terminal);
         }

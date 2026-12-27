@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { StudioAction, StudioState } from './dist/studio/state.js';
+import type { EvaluationView, StudioAction, StudioState } from './dist/studio/state.js';
 
 type Awaitable<T> = T | Promise<T>;
 type Authorize = () => Awaitable<void>;
@@ -44,7 +44,7 @@ export type Host = {
   semantics(): object;
   isolation(): { initial: object; operations: object[] };
   resolveDefinition(key: { model: string; entrypoint: string }): { dcmBytes: Buffer; pins: object; definitionId: string } | undefined;
-  validatePlan?(plan: { programs: object[]; cases: object[] }): void;
+  validatePlan?(plan: { programs: object[]; cases: object[]; view?: EvaluationView }): void;
   observeCase(input: Bindings & { actor: string; target: string; initial: unknown; actions: object[]; caseDigest: string; signal?: AbortSignal }):
     Promise<Trace & { caseDigest: string; bundleDigest: string }>;
   validateTrace?(trace: Trace & { actions: object[] }): void;
@@ -54,5 +54,5 @@ export function createAuthoring(options: { host: Host; store: Store; provider: P
 }): {
   read(session: Session): Promise<StudioState>;
   command(session: Session, input: Command): Promise<StudioState>;
-  selected(): Promise<(Bindings & { revisionId: string; evidenceId: string; bundleDigest: string }) | null>;
+  selected(): Promise<(Bindings & { revisionId: string; evidenceId: string; bundleDigest: string; view?: EvaluationView }) | null>;
 };

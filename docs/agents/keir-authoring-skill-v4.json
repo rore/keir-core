@@ -1,0 +1,26 @@
+{
+  "edition": 4,
+  "protocol": "keir-authoring-preparation/1",
+  "retained": "sha256:31eb1773c3aeda291d7c7fa06eccb13336886fafc8edda3f3425b5c1ed831d7d",
+  "instructions": {
+    "entry": "docs/agents/keir-evaluation.md",
+    "bytes": 1308,
+    "sha256": "8e12b243f1dd660f74484ed54a35859f2b3d5bf99a3adcda62778bc72d04214e"
+  },
+  "tools": {
+    "entry": "authoring/evaluation-packet.mjs",
+    "bytes": 3937,
+    "sha256": "a462fd0b0b140a1e26736ecf443e80db66b2caad723cb5f10423b0b80859d0f9"
+  },
+  "review": {
+    "entry": "authoring/review-evaluation.mjs",
+    "bytes": 7198,
+    "sha256": "ee265ecc2e0f6946f5afaf5aea44cefdf2851a5c0725cc4d147d8565df00cd3e"
+  },
+  "profile": {
+    "language": "keir/3",
+    "model": "keir-dcm/4",
+    "producer": "keir-compiler-java/0.6.0",
+    "bundle": "keir-mini-app/1"
+  }
+}
