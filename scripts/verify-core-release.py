@@ -417,7 +417,7 @@ def authoring_smoke(source, example, assets, version, sdk, npm, npm_cache, offli
     consumer.write_text("import { createAuthoring } from '@keir/authoring';\n"
                         "export type Host = Parameters<typeof createAuthoring>[0]['host'];\n", encoding="utf-8")
     run(["node", str(example / "node_modules/typescript/bin/tsc"), "--ignoreConfig",
-         "--module", "nodenext", "--strict", "--noEmit", str(consumer)], cwd=example, timeout=30)
+         "--module", "nodenext", "--types", "node", "--strict", "--noEmit", str(consumer)], cwd=example, timeout=30)
     probe = example / "authoring-smoke.mjs"
     shutil.copyfile(source / "authoring-sdk/smoke.mjs", probe)
     run(["node", str(probe), str(source / "examples/numeric/stock")], cwd=example, timeout=30)
