@@ -43,7 +43,7 @@
 
 **Plan review:** Agent technical review: § Plan review. Focused re-review approved the four corrections.
 
-**Approvals:** Product work approved in the coordinating conversation. The owner separately approved committing and pushing Core and Daymark, publishing the verified SDK archive after hosted checks, committing Seerr locally, and updating Daymark with a verified backup and rehearsal. The owner approved one independent live Personal and Team walkthrough on synthetic data, up to USD 2 including outstanding reservations. Equipment loans stays on version 1.
+**Approvals:** Product work approved in the coordinating conversation. The owner separately approved committing and pushing Core and Daymark, publishing the verified SDK archive after hosted checks, committing Seerr locally, and updating Daymark with a verified backup and rehearsal. The owner approved one independent live Personal and Team walkthrough on synthetic data, then directed that it proceed without the earlier budget gate. Equipment loans stays on version 1.
 
 **State:** Ready for review
 <!-- agent-workflow:end -->
@@ -79,6 +79,16 @@ Verification adequacy: The blocking implementation findings were resolved, indep
 Uncommitted snapshot identities (SHA-256 of the sorted changed-file path and content-hash list, excluding this Work Record and Seerr's local configuration): Core `9d1708929bca78f5214a022a20110098dbaec9d15773afe6e4f42d32ccc4cdc2`; Daymark `10dce1b77380d48e6dabc7c428f1db63c268c3556ae56443e2db98d098715e04`; Seerr `1964624b14e9f13663cc8608970cdbc022b165f57b27eff92a24d3bac5e5bdc4`.
 
 The reviewer noted a remaining nonblocking race for asynchronous stores: if two operations advance state between a replay's receipt and state reads, the receipt may report an earlier phase. Replay still performs no work. The fix covers a final append for the same operation, including the usual interrupted Confirm readback.
+
+## Delivery
+
+Core `b5941c2` passed [Keir contract](https://github.com/rore/keir-core/actions/runs/52128156943), [release packaging](https://github.com/rore/keir-core/actions/runs/52128156980) and [Agent Workflow](https://github.com/rore/keir-core/actions/runs/52128157120). Seerr `f90023f` was saved locally on `keir-authoring-sdk-0.1.2`.
+
+Daymark's [first hosted run](https://github.com/rore/keir-demo-app/actions/runs/52128160313) found six wrapper assertions still expecting a read without a replay receipt. `de5454a` checks the explicit `COMPLETE` or `INTERRUPTED` status and keeps the existing no-repeat assertions. All 15 focused SDK and distribution checks passed on the staged revision. [Full hosted CI](https://github.com/rore/keir-demo-app/actions/runs/52129033239) was started for this test-only follow-up. The SDK and production assets are unchanged. The exact SDK archive was downloaded and verified from the draft GitHub release, and the previous Daymark build and candidate both opened the same disposable backup.
+
+The second hosted run passed Node and 399 Chromium checks. Two saved-text browser assertions still counted only Send requests. `6397d78` asserts the exact authorized discussion bindings alongside the two Sends and retains the zero native writes assertion. Both focused Chromium checks and the [full hosted rerun](https://github.com/rore/keir-demo-app/actions/runs/52131719871) passed, including 947 Node and 401 Chromium checks. The production assets and SDK archive stay unchanged. The [published SDK 0.1.2](https://github.com/rore/keir-core/releases/tag/authoring-sdk-v0.1.2) archive and checksum were verified against the draft and the locally qualified bytes. Core 0.5.2 remains the latest Core release.
+
+The backed Daymark update serves the exact tested assets from `6397d78`. All 38 database tables, schema and Assistant settings matched the fresh backup. All three accounts retained access to saved work. The independent reviewer was cleared to start the live walkthrough on synthetic data.
 
 ## Plan review
 

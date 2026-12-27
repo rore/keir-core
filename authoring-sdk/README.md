@@ -16,9 +16,9 @@ You need Node.js 24.14.1 or later and Java 21. From a copy of the Keir repositor
 cd examples/authoring
 RELEASES=https://github.com/rore/keir-core/releases/download
 curl -fLO "$RELEASES/v0.5.2/keir-runtime-node-0.5.2.tgz" &&
-curl -fLO "$RELEASES/authoring-sdk-v0.1.1/keir-authoring-0.1.1.tgz" &&
+curl -fLO "$RELEASES/authoring-sdk-v0.1.2/keir-authoring-0.1.2.tgz" &&
 curl -fsSL "$RELEASES/v0.5.2/SHA256SUMS" | sha256sum --check --ignore-missing &&
-curl -fsSL "$RELEASES/authoring-sdk-v0.1.1/SHA256SUMS" | sha256sum --check &&
+curl -fsSL "$RELEASES/authoring-sdk-v0.1.2/SHA256SUMS" | sha256sum --check &&
 npm install &&
 node run.mjs
 ```
@@ -32,7 +32,7 @@ It stops if a checksum doesn't match. If your Mac has no `sha256sum`, use `shasu
 $ErrorActionPreference = 'Stop'
 cd examples/authoring
 $releases = 'https://github.com/rore/keir-core/releases/download'
-$packages = @{ 'v0.5.2' = 'keir-runtime-node-0.5.2.tgz'; 'authoring-sdk-v0.1.1' = 'keir-authoring-0.1.1.tgz' }
+$packages = @{ 'v0.5.2' = 'keir-runtime-node-0.5.2.tgz'; 'authoring-sdk-v0.1.2' = 'keir-authoring-0.1.2.tgz' }
 foreach ($release in $packages.Keys) {
   $file = $packages[$release]
   Invoke-WebRequest -UseBasicParsing "$releases/$release/$file" -OutFile $file

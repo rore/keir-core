@@ -17,7 +17,7 @@ The authoring SDK has its own releases. For a new installation, use these togeth
 
 | Core runtimes and compiler | Authoring SDK |
 | --- | --- |
-| [Core 0.5.2](https://github.com/rore/keir-core/releases/tag/v0.5.2) | [Authoring SDK 0.1.1](https://github.com/rore/keir-core/releases/tag/authoring-sdk-v0.1.1) |
+| [Core 0.5.2](https://github.com/rore/keir-core/releases/tag/v0.5.2) | [Authoring SDK 0.1.2](https://github.com/rore/keir-core/releases/tag/authoring-sdk-v0.1.2) |
 
 The compiler and the Java runtime need Java 21 (a JDK). The Node.js runtime needs Node.js 24. The authoring SDK needs Node.js 24.14.1 or later, and Java 21.
 
@@ -121,11 +121,11 @@ Pass your extension's source and your application's model. The compiler writes t
 You need the [Node.js runtime](#download-and-verify) from Core 0.5.2 and the SDK, both in your application's folder. The SDK includes the compiler and the assistant's instructions, so you don't download those.
 
 ```sh
-SDK=0.1.1
+SDK=0.1.2
 RELEASE="https://github.com/rore/keir-core/releases/download/authoring-sdk-v$SDK"
 curl -fLO "$RELEASE/keir-authoring-$SDK.tgz" &&
 curl -fsSL "$RELEASE/SHA256SUMS" | sha256sum --check &&
-npm install ./keir-runtime-node-0.5.2.tgz ./keir-authoring-0.1.1.tgz
+npm install ./keir-runtime-node-0.5.2.tgz "./keir-authoring-$SDK.tgz"
 ```
 
 <details>
@@ -133,13 +133,13 @@ npm install ./keir-runtime-node-0.5.2.tgz ./keir-authoring-0.1.1.tgz
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$release = 'https://github.com/rore/keir-core/releases/download/authoring-sdk-v0.1.1'
-$file = 'keir-authoring-0.1.1.tgz'
+$release = 'https://github.com/rore/keir-core/releases/download/authoring-sdk-v0.1.2'
+$file = 'keir-authoring-0.1.2.tgz'
 Invoke-WebRequest -UseBasicParsing "$release/$file" -OutFile $file
 Invoke-WebRequest -UseBasicParsing "$release/SHA256SUMS" -OutFile SHA256SUMS-authoring
 $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
 if (-not (Select-String -Path SHA256SUMS-authoring -SimpleMatch "$hash  $file" -Quiet)) { throw "Checksum mismatch: $file" }
-npm install ./keir-runtime-node-0.5.2.tgz ./keir-authoring-0.1.1.tgz
+npm install ./keir-runtime-node-0.5.2.tgz "./$file"
 ```
 
 </details>

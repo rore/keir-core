@@ -26,7 +26,7 @@ Daymark's backed rollout preserved saved work and settings. Independent live acc
 
 ## Stabilization follow-up
 
-The [stabilization plan](../../docs/internal/authoring-sdk-stabilization.md) protects the active selection during draft edits, aligns saved status with execution, and lets Daymark prepare an eligible unsaved proposal again from its discussion. Booking, Daymark Personal and Team, and local Seerr passed local qualification with the same unpublished `0.1.2` candidate. The Equipment loans recovery made zero provider calls on desktop and mobile copies. Independent review findings were resolved. See the [Work Record](../../.agent-workflow/tasks/authoring-sdk-stabilization.md) for hosted CI, publication, rollout and live acceptance.
+The [stabilization plan](../../docs/internal/authoring-sdk-stabilization.md) protects the active selection during draft edits, aligns saved status with execution, and lets Daymark prepare an eligible unsaved proposal again from its discussion. Booking, Daymark Personal and Team, and local Seerr qualified the same published [Authoring SDK 0.1.2](https://github.com/rore/keir-core/releases/tag/authoring-sdk-v0.1.2) archive. The Equipment loans recovery made zero provider calls on desktop and mobile copies. Independent review findings were resolved. See the [Work Record](../../.agent-workflow/tasks/authoring-sdk-stabilization.md) for hosted CI, rollout and live acceptance.
 
 ## Out of Scope
 
