@@ -79,9 +79,11 @@ const provider = {
     const text = message => ({ text: message, calls: [], usage: { inputTokens: 1, outputTokens: 1 } });
     if (request.toolResult) return text('The checks finished.');
     const { currentContext: { base, snapshot }, currentUserMessage } = JSON.parse(request.input);
+    const inline = currentUserMessage.startsWith('inline');
     const selection = currentUserMessage === 'reverse' ? 'second ? "second" : first ? "first" : "other"'
-      : 'first ? "first" : second ? "second" : "other"';
-    const actions = suite.filter(([id]) => currentUserMessage !== 'no-overlap' || id !== 'Both')
+      : inline ? 'input.first == true ? ("first") : (!(!input.second) ? "second" : "other")'
+        : 'first ? "first" : second ? "second" : "other"';
+    const actions = suite.filter(([id]) => !currentUserMessage.endsWith('no-overlap') || id !== 'Both')
       .map(([id, available, excluded, first, second, section]) => ({
       id, operation: 'review.item', args: { available, excluded, first, second },
       facts: currentUserMessage === 'incomplete' ? { visible: section !== '' } : { visible: section !== '', section },
@@ -129,7 +131,7 @@ async function command(action, text) {
   try { state = await authoring.command(session, request); }
   catch (error) { state = await authoring.read(session); throw error; }
 }
-for (const text of ['incomplete', 'reverse', 'no-overlap']) {
+for (const text of ['incomplete', 'reverse', 'no-overlap', 'inline-no-overlap']) {
   await command('send', text).catch(error => { assert.ok(error.code); });
   assert.equal(state.proposal, undefined);
 }
@@ -137,7 +139,7 @@ missingInvocation = true;
 await command('send', 'classify').catch(error => { assert.ok(error.code); });
 assert.equal(state.proposal, undefined);
 missingInvocation = false;
-await command('send', 'classify');
+await command('send', 'inline');
 assert.deepEqual(state.proposal.source.view, view);
 assert.equal(state.proposal.source.preparation, EVALUATION_PACKET_PIN);
 assert.deepEqual(state.proposal.source.review.rules[0].returns.map(({ label }) => label), ['section', 'visible']);

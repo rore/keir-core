@@ -1,5 +1,31 @@
 // Appended to the pinned edition-3 review module so both editions use the same
 // expression parser, wording and independent-example runner.
+function matchesChoiceTest(text, expected) {
+  try { return same(parse(text), expected); }
+  catch (error) { if (!(error instanceof Problem)) throw error; return false; }
+}
+
+function choiceTestBefore(source, end, expected) {
+  const tokens = [], prefix = source.slice(0, end).trimEnd();
+  TOKEN.lastIndex = 0;
+  for (let match; (match = TOKEN.exec(prefix));) {
+    tokens.push({ sign: match[4], from: TOKEN.lastIndex - match[0].trimStart().length });
+  }
+  while (tokens.at(-1)?.sign === '(') tokens.pop();
+  if (tokens.at(-1)?.sign !== '?') return;
+  const question = tokens.pop().from;
+  let depth = 0, index = tokens.length - 1;
+  for (; index >= 0; index--) {
+    const { sign } = tokens[index];
+    if (sign === ')') depth++;
+    else if (sign === '(' && depth) depth--;
+    else if (!depth && ['(', '?', ':', ','].includes(sign)) break;
+  }
+  const from = tokens[index + 1]?.from;
+  const text = prefix.slice(from, question).trimEnd();
+  if (from !== undefined && matchesChoiceTest(text, expected)) return { from, to: question, text };
+}
+
 export function reviewEvaluationPrograms(programs, entries, semantics, names) {
   const base = reviewPrograms(programs, entries, semantics, names);
   if (base.problem) return base;
@@ -57,28 +83,25 @@ export function alteredEvaluationPrograms(programs, entries, semantics, names) {
       dependencies(parse(binding.cel, parts, ends));
       for (const { from, to, neutral, node } of parts)
         add(flat(words.describe(resolve(node, scope))), copy => put(copy, changedExpression(binding, from, to, neutral)));
-      // Two adjacent choices can both match. Lift the second test ahead of
-      // the first while preserving both results and the original fallback.
+      // Two adjacent choices can both match. Use the parser's branch paths
+      // and exact source ranges, including for tests written inline.
       for (let at = 0; at + 2 < ends.length; at++) {
         const [first, second, fallback] = ends.slice(at, at + 3);
         const depth = first.path.length;
-        if (!depth || second.path.length !== depth + 1 || fallback.path.length !== depth + 1
+        if (!depth || second.path.length !== depth + 1 || fallback.path.length < depth + 1
           || !same(first.path.slice(0, -1), second.path.slice(0, -2))
-          || !same(second.path.slice(0, -1), fallback.path.slice(0, -1))
+          || !same(second.path.slice(0, -1), fallback.path.slice(0, depth))
           || !same(not(first.path.at(-1)), second.path.at(-2))
-          || !same(not(second.path.at(-1)), fallback.path.at(-1))) continue;
-        // The normal ordered-section form uses named Boolean let bindings
-        // for the two predicates. Reuse the source's exact expressions.
-        const earlier = first.path.at(-1)?.name, later = second.path.at(-1)?.name;
-        if (!earlier || !later || earlier === later) continue;
-        const preceding = binding.cel.slice(0, first.from);
-        const head = new RegExp(`\\b${earlier}\\s*\\?\\s*$`).exec(preceding);
-        const otherwise = binding.cel.slice(first.to, second.from).trim();
-        if (!head || !new RegExp(`^:\\s*${later}\\s*\\?$`).test(otherwise)
-          || binding.cel.slice(second.to, fallback.from).trim() !== ':') continue;
-        const [yes, next, last] = [first, second, fallback].map(({ from, to }) => binding.cel.slice(from, to));
-        add(`Which result takes precedence: ${flat(words.describe(resolve({ name: earlier }, scope)))} or ${flat(words.describe(resolve({ name: later }, scope)))}`, copy =>
-          put(copy, changedExpression(binding, head.index, fallback.to, `${later} ? ${next} : ${earlier} ? ${yes} : ${last}`)));
+          || !same(not(second.path.at(-1)), fallback.path[depth])) continue;
+        if (same(first.node, second.node)) continue;
+        const head = choiceTestBefore(binding.cel, first.from, first.path.at(-1));
+        const tail = choiceTestBefore(binding.cel, second.from, second.path.at(-1));
+        if (!head || !tail) continue;
+        const earlier = flat(words.describe(resolve(first.path.at(-1), scope)));
+        const later = flat(words.describe(resolve(second.path.at(-1), scope)));
+        // Give the later branch priority only when both tests match.
+        add(`Which result takes precedence: ${earlier} or ${later}`, copy =>
+          put(copy, changedExpression(binding, head.from, head.to, `(${head.text}) && !(${tail.text}) `)));
       }
     };
     for (const [name, binding] of Object.entries(original.return.record)) {

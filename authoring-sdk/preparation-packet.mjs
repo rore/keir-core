@@ -3,7 +3,7 @@ import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export const PACKET_PIN = 'sha256:31eb1773c3aeda291d7c7fa06eccb13336886fafc8edda3f3425b5c1ed831d7d';
-export const EVALUATION_PACKET_PIN = 'sha256:0e6f7c55376e2efdf803b26cacb008eb35d36e089a529e3bcd9e699dcf8aa405';
+export const EVALUATION_PACKET_PIN = 'sha256:e54e53967e75e7e833d6d44b6dc280c552cc6abd2394afbdd6e3e67a242180ab';
 const profile = { language: 'keir/3', model: 'keir-dcm/4', producer: 'keir-compiler-java/0.5.0', bundle: 'keir-mini-app/1' };
 const evaluationProfile = { ...profile, producer: 'keir-compiler-java/0.6.0' };
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
