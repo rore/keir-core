@@ -1,8 +1,10 @@
 import { json } from './identity-bytes.mjs';
 
 const states = new Set(['SHOWN', 'HIDDEN', 'FAILED', 'UNPROCESSED']);
+const validKeyPart = value => value === null || typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value);
 const validSide = side => states.has(side?.state) && (side.state !== 'SHOWN'
-  || typeof side.sectionId === 'string' && typeof side.reason === 'string' && Array.isArray(side.sortKey));
+  || typeof side.sectionId === 'string' && typeof side.reason === 'string'
+    && Array.isArray(side.sortKey) && Array.from(side.sortKey).every(validKeyPart));
 
 // The host pairs results from one authorized snapshot and supplies an explicit
 // outcome for each side, including items it could not process. A shown side
