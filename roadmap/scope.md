@@ -22,7 +22,7 @@ Core packages are distributed through [GitHub Releases](https://github.com/rore/
 
 ## Completed numeric delivery
 
-[Numeric values and rules](features/numeric-values-and-rules.md) is manager-accepted, done and [published as Core 0.5.0](../docs/releases/core-0.5.0.md). Core Integer/Decimal implementation, exact normalization helpers, runnable examples, installed packages, measurements, reconciled acceptance coverage and the corrected companion pass. Daymark's hosted run passes 606 Node tests and all 261 browser tests, with 12 unchanged opt-in process skips. Final technical and documentation findings are closed. The real journey covers authoring, simulation, approval, separate activation, retained selections and native enforcement through every supported create path. Publication preserves the exact qualified bytes; live environment changes and deployment remain separate.
+[Numeric values and rules](features/numeric-values-and-rules.md) is manager-accepted, done and [published as Core 0.5.0](https://github.com/rore/keir-core/blob/8b82313/docs/releases/core-0.5.0.md). Core Integer/Decimal implementation, exact normalization helpers, runnable examples, installed packages, measurements, reconciled acceptance coverage and the corrected companion pass. Daymark's hosted run passes 606 Node tests and all 261 browser tests, with 12 unchanged opt-in process skips. Final technical and documentation findings are closed. The real journey covers authoring, simulation, approval, separate activation, retained selections and native enforcement through every supported create path. Publication preserves the exact qualified bytes; live environment changes and deployment remain separate.
 
 ## Earlier released Core increment
 
@@ -38,7 +38,7 @@ No implementation assignment carries over from the completed deliveries below. A
 
 - Complete the explicitly qualified live provider matrix for [conversational authoring](features/conversational-authoring.md). Scripted transports and a successful real-provider journey are distinct evidence; a second provider is not yet qualified.
 - The numeric tag/notes rule still needs a bounded live-provider check, with separately approved provider/model, credentials and spend cap. Its scripted journey is already verified; this is not a request to rebuild it.
-- Maintenance: update and requalify Jackson/Guava when practical, preserving published assets. The [release assessment](../docs/releases/core-0.5.0.md#dependency-advisory-assessment) covers inspected Keir entry points, not every embedding application.
+- Maintenance: update and requalify Jackson/Guava when practical, preserving published assets. The [release assessment](https://github.com/rore/keir-core/blob/8b82313/docs/releases/core-0.5.0.md#dependency-advisory-assessment) covers inspected Keir entry points, not every embedding application.
 - Native task organization, the Daymark approval/lifecycle contract and the current machine-readable authoring contracts are delivered. Do not rebuild approval, simulation, task fields or the documented customer journey to satisfy older roadmap prose.
 - Keep [host-integration distribution](features/host-integration-assistant.md), [native model BOM parity](features/model-json-bom-parity.md), [reusable simulation](features/reusable-simulation.md), [resource qualification](features/runtime-resource-qualification.md) and [scale evidence](features/runtime-scale-observability.md) distinct from the delivered demo. Queued scope is not an instruction to start it all.
 

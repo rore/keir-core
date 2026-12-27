@@ -2,7 +2,7 @@
 <a id="effect4-structural-schemas"></a>
 # Structural schemas for single-write behavior
 
-Internal engineering reference: these Draft 2020-12 schemas describe decoded JSON values for single-write behavior. Exact profile selectors and wire identifiers are implementation details; see the [implementation reference](../../docs/internal/implementation-reference.md).
+Internal engineering reference: these Draft 2020-12 schemas describe decoded JSON values for single-write behavior.
 
 | Instance | Schema | ID |
 | --- | --- | --- |
@@ -30,7 +30,5 @@ Use the existing [project-local setup](../read-2/README.md#isolated-development-
 ```sh
 python scripts/check-read2-contracts.py
 ```
-
-[Validate one single-write document](../../docs/internal/implementation-reference.md#check-one-single-write-document).
 
 The checker also accepts `dcm` and `artifact`. It resolves references locally. Use the native compiler and runtimes for the checks described in the [language](../../docs/specs/language.md), [model](../../docs/specs/domain-model.md), [artifact](../../docs/specs/compiler-artifact.md) and [binding](../../docs/specs/host-model-binding.md) contracts.

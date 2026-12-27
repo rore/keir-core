@@ -21,8 +21,6 @@ An EVENT/AFTER_COMMIT extension may contain at most one possible write. A REQUES
 <a id="legacy-1-apis"></a>
 <a id="original-read-and-simulated-write"></a>
 
-[Earlier Java runtime APIs](../docs/internal/compatibility-reference.md#earlier-java-apis).
-
 ## Exact numbers in the current source profile
 
 Model `keir-dcm/4` uses canonical strings for Integer and Decimal business values, including capability arguments/results and rule outputs. Integer is signed int64. Decimal has at most 38 normalized coefficient digits and scale 0–18. Neither uses floating-point coercion or implicit rounding. Retained models keep their original type meanings.
@@ -44,6 +42,6 @@ $env:MAVEN_USER_HOME = "$PWD/.tools/maven"
 
 The opt-in coverage profile uses [JaCoCo](https://www.jacoco.org/jacoco/index.html), pinned in the [parent POM](../pom.xml). It reports actual component coverage in each module's `target/site/jacoco/` directory; it adds no coverage threshold or CI gate. Tests use local fixtures and simulated callbacks, with no live services. The runtime tests include checked-wire/AST mutations, fresh authority, exact traces, Unicode/false/empty values, and native timeout behavior. Shared scenario execution uses the same externally pinned golden bytes as Node; the batch test driver lives only in test sources.
 
-[Verification results](../docs/internal/history/verification.md) identify the tested package versions, scenarios and raw validation cases. See the [conformance index](../conformance/README.md) for the versioned inputs and independent expectations.
+See the [conformance index](../conformance/README.md) for the versioned inputs and independent expectations.
 
 See the [compiler build notes](../compiler-java/README.md) for pinned tooling and POSIX cache isolation.

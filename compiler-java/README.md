@@ -52,6 +52,4 @@ To test the launcher against a built compiler: `node --test compiler-java/batch/
 
 <a id="implementation-reference-for-earlier-examples"></a>
 
-[Build the original read and simulated-write artifacts](../docs/internal/implementation-reference.md#original-compiler-examples).
-
 Tests cover canonical byte/hash vectors, JSON/YAML rejection, Unicode, model and expression boundaries, host overrides, nominal/enum/dataflow failures, deterministic descriptors/checked metadata, and real CEL classification evaluation. They do not implement the runtimes or establish hard deadlines, complete memory isolation, production containment, or the broader language.

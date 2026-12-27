@@ -7,32 +7,27 @@
 
 The compiler checks a [Keir source document](language.md) against a trusted [domain capability model (DCM)](domain-model.md). It emits one canonical artifact that Java and Node can execute.
 
-Compiler identity, document formats and runtime compatibility version independently. This matrix defines their exact supported combinations. The [companion catalog](../agents/authoring-companion.md) records package/guide availability; use [installation](../installation.md) for released packages.
+Compiler identity, document formats and package versions are independent. The current compiler, `keir-compiler-java/0.5.0`, ships with Core 0.5.0 to 0.5.2. It accepts two source and model pairs:
 
-| Compiler | Source | DCM | Artifact | Scenario | Descriptor recipe | Status |
-| --- | --- | --- | --- | --- | --- | --- |
-| `keir-compiler-java/0.4.0` | `keir/2` | `keir-dcm/3` | `keir-artifact/3` | `keir-scenario/3` | `keir-record-descriptors/2` | Published; no numeric types or size |
-| `keir-compiler-java/0.5.0` | `keir/2` | `keir-dcm/3` | `keir-artifact/4` | `keir-scenario/4` | `keir-record-descriptors/2` | Published; retained authoring, no numeric types or size |
-| `keir-compiler-java/0.5.0` | `keir/3` | `keir-dcm/4` | `keir-artifact/4` | `keir-scenario/4` | `keir-record-descriptors/3` | Published; numeric authoring |
+| Source | DCM | Artifact | Scenario | Descriptor recipe | Use |
+| --- | --- | --- | --- | --- | --- |
+| [`keir/3`](../../schemas/source-3/source.schema.json) | [`keir-dcm/4`](../../schemas/dcm-4/dcm.schema.json) | [`keir-artifact/4`](../../schemas/artifact-4/artifact.schema.json) | [`keir-scenario/4`](../../schemas/scenario-4/scenario.schema.json) | `keir-record-descriptors/3` | New work, with exact numbers |
+| [`keir/2`](../../schemas/source-2/source.schema.json) | [`keir-dcm/3`](../../schemas/dcm-3/dcm.schema.json) | [`keir-artifact/4`](../../schemas/artifact-4/artifact.schema.json) | [`keir-scenario/4`](../../schemas/scenario-4/scenario.schema.json) | `keir-record-descriptors/2` | Hosts that keep a `/3` model. No numeric types or size |
 
-Structural schemas: retained [source `/2`](../../schemas/source-2/source.schema.json), [model `/3`](../../schemas/dcm-3/dcm.schema.json), [artifact `/3`](../../schemas/artifact-3/artifact.schema.json) and [scenario `/3`](../../schemas/scenario-3/scenario.schema.json); new [source `/3`](../../schemas/source-3/source.schema.json), [model `/4`](../../schemas/dcm-4/dcm.schema.json), [artifact `/4`](../../schemas/artifact-4/artifact.schema.json) and [scenario `/4`](../../schemas/scenario-4/scenario.schema.json). Semantic and cross-document checks remain required. Scenario `/4` covers both new artifact tuples without rewriting old scenarios or their identities. Its consumers require matching support; schemas alone do not qualify a runner.
+The compiler rejects crossed pairs. A schema describes structure only; the semantic and cross-document checks still apply. Under model `/3`, nominal String types named Integer or Decimal keep that meaning.
 
-The new compiler accepts exactly its two source/DCM pairs and always emits producer 0.5.0/artifact `/4`, even for nonnumeric programs. It rejects cross-pairs and DCM `/2` authoring. Retained `/2` source with DCM `/3` preserves model digest, recipe `/2` bytes, enum/nominal rules, default grants and 0.4 guard semantics, but the new artifact needs fresh pins and approval. Nominal String types named Integer/Decimal keep that meaning in `/3`. Original compiler packages remain the way to reproduce historical authoring behavior. Core 0.2.0's pair remains in the [historical matrix](workflow-expressions.md#version-matrix).
-
-Runtime 0.4.0 admits the first four exact tuples below with the same environment pins. Runtime 0.3.1 admits only the first three, and runtime 0.3.0 only the first two. Runtime 0.5.0 adds the last two; older runtimes reject artifact `/4`. Core 0.5.1 and 0.5.2 retain the 0.5.0 producer and these runtime tuples.
+The current runtimes run both pairs. They also run approved artifacts from earlier compilers, so upgrading never forces a recompile:
 
 | Artifact | Bound model | Producer | Descriptor recipe |
 | --- | --- | --- | --- |
-| `keir-artifact/2` | `keir-dcm/2` | `keir-compiler-java/0.2.0` | `keir-record-descriptors/2` |
-| `keir-artifact/3` | `keir-dcm/3` | `keir-compiler-java/0.3.0` | `keir-record-descriptors/2` |
-| `keir-artifact/3` | `keir-dcm/3` | `keir-compiler-java/0.3.1` | `keir-record-descriptors/2` |
-| `keir-artifact/3` | `keir-dcm/3` | `keir-compiler-java/0.4.0` | `keir-record-descriptors/2` |
-| `keir-artifact/4` | `keir-dcm/3` | `keir-compiler-java/0.5.0` | `keir-record-descriptors/2` |
 | `keir-artifact/4` | `keir-dcm/4` | `keir-compiler-java/0.5.0` | `keir-record-descriptors/3` |
+| `keir-artifact/4` | `keir-dcm/3` | `keir-compiler-java/0.5.0` | `keir-record-descriptors/2` |
+| `keir-artifact/3` | `keir-dcm/3` | `keir-compiler-java/0.3.0`, `0.3.1` or `0.4.0` | `keir-record-descriptors/2` |
+| `keir-artifact/2` | `keir-dcm/2` | `keir-compiler-java/0.2.0` | `keir-record-descriptors/2` |
 
-Mixed tuples, `/1` contracts and decision semantics inside `/2` are rejected by both runtimes. Producers absent from this matrix are also rejected. Existing approved artifacts keep their exact model, bytes and approval identities; upgrading the runtime does not recompile or deactivate them. New or edited source uses the host-selected authoring pair and requires normal approval of the new bytes. Historical source can seed a draft, but prior approval never transfers to a recompiled artifact. Match full identities, never semver ordering.
+Every other combination is rejected, including mixed rows and producers that aren't listed. Match full identities, never semver ordering. Only producers 0.4.0 and 0.5.0 allow values from conditional calls. Only model `/4` allows numbers.
 
-The exact 0.4.0 tuple and both 0.5 tuples admit guarded-result scalar dataflow. Earlier producers retain their original declaration/execution semantics. Only 0.5 with model `/4` admits numeric constructs. Relabeling bytes with an older producer, crossing model/recipe pairs or changing a schema never grants semantics or approval. Original golden artifacts and digests stay unchanged.
+Upgrading the runtime doesn't recompile, approve or deactivate anything. An existing artifact keeps its exact model, bytes and approval. New or edited source compiles to new bytes that need their own approval. Relabeling old bytes grants nothing.
 
 ### Compile source
 
@@ -101,8 +96,6 @@ The host selects approved artifact bytes and verifies their stored-byte integrit
 <a id="compiler-boundary"></a>
 <a id="legacy-read-compiler-boundary"></a>
 
-[Original read-only compiler and artifact](../internal/history/compatibility-reference.md#original-compiler-envelope).
-
 ## Canonical bytes and digest rules
 
 The shared [byte ceilings](runtime.md#limits) apply separately to each raw source/DCM document and to the complete DCM object serialized with the canonical JSON rules below. Each ceiling is 65,536 bytes, inclusive. Canonical escaping can expand a raw DCM that fits its input ceiling. The compiler rejects canonical DCM overflow with `BUDGET_EXCEEDED` at `/dcm`. The runtime enforces model bounds during binding and reports size failures under `/binding/dcm`. The whole-artifact ceiling is independent of both DCM ceilings.
@@ -129,7 +122,7 @@ Validate complete closed values before constructing a message and after extracti
 
 Node and Java prepare the same checked expressions in environments derived from these descriptors and variables. Runners independently validate the checked AST, overloads, type/reference maps and nominal/enum overlays; evaluator acceptance alone is not validation. Missing checked metadata must be rejected before execution.
 
-Supported artifact environment pins are `celJava: "0.14.0"`, `celNode: "0.6.1"`, `protobufJava: "4.35.1"`, `protobufNode: "2.6.2"`. Supporting packages are `dev.cel:protobuf:0.14.0` and `@bufbuild/cel-spec:0.6.1`. Java's heterogeneous-comparison option grants no mixed numeric comparisons or numeric support to retained profiles. See [testing](../internal/history/verification.md) for verification evidence.
+Supported artifact environment pins are `celJava: "0.14.0"`, `celNode: "0.6.1"`, `protobufJava: "4.35.1"`, `protobufNode: "2.6.2"`. Supporting packages are `dev.cel:protobuf:0.14.0` and `@bufbuild/cel-spec:0.6.1`. Java's heterogeneous-comparison option grants no mixed numeric comparisons or numeric support to retained profiles.
 
 ### Numeric checked operations
 
@@ -150,5 +143,3 @@ Only the numeric profile admits the following additional checked forms. `I`, `D`
 Integer arithmetic uses `add_int64`, `subtract_int64`, `multiply_int64`, `divide_int64`, `negate_int64`; ordering uses `less_int64`, `less_equals_int64`, `greater_int64`, `greater_equals_int64`. Equality/inequality use `equals`/`not_equals` only after exact scalar-type checks, including canonical Decimal equality. The trusted Integer division binding rejects a nonzero remainder; native truncating division is not this contract. Numeric functions are fixed runtime bindings, not user extension points. Reject double/uint/dyn, wrong or extra overloads, hidden metadata and internal Decimal access before execution. Node's planner must resolve its own matching trusted bindings; metadata strings alone do not select execution.
 
 <a id="admission-and-trust"></a>
-
-[Earlier admission and trust checks](../internal/history/compatibility-reference.md#external-admission-pins).

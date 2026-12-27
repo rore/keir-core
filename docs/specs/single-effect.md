@@ -26,7 +26,6 @@ Event extensions have at most one possible write. Pre-operation decisions have n
 
 <a id="versions-and-inherited-rules"></a>
 <a id="implementation-reference-inherited-source-and-format-rules"></a>
-[Original simulated-write source and artifact](../internal/history/compatibility-reference.md#original-write-formats) · [Frozen shared single-write contract](https://github.com/rore/keir-core/blob/57a74a57e6c5fec2e74d3561d4b2ad1da2e650c1/docs/specs/single-effect.md)
 
 ## Ordered simulation protocol and acceptance
 
@@ -41,5 +40,3 @@ Each stub is `{step,capability,version,args,protectedArgs,response}` in exact di
 `expect` is exactly `{outcome,calls,consumption}`. Compare the full outcome and trace, ordered calls of shape `{step,capability,version,args,protectedArgs}`, and the entrypoint's consumer result. EVENT_REPORT uses the existing report shape. DECISION uses `{status:ALLOWED,result}`, `{status:DENIED,result}` or exactly `{status:BLOCKED}`; the complete result includes any declared message. Trace sequences start at zero and match the entries' positions. Test clocks and fixture actions model deadlines and lost responses.
 
 For decision integration, observe the native operation independently of `consumption`. DENIED and BLOCKED cause zero native attempts. ALLOWED reaches fresh native validation once and may still fail before commit. Test authoritative no binding separately from a selected-but-unavailable extension, along with changed selection, permissions, proposed input and read facts. Native permissions, persistence, consistency and duplicate handling require separate host evidence. See the [decision acceptance matrix](pre-operation-decisions.md#acceptance-matrix-and-implementation-split).
-
-See [testing evidence](../internal/history/verification.md) for measured behavior and [earlier qualification](../internal/history/compatibility-reference.md#earlier-qualification) for historical fixtures.

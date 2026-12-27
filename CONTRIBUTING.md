@@ -41,7 +41,7 @@ See [conformance](conformance/README.md) for shared corpus and package checks, a
 
 Classify protected edits as equivalent, coverage-only or requirement-change. Weakening/removing/skipping/deferring/redefining an obligation needs explicit user approval for exact before/after behavior. Record evidence through Agent Workflow for in-scope work. Documentation applicability does not waive these obligations. Never weaken a contract to accommodate incomplete implementation.
 
-The [original protected-contract proposal](docs/internal/workflow/core-contract-ci-proposal.md#behavioral-contract) records the accepted paths and obligations. It is not an instruction to activate new protection. Use the [conformance guide](conformance/README.md) for current corpus commands and run resource/provider checks only through their explicit opt-in paths.
+Use the [conformance guide](conformance/README.md) for current corpus commands and run resource/provider checks only through their explicit opt-in paths.
 
 ## Release packages
 

@@ -12,4 +12,4 @@ Two different assistants can be involved: one that helps **you** add Keir to you
 
 Your application supplies the model, the tools and the approval flow. A guide or an assistant never grants permissions.
 
-The numbered `customer-authoring-guide` and `keir-authoring-skill` files in this folder are the instructions themselves, written for AI models. Released packages depend on their exact text, so old editions stay. You don't need to read them.
+The numbered `customer-authoring-guide` and `keir-authoring-skill` files in this folder are the instructions themselves, written for AI models. Released packages and their tests depend on the exact text, so older ones stay too. You don't need to read them.

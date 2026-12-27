@@ -31,4 +31,4 @@ The [Keir specification](specs/README.md) is the complete technical reference. I
 
 ## For contributors
 
-[Contributing](../CONTRIBUTING.md) · [Roadmap](../roadmap/scope.md) · [Release records](releases/) · [Engineering records](internal/README.md)
+[Contributing](../CONTRIBUTING.md) · [Roadmap](../roadmap/scope.md) · [Releases](https://github.com/rore/keir-core/releases) · [Engineering records](internal/README.md)

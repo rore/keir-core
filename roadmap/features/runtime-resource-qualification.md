@@ -12,7 +12,7 @@ repo: "keir-core"
 
 Close the production resource-evidence gap while preserving the already tested restricted scalar profile.
 
-Bounded measurements are delivered; the residual production-containment work is unassigned. Queued status does not invalidate earlier measurements or imply that the existing demo cannot execute. Current package hardening and installed-consumer qualification are recorded in the [Core 0.3.1 release record](../../docs/releases/core-0.3.1-candidate.md); those checks do not establish arbitrary host-code preemption or unmeasured scale.
+Bounded measurements are delivered; the residual production-containment work is unassigned. Queued status does not invalidate earlier measurements or imply that the existing demo cannot execute. Current package hardening and installed-consumer qualification are recorded in the [Core 0.3.1 release record](https://github.com/rore/keir-core/blob/8b82313/docs/releases/core-0.3.1-candidate.md); those checks do not establish arbitrary host-code preemption or unmeasured scale.
 
 ## In Scope
 

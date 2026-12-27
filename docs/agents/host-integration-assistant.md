@@ -64,15 +64,4 @@ Keir checks that a request key exists; the host must check that it's genuine. A 
 <a id="integrating-numeric-values"></a>
 For conditional results and numbers, use the [language rules](../specs/language.md#steps-and-data-flow) and [exact-number host helpers](../specs/host-model-binding.md#exact-numeric-text-helpers).
 
-<a id="archived-walkthrough"></a>
-<a id="compatibility-walkthrough-for-catalog-bound-reads"></a>
-<a id="implementation-reference-earlier-read-only-integration"></a>
-<a id="legacy-read2-integration-example"></a>
-<a id="walkthrough-design-and-verify-a-read2-host-integration"></a>
-An older kind of integration is described in the [historical walkthrough](../internal/history/catalog-bound-host-walkthrough.md#compatibility-walkthrough-for-catalog-bound-reads).
-
-<a id="run-the-packaged-hosts"></a>
-<a id="hand-the-proposal-to-the-host-owner"></a>
-Its [packaged-host commands](../internal/history/catalog-bound-host-walkthrough.md#run-the-packaged-hosts) and [host-owner handoff](../internal/history/catalog-bound-host-walkthrough.md#hand-the-proposal-to-the-host-owner) describe that earlier contract.
-
 **Reference:** the [embedding guide](../embedding.md), [host API](../specs/host-model-binding.md), [decision contract](../specs/pre-operation-decisions.md) and [runtime contract](../specs/runtime.md). For language rules, use the [instructions that match the Keir version](authoring-companion.md). Don't invent callbacks or extra model fields to hide unsupported behavior.

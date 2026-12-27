@@ -7,7 +7,7 @@ Own reader-facing guidance and examples across Core and Daymark. Load [shared gu
 - For agents, specify required inputs, ordered actions, tools and boundaries. Link the matching authoring guide and canonical contract instead of copying their rules.
 - Give each contract one authoritative home. Put commands in runnable guides, compatibility/pins in their catalogs, and dated qualification/design evidence in existing contributor records. Keep version numbers only where they change a reader's action.
 - Check changed links, commands and examples. For substantial onboarding changes, test the newcomer path with an unbriefed reader. Include contract changes in technical review. Self-review routine copy edits.
-- Preserve frozen guides, archives and required history. Label proposals and historical snapshots; do not present them as current instructions.
+- Document only the current version. Delete stale, duplicate and superseded pages instead of moving them to a history folder; Git keeps them. Mention an old version only when it changes what a reader must do now. Keep a frozen file only while a package, test or saved artifact reads its exact bytes.
 
 ## Writing style
 

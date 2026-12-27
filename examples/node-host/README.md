@@ -16,4 +16,3 @@
 <a id="original-simulated-write"></a>
 <a id="read2-and-effect2-examples"></a>
 <a id="catalog-bound-read-and-simulated-write-examples"></a>
-[Earlier Node.js examples](https://github.com/rore/keir-core/blob/8723d656123ec5c3016b50f4ecd60cd8413e9b23/examples/node-host/README.md)

@@ -66,4 +66,4 @@ Tasks belong to this example application. They aren't part of Keir.
 <a id="earlier-examples"></a>
 <a id="first-worked-customization-classify-a-task"></a>
 <a id="implementation-reference-earlier-task-examples"></a>
-**Reference:** [Embed Keir](../embedding.md) · [Mini-apps](../mini-apps.md) · [Simulation contract](../specs/single-effect.md#ordered-simulation-protocol-and-acceptance) · [Decisions before a save](../specs/pre-operation-decisions.md) · [Earlier examples](../internal/history/README.md)
+**Reference:** [Embed Keir](../embedding.md) · [Mini-apps](../mini-apps.md) · [Simulation contract](../specs/single-effect.md#ordered-simulation-protocol-and-acceptance) · [Decisions before a save](../specs/pre-operation-decisions.md)

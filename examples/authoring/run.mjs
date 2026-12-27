@@ -7,14 +7,17 @@ import { createAuthoringProvider } from '@keir/authoring/authoring-provider';
 import { host, mayBook } from './host.mjs';
 import { savedReply } from './saved-reply.mjs';
 
-const config = readAuthoringConfig();
-if (config.status !== 'ready' && config.code !== 'AI_NOT_CONFIGURED') throw new Error(config.code);
-const live = config.status === 'ready';
-const request = live && process.argv.slice(2).join(' ')
-  || 'Refuse a booking with guests if the room does not allow guests. Say: Choose a room that allows guests.';
+// Without a request, everything stays offline. With one, a real AI provider is called, and it may charge you.
+const asked = process.argv.slice(2).join(' ');
+const config = asked ? readAuthoringConfig() : null;
+if (asked && config.status !== 'ready') {
+  console.error(`Your own request needs an AI provider: ${config.code}. The variables are listed in authoring-sdk/README.md.`);
+  process.exit(1);
+}
+const request = asked || 'Refuse a booking with guests if the room does not allow guests. Say: Choose a room that allows guests.';
 
 // Use a file instead of ':memory:' to keep the conversation and the rule.
-const studio = createAuthoring({ host, provider: live ? createAuthoringProvider(config) : savedReply, store: sqliteStore(new DatabaseSync(':memory:')) });
+const studio = createAuthoring({ host, provider: asked ? createAuthoringProvider(config) : savedReply, store: sqliteStore(new DatabaseSync(':memory:')) });
 
 // Your server sets the person and the session. authorize() throws if they may no longer change rules.
 const session = { actor: 'admin', sessionId: 'example', authorize() {} };
@@ -28,21 +31,28 @@ const act = async (action, text) => {
   }
 };
 
-console.log(`You: ${request}\n${live ? `Asking ${config.model}. This can take a minute.` : 'No AI provider is set, so a saved reply is used.'}`);
+console.log(`You: ${request}\n${asked ? `Asking ${config.model}. This can take a minute.` : 'Using a saved reply instead of an AI provider.'}`);
 await act('send', request);
 console.log(`Assistant: ${state.messages.at(-1).text}`);
 if (!state.proposal) process.exit(); // The assistant asked a question or explained a limit.
 
 // Keir writes this description from the rule itself, not from what the assistant said about it.
+const nested = condition => typeof condition === 'string' ? condition : `(${plain(condition)})`;
 const plain = condition => typeof condition === 'string' ? condition
-  : condition.all ? condition.all.map(plain).join(' and ') : condition.any ? condition.any.map(plain).join(' or ') : JSON.stringify(condition);
+  : (condition.all ?? condition.any).map(nested).join(condition.all ? ' and ' : ' or ');
 const { review, cases } = state.proposal.source;
-for (const { event, refuses, ifFails } of review.rules) {
-  if (refuses) console.log(`\n${event}, refuse when ${plain(refuses.when)}`);
-  console.log(`If the rule fails: ${ifFails}`);
+for (const { event, refuses, handled, ifFails, notes } of review.rules) {
+  console.log(`\n${event}, refuse when: ${plain(refuses.when)}`);
+  for (const { label, value } of refuses.shows) console.log(`  ${label}: ${value}`);
+  for (const { does, code } of handled) console.log(`  If "${does}" answers ${code}, the rule stops: ${ifFails}`);
+  console.log(`  If the rule fails: ${ifFails}`);
+  for (const note of notes) console.log(`  Note: ${note}`);
 }
 for (const { id, initial, actions, expected } of cases) {
-  console.log(`Example ${id}: ${JSON.stringify({ ...initial, ...actions[0].args })} -> ${JSON.stringify(expected[0].facts)}`);
+  console.log(`Example ${id}, starting with ${JSON.stringify(initial)}`);
+  for (const { id: step, args } of actions) {
+    console.log(`  ${step} ${JSON.stringify(args)} -> ${JSON.stringify(expected.find(item => item.step === step).facts)}`);
+  }
 }
 for (const { rule, what } of review.gaps) console.log(`Not shown by the examples: ${rule}: ${what}`);
 

@@ -123,8 +123,8 @@ You need the [Node.js runtime](#download-and-verify) from Core 0.5.2 and the SDK
 ```sh
 SDK=0.1.1
 RELEASE="https://github.com/rore/keir-core/releases/download/authoring-sdk-v$SDK"
-curl -fLO "$RELEASE/keir-authoring-$SDK.tgz"
-curl -fsSL "$RELEASE/SHA256SUMS" | sha256sum --check
+curl -fLO "$RELEASE/keir-authoring-$SDK.tgz" &&
+curl -fsSL "$RELEASE/SHA256SUMS" | sha256sum --check &&
 npm install ./keir-runtime-node-0.5.2.tgz ./keir-authoring-0.1.1.tgz
 ```
 

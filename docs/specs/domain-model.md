@@ -3,7 +3,7 @@
 
 The domain capability model (DCM) is the host's contract for an extension: hooks, data and approved operations. The compiler and runtimes check decoded structure, references, byte limits and field relationships. Use the [profile matrix](compiler-artifact.md#source-and-artifact-identity) to select a supported source/model pair.
 
-The [`keir-dcm/3` schema](../../schemas/dcm-3/dcm.schema.json) stays unchanged; development `/4` uses a separate schema. Use the [version rules](compiler-artifact.md#source-and-artifact-identity) to select the exact schema and distinguish authoring, retained execution and package support.
+New models use [`keir-dcm/4`](../../schemas/dcm-4/dcm.schema.json). [`keir-dcm/3`](../../schemas/dcm-3/dcm.schema.json) is still supported, without numeric types. The [version rules](compiler-artifact.md#source-and-artifact-identity) show what each one works with.
 
 The model doesn't say what an event or operation means, or how one affects another. A host that offers AI authoring adds that in a separate [semantics document](host-semantics.md), which never changes the model or its fingerprint.
 
@@ -142,5 +142,3 @@ The [structural checker](../../scripts/check-keir-contracts.py) checks available
 <a id="implementation-reference-original-read-only-model"></a>
 <a id="closed-schema"></a>
 <a id="sample-model"></a>
-
-[Original read-only model and sample](../internal/history/compatibility-reference.md#original-read-model).

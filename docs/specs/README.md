@@ -26,7 +26,7 @@ Use the [exact profile matrix](compiler-artifact.md#source-and-artifact-identity
 
 <a id="numeric-qualification-status"></a>
 <a id="descriptor-and-bounded-runtime-evidence"></a>
-See [installation](../installation.md) and the [companion catalog](../agents/authoring-companion.md) to select packages and an authoring guide.
+See [installation](../installation.md) for packages and [instructions for an assistant](../agents/authoring-companion.md) for the matching authoring guide.
 
 <a id="maintaining-a-contract"></a>
-For contribution and verification requirements, see [Contributing](../../CONTRIBUTING.md). Earlier contracts and design rationale are in [documentation history](../internal/history/README.md). The [generic hook page](generic-hook-capability-contract.md) only keeps older links working; its rules now live in the pages above.
+For contribution and verification requirements, see [Contributing](../../CONTRIBUTING.md).

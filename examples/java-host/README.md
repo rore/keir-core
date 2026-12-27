@@ -38,4 +38,3 @@ The bundle directory contains the canonical `manifest.json` and each selected ho
 <a id="post-commit-effect-simulation"></a>
 <a id="effect1-post-commit-simulation"></a>
 <a id="original-post-commit-write-simulation"></a>
-[Earlier Java examples](https://github.com/rore/keir-core/blob/8723d656123ec5c3016b50f4ecd60cd8413e9b23/examples/java-host/README.md)

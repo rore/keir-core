@@ -14,13 +14,39 @@ You need Node.js 24.14.1 or later and Java 21. From a copy of the Keir repositor
 
 ```sh
 cd examples/authoring
-curl -fLO https://github.com/rore/keir-core/releases/download/v0.5.2/keir-runtime-node-0.5.2.tgz
-curl -fLO https://github.com/rore/keir-core/releases/download/authoring-sdk-v0.1.1/keir-authoring-0.1.1.tgz
+RELEASES=https://github.com/rore/keir-core/releases/download
+curl -fLO "$RELEASES/v0.5.2/keir-runtime-node-0.5.2.tgz" &&
+curl -fLO "$RELEASES/authoring-sdk-v0.1.1/keir-authoring-0.1.1.tgz" &&
+curl -fsSL "$RELEASES/v0.5.2/SHA256SUMS" | sha256sum --check --ignore-missing &&
+curl -fsSL "$RELEASES/authoring-sdk-v0.1.1/SHA256SUMS" | sha256sum --check &&
+npm install &&
+node run.mjs
+```
+
+It stops if a checksum doesn't match. If your Mac has no `sha256sum`, use `shasum -a 256` with the same options.
+
+<details>
+<summary>Windows PowerShell</summary>
+
+```powershell
+$ErrorActionPreference = 'Stop'
+cd examples/authoring
+$releases = 'https://github.com/rore/keir-core/releases/download'
+$packages = @{ 'v0.5.2' = 'keir-runtime-node-0.5.2.tgz'; 'authoring-sdk-v0.1.1' = 'keir-authoring-0.1.1.tgz' }
+foreach ($release in $packages.Keys) {
+  $file = $packages[$release]
+  Invoke-WebRequest -UseBasicParsing "$releases/$release/$file" -OutFile $file
+  Invoke-WebRequest -UseBasicParsing "$releases/$release/SHA256SUMS" -OutFile "SHA256SUMS-$release"
+  $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+  if (-not (Select-String -Path "SHA256SUMS-$release" -SimpleMatch "$hash  $file" -Quiet)) { throw "Checksum mismatch: $file" }
+}
 npm install
 node run.mjs
 ```
 
-In PowerShell, type `curl.exe` instead of `curl`. Node.js may print a warning that SQLite is experimental. In your own application, [check the downloads](https://github.com/rore/keir-core/blob/main/docs/installation.md#install-the-authoring-sdk) too.
+</details>
+
+Node.js may print a warning that SQLite is experimental.
 
 The example shows the proposal and asks you three questions: save and check it, approve it, turn it on. Answer `y` to each. It ends with:
 
@@ -29,7 +55,9 @@ Sam books the library with 2 guests: refused. Choose a room that allows guests.
 Sam books the hall with 2 guests: saved
 ```
 
-Without an AI provider, the example uses a saved reply. Everything else is real: the compiler, the checks, the approval and the runtime. To ask a real assistant for an extension of your own, set these variables first. The provider may charge you.
+This run is always offline. A saved reply stands in for the AI provider. Everything else is real: the compiler, the checks, the approval and the runtime.
+
+To ask a real assistant for an extension of your own, set these variables and pass your request. **The provider may charge you.**
 
 | Variable | OpenAI | Anthropic |
 | --- | --- | --- |
@@ -48,7 +76,7 @@ node run.mjs "Refuse a booking with more guests than seats"
 | `send` | Sends the message, the recent conversation and what your application offers to the AI provider. The assistant answers, asks a question or makes a proposal. The SDK shows a proposal only if it compiles, can be described completely and passes its own examples |
 | `confirm` | Saves the proposal as a draft, then runs its examples again |
 | `check` | Runs the draft's examples again. This removes an earlier approval |
-| `approve` | Records that this person approved this exact version with these results |
+| `approve` | Records that this person approved this exact version with these results. It works only if the examples passed and ran every extension in the draft |
 | `activate` | Puts the approved draft in use |
 | `disable` | Turns off the extension in use |
 
@@ -97,13 +125,26 @@ One host can offer several moments, such as "after a loan is added" and "before 
 
 `createAuthoringProvider` supports the two models in the table above. To use another model, write an object with a `complete(request)` method. It returns text or one tool call, and the number of tokens used. See the [types](https://github.com/rore/keir-core/blob/main/authoring-sdk/index.d.ts).
 
-The SDK doesn't limit spending. To control it, pass `beforeDispatch` to `createAuthoring`. It runs before each AI request, and the request isn't sent if it returns `false`. If you count money, hold the possible cost before the request and keep the hold until you know what was used.
+The SDK doesn't limit spending. To refuse a request, pass `beforeDispatch` to `createAuthoring`. It runs before each AI request, and the request isn't sent if it returns `false`. It can only refuse. It doesn't keep accounts for you.
+
+For a hard spending limit, use your own store:
+
+1. When it saves the checkpoint for an AI request, reserve the highest possible cost in the same transaction. That checkpoint has the phase `DISPATCH` and the kind `provider`.
+2. When it saves the matching `RESULT`, replace the reservation with the usage it reports.
+3. If the usage is unknown, or no result arrives, keep the reservation. The provider may still charge you.
 
 ### 3. The store: where the work is saved
 
-`sqliteStore` keeps the conversation, the draft and the extension in use. Use one database for each independent set of extensions. Everyone with access to it shares one conversation and one active version, so it suits a small group of administrators.
+`sqliteStore` keeps the conversation, the draft and the extension in use. Use a separate database, with its own connection, for each independent set of extensions. Everyone with access to it shares one conversation and one active version, so it suits a small group of administrators.
 
-If you need something else, such as private drafts, write your own store. `append` must check the previous version, call the `authorize` function it receives and save, all in one transaction. Daymark does this: it uses the SDK's parts with [its own storage](https://github.com/rore/keir-demo-app/blob/main/docs/read-extension-lifecycle.md#authoring-sdk).
+If you need something else, such as shared storage for several servers, write your own store. It must:
+
+- save each version as a complete snapshot, together with its operation ID and request, and keep them
+- refuse a save if the version isn't exactly one higher than the last
+- refuse an operation ID that was used for a different request
+- call the `verify` function that `append` receives, and save only if it succeeds, all in one transaction.
+
+For private drafts or several discussions, use the SDK's separate parts instead of `createAuthoring`. [Daymark does this](https://github.com/rore/keir-demo-app/blob/main/docs/read-extension-lifecycle.md#authoring-sdk), with its own flow and storage.
 
 ### 4. The session: who is asking
 
@@ -154,7 +195,7 @@ const selected = await studio.selected();
 | A manifest and artifacts | Run them with `@keir/runtime-node`, as `mayBook` does in the example |
 | It throws | Stop. Something is wrong with the saved version, or nobody has chosen yet |
 
-A new store has no choice yet, so `selected()` throws. When you set up the application, send `disable` once to start with extensions turned off.
+A new store has no choice yet, so `selected()` throws. When you set up a store that you know is new, an administrator can send `disable` once to start with extensions turned off. Never do this automatically, at startup or because `selected()` failed. That would turn off a check that people rely on.
 
 `ALLOW` lets your application continue with its own checks. It doesn't replace them. [Decisions before an operation](https://github.com/rore/keir-core/blob/main/docs/embedding.md#before-a-native-operation) has the details.
 
@@ -170,7 +211,11 @@ Errors have a `code`:
 | `SHARED_OFFER_INVALID`, `INVALID_TOOL_ARGUMENTS` | The assistant's proposal didn't pass, and couldn't be corrected. Nothing was offered |
 | `TOOL_FAILED` | The proposal couldn't be checked. First make sure that Java 21 works: set `JAVA_HOME`, or put `java` on the path |
 
-**If a reply is lost**, read the state, or send the same command again with the same `operationId`, `version` and text. The SDK then returns the saved state and doesn't repeat the work. If `confirm` was interrupted after it saved the draft, use `check` to finish.
+**If a reply is lost**, read the state first. It shows what was saved.
+
+You can also send the same command again, from the same person and session, with exactly the same input, including `operationId` and `version`. If the SDK had saved anything for it, it doesn't start the work again. It returns the state as it is now. That state can be unfinished, or already changed by someone else, so it doesn't prove that your command completed. If nothing had been saved, the command runs now.
+
+If `confirm` was interrupted after it saved the draft, use `check` to finish. Offer `approve` only when `draft.evidence.eligible` is true.
 
 ## Compatibility
 
@@ -180,4 +225,4 @@ Errors have a `code`:
 | Formats | Source `keir/3`, model `keir-dcm/4`, mini-app `keir-mini-app/1` |
 | Included | The compiler (`keir-compiler-java/0.5.0`) and the assistant's instructions (preparation packet, edition 3) |
 
-The SDK is experimental, so its API can change between versions. If you set a spending limit in 0.1.0, move it to `beforeDispatch` before you upgrade. Version 0.1.1 refuses the old setting, so it can't be dropped by accident.
+The SDK is experimental, so its API can change between versions.

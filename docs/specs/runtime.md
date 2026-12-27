@@ -3,9 +3,9 @@
 
 This page defines how the runtime executes a prepared program. See [Host model binding](host-model-binding.md#bind-the-dcm-and-prepare-a-compiled-rule) for Java and Node APIs and [Compiler and artifact](compiler-artifact.md) for the artifact format.
 
-Implementation evidence belongs in [testing](../internal/history/verification.md); pending resource qualification belongs in the [resource roadmap](../../roadmap/features/runtime-resource-qualification.md). Neither changes the limits or guarantees specified here.
+Pending resource qualification belongs in the [resource roadmap](../../roadmap/features/runtime-resource-qualification.md). It doesn't change the limits or guarantees specified here.
 
-Select the host-supported [exact profile](compiler-artifact.md#source-and-artifact-identity). Qualification and package availability are recorded in the [companion catalog](../agents/authoring-companion.md); they do not upgrade an installed host or change the limits below.
+Select the host-supported [exact profile](compiler-artifact.md#source-and-artifact-identity).
 
 <a id="corrected-effect4-invocation-boundary"></a>
 <a id="effect4-execution"></a>
@@ -14,7 +14,7 @@ Select the host-supported [exact profile](compiler-artifact.md#source-and-artifa
 
 1. Validate the [fresh invocation context](host-model-binding.md#invocation-inputs-and-adapter-context), including deadline, input, protected bindings, event and presence of the original key. Start with only the validated business record in the source environment as `input`.
 2. Visit steps in source order. A BIND evaluates and saves its value. A CALL with a false guard skips argument evaluation and dispatch, binds no result and consumes no dynamic call or write budget. It still counts as a reached step. Static validation counts every possible call and write regardless of its guard.
-3. For a reached call, check limits and the DCM's restrictions, validate arguments and dispatch once. The implementation receives business and protected arguments separately. Validate a successful response's result against the declared type. Producers before 0.4.0 make it available only for unguarded calls. The exact 0.4.0 tuple and both development 0.5 tuples also retain successful guarded results under the scalar proof rules below.
+3. For a reached call, check limits and the DCM's restrictions, validate arguments and dispatch once. The implementation receives business and protected arguments separately. Validate a successful response's result against the declared type. Results of guarded calls are available only under the scalar proof rules below, and only for [producers that support them](compiler-artifact.md#source-and-artifact-identity).
 4. A declared business rejection ends step execution. Evaluate its matching handler, if present, in the environment immediately before the call and validate the handler's output. A handler does not catch malformed responses, runtime failures, limits or uncertain effects. On the normal path, evaluate and validate the root return after all steps. A failure stops further steps and dispatch.
 
 The same artifact and exact model can run against separately bound real or simulated implementations. Simulation reports what its own implementations did. It supplies no evidence of a native commit.
@@ -114,7 +114,7 @@ ALLOWED permits fresh native checks; it supplies no evidence of a native commit.
 
 ## Limits
 
-The compiler and runtime enforce these ceilings at the applicable boundaries. The current binding and invocation APIs use fixed runtime limits. The DCM can [restrict capability use](domain-model.md#call-and-write-policy). Measured performance belongs in the [verification record](../internal/history/verification.md).
+The compiler and runtime enforce these ceilings at the applicable boundaries. The current binding and invocation APIs use fixed runtime limits. The DCM can [restrict capability use](domain-model.md#call-and-write-policy).
 
 | Quantity | Ceiling |
 | --- | ---: |
@@ -151,7 +151,3 @@ Check time at invocation entry and before each step, expression and dispatch, af
 <a id="implementation-reference-earlier-execution-contracts"></a>
 <a id="prepare-and-invoke"></a>
 <a id="outcomes-and-trace"></a>
-
-[Earlier runtime execution contracts](../internal/history/compatibility-reference.md#earlier-runtime).
-
-In the earlier admission APIs, optional `admission.limits` is a closed narrowing-only record with optional `steps` (0..8), `calls` (0..4), `totalAstNodes` (0..512) and `traceEvents` (2..64). Omitted fields retain the profile's ceilings. Preparation enforces narrowed static step, call and AST limits. Execution checks the narrowed step, call and trace limits, with the required trace capacity reserved before dispatch. These quotas leave every other hard cap in force.

@@ -123,5 +123,3 @@ See [Model reference](compiler-artifact.md#model-reference) for the exact fields
 <a id="coexistence-and-lifecycle"></a>
 <a id="equivalent-host-sketches"></a>
 <a id="conformance-obligations"></a>
-
-[Earlier binding and invocation contracts](../internal/history/compatibility-reference.md#earlier-binding).

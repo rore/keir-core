@@ -36,7 +36,7 @@ Supporting or migrating development formats, requiring AI or every optional prop
 
 ## Notes
 
-The [Core 0.3.1 release](https://github.com/rore/keir-core/releases/tag/v0.3.1) is published as a normal release. Its [release and preparation record](../../docs/releases/core-0.3.1-candidate.md) records repeat-build identity, installed Java/Node consumers, compatibility regressions and verified downloads of all seven assets. The [Windows delivery record](../../.agent-workflow/tasks/windows-authoring-guide-integrity.md) records Daymark's later data-preserving update and guide checkout fix. That rollout made no live provider request. Repository visibility, registry publication, anonymous empty-cache access and broader production-containment claims remain separate, not unfinished package delivery.
+The [Core 0.3.1 release](https://github.com/rore/keir-core/releases/tag/v0.3.1) is published as a normal release. Its [release and preparation record](https://github.com/rore/keir-core/blob/8b82313/docs/releases/core-0.3.1-candidate.md) records repeat-build identity, installed Java/Node consumers, compatibility regressions and verified downloads of all seven assets. The [Windows delivery record](../../.agent-workflow/tasks/windows-authoring-guide-integrity.md) records Daymark's later data-preserving update and guide checkout fix. That rollout made no live provider request. Repository visibility, registry publication, anonymous empty-cache access and broader production-containment claims remain separate, not unfinished package delivery.
 
 ### Earlier release evidence
 

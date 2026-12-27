@@ -11,13 +11,14 @@ There are two sets. They have separate edition numbers, so edition 3 of one isn'
 | --- | --- | --- |
 | **Use it for** | An assistant inside your application that prepares proposals for people | Any assistant or tool that writes Keir source |
 | **It contains** | Instructions, a proposal tool with typed fields, and code that describes and checks a proposal | A language guide, schemas and examples |
-| **For Core 0.5.0 to 0.5.2** | [Edition 3](#stage-the-edition-3-preparation-packet) | [Edition 9](#choose-an-edition) |
+| **Current** | [Edition 3](#stage-the-edition-3-preparation-packet), for Core 0.5.2 | [Edition 9](#choose-an-edition), for the language in Core 0.5 |
 
 Neither one gives the assistant any permissions. Your application supplies the model, the tools and the approval flow.
 
-<a id="stage-the-edition-2-preparation-packet"></a>
 <a id="stage-the-edition-3-preparation-packet"></a>
 ## The preparation packet
+
+It targets source `keir/3`, model `keir-dcm/4` and [mini-app](../specs/mini-app.md) `keir-mini-app/1`. Use it with Core 0.5.2.
 
 Export it from a copy of the Keir repository. Set `REVISION` to the commit that you pin:
 
@@ -71,9 +72,10 @@ Allow at most two AI requests for each message. The second one may do only one t
 A difference between expected and actual results is never a reason for a general rewrite. Show the person every changed or removed example before they confirm.
 
 <a id="choose-an-edition"></a>
+<a id="verify-before-loading"></a>
 ## The authoring companion
 
-Edition 9 matches Core 0.5.0, 0.5.1 and 0.5.2, which share one compiler contract.
+Edition 9 describes the language that Core 0.5.0, 0.5.1 and 0.5.2 share. Its archive was built and tested with Core 0.5.0, so its manifest names that version.
 
 1. Download `keir-authoring-companion-v9.zip` and its `.sha256` file from [Core 0.5.0](https://github.com/rore/keir-core/releases/tag/v0.5.0). Later releases don't include it again.
 2. Check the archive before you extract or load it. In a copy of the Keir repository, set `ARCHIVE` to the file and `PIN` to the published hash:
@@ -84,34 +86,4 @@ Edition 9 matches Core 0.5.0, 0.5.1 and 0.5.2, which share one compiler contract
 
 3. Load the [guide](customer-authoring-guide-v9.md) that the manifest names. Give the assistant your model and tools separately.
 
-Some files inside the archives still say `candidate`, because released files are never edited. This page says what is current.
-
-<a id="verify-before-loading"></a>
-<a id="development-edition-8"></a>
-<a id="edition-8"></a>
-<a id="qualified-candidate-edition-8"></a>
-<a id="qualified-candidate-edition-9"></a>
-<a id="licensed-candidate-edition-7"></a>
-<a id="licensed-candidate-edition-6"></a>
-## Earlier versions
-
-Use these only if your application is pinned to an older Keir version.
-
-| Core version | Companion |
-| --- | --- |
-| 0.4.0 | [Edition 8](customer-authoring-guide-v8.md), published with [Core 0.4.0](https://github.com/rore/keir-core/releases/tag/v0.4.0) |
-| 0.3.1 | [Edition 7](customer-authoring-guide-v7.md), published with [Core 0.3.1](https://github.com/rore/keir-core/releases/tag/v0.3.1) |
-| 0.3.0 | [Edition 5](customer-authoring-guide-v5.md), published with [Core 0.3.0](https://github.com/rore/keir-core/releases/tag/v0.3.0). [Edition 6](customer-authoring-guide-v6.md) was never published |
-| 0.2.0 | [Edition 4](customer-authoring-guide-v4.md) |
-| 0.1.0 | [Edition 3](customer-authoring-guide-v3.md) |
-
-Editions 1 and 2 describe earlier previews. The [compatibility matrix](../specs/compiler-artifact.md#source-and-artifact-identity) has the exact versions.
-
-For an earlier preparation packet, [edition 2](keir-authoring-skill-v2.md) uses the same export command with `keir-authoring-skill-v2.json`, `keir-authoring-skill-v2.md` and `prepare-candidate.mjs`, without `host-semantics.mjs` and `review.mjs`. [Edition 1](keir-authoring-skill-v1.md) only handled discussion.
-
-<a id="build-and-verify-the-effect4-authoring-companion"></a>
-<a id="build-and-verify-the-authoring-companion"></a>
-<a id="build-from-committed-inputs"></a>
-<a id="record-release-assets"></a>
-<a id="reproduce-historical-edition-4"></a>
-**For contributors:** [how to rebuild an edition, with its exact hashes](../releases/source-provenance.md#authoring-companion-reproduction).
+Some files inside the archive still say `candidate`, because released files are never edited. This page says what is current.

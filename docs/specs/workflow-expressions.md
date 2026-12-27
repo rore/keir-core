@@ -34,7 +34,7 @@ Runtimes validate raw input and adapter values before conversion. Records reject
 
 ### Conditional result existence is a separate proof
 
-Producer `keir-compiler-java/0.4.0` adds [guarded-result scalar access](language.md#steps-and-data-flow); both development 0.5 profiles retain it. If an earlier CALL `r` has `when: g`, use `g ? r.reference : input.existingReference`. Only that exact immutable Boolean BIND identifier proves existence in its true arm. A list or record from a guarded result is still unavailable as an expression value, even if membership or size would return a scalar. Earlier producers do not admit this capability.
+Use [guarded-result scalar access](language.md#steps-and-data-flow) for the result of a conditional call. If an earlier CALL `r` has `when: g`, use `g ? r.reference : input.existingReference`. Only that exact immutable Boolean BIND identifier proves existence in its true arm. A list or record from a guarded result is still unavailable as an expression value, even if membership or size would return a scalar.
 
 For an optional scalar, use both proofs in one expression: `g ? (has(r.note) ? r.note : "") : ""`. A presence test does not prove that its record exists. Existing optional-field proof forms remain valid inside the guard-proved arm, but neither `g && r.flag` nor a later CALL's `when: g` supplies a result-existence proof. Proofs do not escape to siblings or later bindings. A scalar BIND produced by a valid conditional retains its exact nominal/enum/timestamp type normally. See [independent preparation](compiler-artifact.md#lowered-steps-and-expressions) and [sparse activation](runtime.md#guarded-result-activation); no nullable value, list conditional or additional effect is introduced.
 
@@ -136,22 +136,7 @@ Include the standard `google/protobuf/timestamp.proto` descriptor only for model
 
 Serialize descriptors deterministically. Validation rejects unknown fields and any additional imports, options, extensions or source information.
 
-Development recipe `/3` adds Integer and the mandatory opaque Decimal dependency while preserving this recipe `/2` unchanged. The [descriptor/type bridge](compiler-artifact.md#descriptortype-bridge) gives the numeric checked overloads and dependency order.
+Recipe `/3`, used with model `/4`, adds Integer and the mandatory opaque Decimal dependency. The [descriptor/type bridge](compiler-artifact.md#descriptortype-bridge) gives the numeric checked overloads and dependency order.
 
-## Version matrix
-
-This table preserves the exact released Core 0.2.0 pair. New authoring uses the [current version matrix](compiler-artifact.md#source-and-artifact-identity), not this historical pair.
-
-| Component | Core 0.2.0 |
-| --- | --- |
-| Source | [`keir/2`](../../schemas/source-2/source.schema.json) |
-| Domain capability model | [`keir-dcm/2`](../../schemas/dcm-2/dcm.schema.json) |
-| Compiled artifact | [`keir-artifact/2`](../../schemas/artifact-2/artifact.schema.json) |
-| Verification scenario | [`keir-scenario/2`](../../schemas/scenario-2/scenario.schema.json) |
-| Descriptor recipe | `keir-record-descriptors/2` |
-| Artifact producer | `keir-compiler-java/0.2.0` |
-| Core packages and authoring companion | Core `0.2.0`, companion edition `4` |
-
-The artifact environment pins CEL Java `0.14.0`, CEL Node `0.6.1`, protobuf Java `4.35.1` and protobuf Node `2.6.2`. The matching CEL spec packages retain versions `0.14.0` and `0.6.1`. The `/2` scenario keeps the prior outer shape and lexical rules and uses the exact `/2` artifact and model pair. Time values in its business data are strings.
-
-The runtime checks the full model reference, producer, environment and descriptor recipe. Package versions and document suffixes describe separate identities. The Core 0.2.0 compiler and runtimes use the `/2` contracts as a set. Use the matching Keir 1 packages for `/1` artifacts. When moving an extension to Keir 2, compile it against the new model and review the new artifact. Prior artifacts and approvals remain tied to their original bytes.
+<a id="version-matrix"></a>
+The [version rules](compiler-artifact.md#source-and-artifact-identity) show which formats work together.
