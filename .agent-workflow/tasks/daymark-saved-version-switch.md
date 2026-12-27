@@ -31,9 +31,35 @@
 
 **Verification plan:** Extend the existing Personal and Team browser tests after confirmation at both widths, including reload, keyboard navigation, exact live and draft examples, and no writes or provider dispatch from a switch. Rerun the earlier-live stop and replacement tests.
 
-**Plan review:** Pending.
+**Plan review:** Agent technical review: independent GO on `22e0620`; see Plan review below.
 
-**Approvals:** Offline follow-up to the approved stabilization comparison behavior. Integration and demo rollout are separate.
+**Approvals:** The owner selected “Integrate and update (Recommended)” in the Daymark rollout form. This authorizes committing and pushing the reviewed patch, waiting for exact hosted CI, taking a verified backup of current data and settings, and briefly restarting only Daymark with rollback ready. No live provider calls.
 
-**State:** Ready to implement
+**State:** Ready for review
 <!-- agent-workflow:end -->
+
+## Plan review
+
+The reviewer confirmed that the existing SDK switch and verified Daymark projections suffice. Reset the pane when its decision key changes or the pane is no longer available. Preserve archived history, earlier confirmation readback, and the existing stop and approval guards. Cover the comparison before and after approval, including lost-confirmation readback, and ensure stopping Live returns to Draft.
+
+## Implementation
+
+Shared Studio now makes a distinct verified live rule available beside a saved draft. The view defaults to the new proposal or saved draft when the decision changes. The browser suite checks both versions' examples and keyboard navigation, plus the existing actions after approval and a lost confirmation response.
+
+## Verification
+
+The production build and 19 focused Chromium tests passed offline. In Personal and Team at 1440px and 390px, Draft opened by default after confirmation and reload. The same switch showed the verified version 1 and checked draft version 2 with their own examples and actions. Keyboard focus stayed on the switch. Switching did not mutate saved work, send an API mutation, compile or call the provider. The approved Team replacement and the earlier Personal rule's lost-confirmation readback and stop also passed.
+
+Four of those checks cover historical recovery: prepare again without the assistant, exact legacy confirmation readback at both widths, and rejection of an unrelated receipt in favor of exact paged history.
+
+## Result review
+
+Agent technical review: independent GO with no blockers on Daymark `22e0620`, Studio blob `a2c51901f1b9458daa00d0acc0f1e6918ba70da7` and browser test blob `33434008cbcdffd7cce501d61d02d3f3be84535f`. The reviewer checked archived and recovered views, unverified state, and approval and stop guards. In an isolated browser walkthrough in both scopes at both widths, an approved replacement reopened on Draft, Live showed the earlier rule, and switching issued no mutations or provider requests. Team Stop returned to Draft; Personal activation removed the redundant switch.
+
+## Delivery
+
+Daymark `0705877` contains the two reviewed blobs and passed [full hosted CI](https://github.com/rore/keir-demo-app/actions/runs/52139220587): 947 Node and 401 Chromium checks. The owner's approval was verified against the original OpenCode form.
+
+The build staged from the commit matches the reviewed assets byte for byte, and all eight distribution checks passed. The candidate and rollback build `6397d78` served their own assets and read all three accounts from the same isolated copy. Integrity and foreign keys passed, and database and settings bytes were unchanged.
+
+The backed restart now serves the exact `0705877` assets. All 38 tables, schema and settings matched the fresh backup, and all three accounts could read saved work. Equipment loans stayed on version 1 with version 2 checked and unapproved. Both versions and discussion history were preserved. The previous build and its launch metadata are retained for rollback. No live provider calls were made for this fix.
