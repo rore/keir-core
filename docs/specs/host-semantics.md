@@ -32,7 +32,7 @@ Labels and field words are read by people, because [the review of a program](#de
 
 The review inserts the member once, using `values` for a known choice or quoting a text literal. In an operation result, `{item}` still names an argument. Inserted text is never expanded again. Update the reader before publishing `contains` because older readers reject unknown fields.
 
-Describe the input fields of each event, what comes with a decision, the arguments a program supplies, and the result fields of each operation. In the words for a result, `{title}` stands for the value the program supplied as `title`.
+Describe the input fields of each event, what comes with a decision, the arguments a program supplies, and the result fields of each operation. In the words for a result, `{title}` stands for the value the program supplied as `title`. With [edition 4](../agents/keir-evaluation.md), also describe every declared output field of an evaluation, using the same `Entrypoint.field` keys.
 
 Each relationship has these fields:
 
@@ -72,11 +72,15 @@ An assistant's own summary of a program can be wrong. [`review.mjs`](../../autho
 
 Apply the [decision contract](pre-operation-decisions.md#decision-contract) when describing a handler. A business rejection blocks the operation even when the handler returns `ALLOW`. Only a completed decision can allow the host's own checks to continue.
 
+An evaluation review describes what the program returns, using the host's field labels. An optional view names the String output field used for placement and lists the fixed section IDs and labels in display order. The SDK saves this view as part of the checked source; the host applies it only to usable [evaluation results](host-model-binding.md#read-only-evaluation).
+
 The review describes one run of each program. It can't tell whether the program is what the person wanted.
 
 ## Check what the examples show
 
 `verifyExamples` first requires every original example to pass. Then it runs them on the altered copies. An example detects a change only when it gives a known result that contradicts its fixed expectation. A compilation failure, a timeout, a malformed report or an unknown observation proves nothing.
+
+An evaluation example declares one evaluation invocation for its step and expects the complete output record. The observer reports the exact values and the matching `{step, entrypoint}`. A valid result with an unexpected value is a mismatch; failed or late evaluation is unavailable. The evaluation proposal is withheld when an altered result has not been distinguished by an example.
 
 ```js
 const verdict = await verifyExamples({ programs, cases, artifacts }, alteredPrograms(programs, entries, semantics), {
