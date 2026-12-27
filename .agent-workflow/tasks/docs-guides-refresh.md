@@ -63,4 +63,8 @@
 
 ## Result review
 
-Pending.
+Agent technical review: relay-reply-a5845d944ff81b32a70d569a89deebc84a7a5021dfc987bab04793d4cc0e3c6f
+
+Reviewed revision: Core b343d4f and Daymark a343471
+
+Verification adequacy: Adequate for this scope: the documented install and example runs, the rejected checksum, 23 companion and 52 authoring tests, the link check over all tracked Markdown, and the reviewer's own source checks. The two links that were already broken are excluded.
