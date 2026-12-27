@@ -41,7 +41,7 @@ Continue through all six checkpoints. Each needs working software, a repeatable 
 
 **Packaged host readiness:** Install fresh Core and SDK packages and verify the same artifacts and failure behavior in Java and Node. Exercise both `createAuthoring()` and the separate components Daymark uses. Ship a host integration guide, compatibility matrix, adapter examples and reusable acceptance fixtures. Daymark runs all six checkpoints and preserves existing automation through migration and rollback. A Super Productivity-shaped fixture covers project grouping, planned-date sorting and authorized archived completions. A Zotero-shaped fixture covers settings, text, preview and interrupted tag application through the same SDK. Keep runtime independent of authoring and React.
 
-**First implementation assignment:** Review the evaluation request identity, trigger and placement, closed input/output types, failure/completeness rules and compatibility in the technical brief before changing schemas. Verify bounds and rejection of forged outputs, guarded writes and unauthorized fields. Start with the smallest saved Daymark review using the real compiler and runtime; carry it through Studio and Tasks before moving to settings. Later checkpoints settle collection limits, settings identity, portable text, snapshot isolation and manual action recovery before implementing each contract.
+**Next checkpoint:** Define the typed settings contract and the Live/Draft comparison on a shared authorized snapshot. Preserve identical program bytes for value-only edits and bind each revision's exact values to its evidence and approval.
 
 ## Notes
 
@@ -49,4 +49,4 @@ Continue through all six checkpoints. Each needs working software, a repeatable 
 
 **Design input:** [Response transformation, sections 6.5 and 13D](../../docs/internal/design-baseline/public/host-integration-and-hook-contracts-v0.5.md); [Focus-list example, section 4C](../../docs/internal/design-baseline/public/task-management-poc.md).
 
-Milestone 1's unpublished Core candidate passed installed compiler and Java/Node runtime checks. The Authoring SDK evidence and Daymark's end-to-end saved review are still in progress. Follow the [Work Record](../../.agent-workflow/tasks/saved-personal-review.md) for the exact candidate and remaining checks.
+Milestone 1 is verified for integration: [Daymark `23a369b`](https://github.com/rore/keir-demo-app/commit/23a369b0a6949e557aff8f507037806776e0903c) demonstrates two separately selected Personal reviews through Studio and Tasks on isolated data. The packages and reviews are recorded in the [Work Record](../../.agent-workflow/tasks/saved-personal-review.md). Live provider qualification, package publication and changes to the running demo have separate authorization.

@@ -38,7 +38,7 @@
 
 **Approvals:** Approved by user 2026-12-27: "don't ask me for approvals. i approved driving this feature set, meaning i approved everything concerning it"
 
-**State:** Blocked
+**State:** Ready for review
 <!-- agent-workflow:end -->
 
 ## Plan review
@@ -99,4 +99,12 @@ Independent recheck confirmed that normal and negated chains require the overlap
 
 The [Daymark candidate](https://github.com/rore/keir-demo-app/commit/0099fd9f401959085ca8e3670431f6abcf945690), tree `1626b79c59af21cf5054872b0c77b5f4c2d667b6`, passed the build, 15 focused Node checks and both serial browser cases with SDK `4c18758`. The two-account journey covers rename, duplicate names, deleted references and stale decision tokens. The retained browser case checks edition-3 native task-save authoring and replacement. The full Node suite was not rerun on this tree. The remote candidate preserves `6b83ba3` as its parent.
 
-Independent review passed the Studio name-freshness correction and found an adjacent issue on Personal Customizations: the card still called an approved draft ready after a referenced project was deleted and omitted evaluation returns. The follow-up tree `b7e5074c11f9233c4b89abdb593afbc9553d9906` reuses the current presentation and availability check for that card. The production build, 23 focused Node checks, 11 first-use browser cases and the expanded two-account browser journey passed. Both selections and saved evidence remained unchanged. The workflow check found no blocking issue. The remote checkpoint and focused result review are pending.
+Independent review passed the Studio name-freshness correction and found an adjacent issue on Personal Customizations: the card still called an approved draft ready after a referenced project was deleted and omitted evaluation returns. [Daymark `23a369b`](https://github.com/rore/keir-demo-app/commit/23a369b0a6949e557aff8f507037806776e0903c), tree `b7e5074c11f9233c4b89abdb593afbc9553d9906`, reuses the current presentation and availability check for that card. The production build, 23 focused Node checks, 11 first-use browser cases and the expanded two-account journey passed. Both selections and saved evidence remained unchanged. The workflow check found no blocking issue.
+
+## Result review
+
+**Agent technical review:** The architect cleared the Core contract, authorization, persistence and selection paths and closed the Studio project-reference and Personal Customizations findings. Claude independently exercised the combined app and installed packages, caught the precedence gaps, and verified the corrected inline, four-section and negated forms. The installed SDK regression covers the remaining split-choice forms from that review.
+
+**Reviewed revision:** Daymark `23a369b` reproduces the approved Customizations tree on top of `0099fd9`. It uses the installed SDK built from `4c18758` and Core compiler/runtime built from `41472f5`; the earlier retained and compatibility evidence applies to those same package inputs.
+
+**Verification adequacy:** The packaged compiler and both runtimes matched 132 complete shared outcomes; Daymark's separate compiler/runtime check matched 18 complete projections. The installed SDK checks exact observations and fail-closed precedence. Expanded Daymark browser checks cover the two-account read-only journey, original-ID retention, stale decisions, and current Live/Draft display on the final tree. Local verification used synthetic data and scripted replies. Hosted integration checks run after the push.
