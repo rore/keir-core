@@ -18,7 +18,7 @@ from zipfile import BadZipFile, ZipFile
 from xml.etree import ElementTree
 
 from release_maven import maven_command
-from release_profile import compiler_version
+from release_profile import authoring_asset, compiler_version
 
 REPO = Path(__file__).resolve().parents[1]
 NOTICE_LOCK = Path(__file__).resolve().with_name("release-core-notices") / "lock.json"
@@ -327,6 +327,8 @@ def verify_assets(version, assets, checksums):
         f"keir-java-runtime-maven-{version}.zip",
         f"keir-runtime-node-{version}.tgz",
     }
+    if sdk := authoring_asset(version):
+        expected.add(sdk)
     pins = {}
     for line in manifest.decode("ascii").splitlines():
         match = re.fullmatch(r"([0-9a-f]{64})  ([A-Za-z0-9_.-]+)", line)
@@ -397,6 +399,29 @@ def mini_app_smoke(source, compiler, runtime_classpath):
     inventory = source / "examples/java-host/inventory/InventoryFixture.java"
     run(["java", "-Xmx256m", "-cp", os.pathsep.join([runtime_classpath, str(compiler)]), str(inventory)],
         cwd=source, timeout=30)
+
+
+def authoring_smoke(source, example, assets, version, sdk, npm, npm_cache, offline):
+    with ZipFile(assets / f"keir-compiler-cli-{version}.zip") as compiler, tarfile.open(assets / sdk) as package:
+        jar = f"keir-compiler-java-{version}-cli.jar"
+        for entry in compiler.namelist():
+            path = entry if entry == jar else f"compiler-notices/{entry}"
+            member = package.getmember(f"package/dist/{path}")
+            if not member.isfile() or package.extractfile(member).read() != compiler.read(entry):
+                raise ValueError(f"SDK compiler input differs from the release ZIP: {entry}")
+    dependencies = json.loads((source / "authoring-sdk/package.json").read_bytes())["devDependencies"]
+    run([npm, "install", str(assets / sdk), f"typescript@{dependencies['typescript']}",
+         f"@types/node@{dependencies['@types/node']}", *(["--offline"] if offline else []),
+         "--cache", str(npm_cache), "--ignore-scripts", "--no-audit", "--no-fund"], cwd=example, timeout=90)
+    consumer = example / "authoring-types.mts"
+    consumer.write_text("import { createAuthoring } from '@keir/authoring';\n"
+                        "export type Host = Parameters<typeof createAuthoring>[0]['host'];\n", encoding="utf-8")
+    run(["node", str(example / "node_modules/typescript/bin/tsc"), "--ignoreConfig",
+         "--module", "nodenext", "--strict", "--noEmit", str(consumer)], cwd=example, timeout=30)
+    probe = example / "authoring-smoke.mjs"
+    shutil.copyfile(source / "authoring-sdk/smoke.mjs", probe)
+    run(["node", str(probe), str(source / "examples/numeric/stock")], cwd=example, timeout=30)
+    print("Installed authoring SDK verified without React, including pinned packet and single/batch compilation.", flush=True)
 
 
 def smoke(version, assets, revision, maven_repo, npm_cache, offline):
@@ -485,7 +510,7 @@ def smoke(version, assets, revision, maven_repo, npm_cache, offline):
                 if result.stdout.splitlines() != expected:
                     raise ValueError(f"{label} package produced unexpected {name} outcomes: {result.stdout!r}")
 
-        if version == "0.5.1":
+        if version == "0.5.1" or authoring_asset(version):
             mini_app_smoke(source, compiler, runtime_classpath)
 
         if producer in ("0.4.0", "0.5.0"):
@@ -514,6 +539,8 @@ def smoke(version, assets, revision, maven_repo, npm_cache, offline):
             if java_rows != node_rows or java_rows != [row["scenario"]["expect"]["outcome"] for row in cases]:
                 raise ValueError("Packaged numeric/guarded/historical complete outcomes differ")
             print(f"Packaged numeric/guarded/historical smoke matched {len(cases)} complete outcomes per runtime.", flush=True)
+        if sdk := authoring_asset(version):
+            authoring_smoke(source, example, assets, version, sdk, npm, npm_cache, offline)
 
 
 def main():

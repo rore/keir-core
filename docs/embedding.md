@@ -11,6 +11,8 @@ This guide is for developers adding Keir to their own application. The applicati
 
 Before you start, read [Inside Keir](inside-keir.md) and [install the packages](installation.md). You can also [run a complete example](quickstart.md#run-the-example) first.
 
+To add a conversation where people describe, check and approve extensions, see [Embed Keir authoring](../authoring-sdk/README.md). The runtimes also work on their own.
+
 ## Choose when extensions run
 
 | | After an event | Before an operation |

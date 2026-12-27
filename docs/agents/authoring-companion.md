@@ -32,7 +32,7 @@ Verification checks the trusted digest, exact inventory, manifest and payload ha
 <a id="stage-the-edition-2-preparation-packet"></a>
 ## Stage the edition-3 preparation packet
 
-The `keir-authoring-preparation/1` packet has its own edition numbers. To stage edition 3, run this from the Core repository with `REVISION` set to the commit your host pins:
+The `keir-authoring-preparation/1` packet has its own edition numbers. Core's [authoring SDK](../../authoring-sdk/README.md) includes edition 3. For a host that stages the packet separately, run this from Core with `REVISION` set to the commit your host pins:
 
 ```sh
 git -c core.autocrlf=false archive --format=zip --output=keir-preparation-v3.zip "$REVISION" -- \
@@ -41,7 +41,7 @@ git -c core.autocrlf=false archive --format=zip --output=keir-preparation-v3.zip
   authoring/review.mjs
 ```
 
-Extract the archive without changing the paths or line endings. Point the host at the extracted root. Daymark uses `KEIR_PREPARATION_PACKET` and verifies the manifest against its own pin before enabling Send. The explicit Git setting preserves the pinned language reference bytes on Windows.
+Extract the archive without changing the paths or line endings. Point the host at the extracted root. Daymark uses the packaged packet by default. When `KEIR_PREPARATION_PACKET` is set, it verifies that directory against the same manifest pin before enabling Send. The explicit Git setting preserves the pinned language reference bytes on Windows.
 
 The packet contains:
 

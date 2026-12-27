@@ -13,7 +13,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from release_maven import maven_command
-from release_profile import compiler_version
+from release_profile import authoring_asset, compiler_version
 
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -166,15 +166,24 @@ def package_node(source, output, version, npm_cache, offline, license_bytes):
     manifest["license"] = "Apache-2.0"
     path.write_bytes((json.dumps(manifest, indent=2) + "\n").encode())
     (package / "LICENSE").write_bytes(license_bytes)
+    return pack_npm(package, output, f"keir-runtime-node-{version}.tgz", npm_cache, offline,
+                    ("package.json", "README.md", "LICENSE", "src/index.js"))
+
+
+def npm_command(npm_cache, offline):
     npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
     if npm is None:
         raise ValueError("npm is required")
-    command = [npm, "pack", "--json", "--ignore-scripts", "--cache", str(npm_cache), "--pack-destination", str(output)]
+    command = [npm, "--ignore-scripts", "--cache", str(npm_cache)]
     if offline:
         command.append("--offline")
-    run(command, package, stdout=subprocess.PIPE)
+    return command
 
-    tgz = output / f"keir-runtime-node-{version}.tgz"
+
+def pack_npm(package, output, name, npm_cache, offline, required):
+    run([*npm_command(npm_cache, offline), "pack", "--json", "--pack-destination", str(output)],
+        package, stdout=subprocess.PIPE)
+    tgz = output / name
     with tarfile.open(tgz) as archive:
         files = set()
         for entry in archive:
@@ -185,10 +194,47 @@ def package_node(source, output, version, npm_cache, offline, license_bytes):
             if member in files or archive.extractfile(entry).read() != (package / member).read_bytes():
                 raise ValueError(f"Unexpected npm archive bytes: {entry.name}")
             files.add(member)
-        required = {PurePosixPath(name) for name in ("package.json", "README.md", "LICENSE", "src/index.js")}
-        if not required <= files:
-            raise ValueError("npm archive is missing required runtime files")
+        if not {PurePosixPath(name) for name in required} <= files:
+            raise ValueError(f"npm archive is missing required {name} files")
     return tgz
+
+
+def package_authoring(source, output, args, cli, license_bytes):
+    package = source / "authoring-sdk"
+    name = authoring_asset(args.version)
+    manifest = json.loads((package / "package.json").read_bytes())
+    if (manifest["name"] != "@keir/authoring" or name != f"keir-authoring-{manifest['version']}.tgz"
+            or manifest["peerDependencies"]["@keir/runtime-node"] != args.version):
+        raise ValueError("SDK packaging inputs do not match the release profile")
+    run([*npm_command(args.npm_cache, args.offline), "ci", "--legacy-peer-deps", "--no-audit", "--no-fund"], package)
+    dist = package / "dist"
+    dist.mkdir()
+    compiler = dist / f"keir-compiler-java-{args.version}-cli.jar"
+    notices = dist / "compiler-notices"
+    with ZipFile(cli) as archive:
+        compiler.write_bytes(archive.read(compiler.name))
+        for entry in archive.namelist():
+            if entry != compiler.name:
+                path = notices / entry
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(archive.read(entry))
+    batch = dist / "keir-compiler-batch-0.1.0.jar"
+    run(["node", "compiler-java/batch/build.mjs", str(compiler), str(batch)], source)
+    pins = []
+    for label, path, file in (("compiler", compiler, "compiler-provenance.json"),
+                              ("batch", batch, "compiler-batch-provenance.json")):
+        artifact = {"file": path.name, "bytes": path.stat().st_size, "sha256": "sha256:" + digest(path)}
+        provenance = {"compiler": f"keir-compiler-java/{compiler_version(args.version)}", "artifact": artifact,
+                      "core": args.version, "revision": args.revision}
+        (dist / file).write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8", newline="\n")
+        pins.append(f"export const {label} = {json.dumps(artifact)};\n")
+    (dist / "compiler-pins.mjs").write_text("".join(pins), encoding="utf-8", newline="\n")
+    (package / "LICENSE").write_bytes(license_bytes)
+    run(["node", "build.mjs"], package)
+    required = ["package.json", "README.md", "LICENSE", "index.mjs", "index.d.ts",
+                "dist/studio/index.js", "dist/studio/index.d.ts", "dist/studio/state.d.ts",
+                *(str(path.relative_to(package).as_posix()) for path in dist.rglob("*") if path.is_file())]
+    return pack_npm(package, output, name, args.npm_cache, args.offline, required)
 
 
 def build(args, scratch, output):
@@ -210,6 +256,8 @@ def build(args, scratch, output):
     license_path = output / "LICENSE"
     license_path.write_bytes(license_bytes)
     assets = (cli, maven, node, license_path)
+    if authoring_asset(args.version):
+        assets += (package_authoring(source, output, args, cli, license_bytes),)
     if set(output.iterdir()) != set(assets):
         raise ValueError("Unexpected file in staged release")
     (output / "SHA256SUMS").write_bytes("".join(f"{digest(asset)}  {asset.name}\n" for asset in assets).encode())
@@ -219,7 +267,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--revision", required=True, help="Full commit SHA")
     parser.add_argument("--version", required=True, help="Core distribution version declared by the Node package")
-    parser.add_argument("--output", type=Path, required=True, help="New directory for the five release assets")
+    parser.add_argument("--output", type=Path, required=True, help="New directory for the release assets")
     parser.add_argument("--maven-repo", type=Path, required=True, help="Maven dependency cache")
     parser.add_argument("--npm-cache", type=Path, required=True, help="npm package cache")
     parser.add_argument("--offline", action="store_true", help="Use the cached Maven distribution and dependencies")

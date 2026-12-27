@@ -9,11 +9,12 @@ Keir packages come from [GitHub Releases](https://github.com/rore/keir-core/rele
 | Node.js runtime | your application runs extensions in Node.js |
 | Java runtime | your application runs extensions in Java |
 | Compiler | you need to compile extensions |
+| [Authoring SDK](#install-the-authoring-sdk) | your Node app lets people author and check extensions with an assistant |
 | [Authoring companion](#optional-authoring-companion) | you're building an AI assistant that writes extensions |
 
 ## Choose a release
 
-[Core 0.5.1](https://github.com/rore/keir-core/releases/tag/v0.5.1) is the latest release. The compiler and the Java runtime need JDK 21. The Node.js runtime needs Node.js 24.
+[Core 0.5.2](https://github.com/rore/keir-core/releases/tag/v0.5.2) includes the first authoring SDK release. The compiler and the Java runtime need JDK 21. The Node.js runtime needs Node.js 24. The SDK needs Node.js 24.14.1 or later and JDK 21 for compilation.
 
 For another release, read its notes for what it needs. Check that it [supports your application's model format](specs/compiler-artifact.md#source-and-artifact-identity). Then keep a record of the release tag, file names and checksums with your dependencies.
 
@@ -23,7 +24,7 @@ The commands below are for PowerShell. Start in an empty folder outside the Keir
 
 ## Download and verify
 
-This script asks for a version, downloads the packages and checks them against the published checksums. Enter the version without the leading `v`, for example `0.5.1`.
+This script asks for a version, downloads the packages and checks them against the published checksums. Enter the version without the leading `v`, for example `0.5.2`.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -43,6 +44,7 @@ foreach ($line in Get-Content SHA256SUMS) {
   if ($pins.ContainsKey($name)) { throw "Duplicate checksum: $name" }
   $pins[$name] = $digest
 }
+if ($version -eq '0.5.2') { $assets += 'keir-authoring-0.1.0.tgz' }
 foreach ($name in $assets) {
   if (-not $pins.ContainsKey($name)) { throw "Missing checksum: $name" }
   Invoke-WebRequest "$release/$name" -OutFile $name
@@ -112,6 +114,17 @@ Add it to your POM. Replace `SELECTED_VERSION` with your version:
 Then build as usual. Keep the extracted folder with your project. The runtime JAR doesn't include its dependencies; Maven downloads them.
 
 Maven may warn that checksum files are missing for the Keir packages. That's why you check the ZIP before extracting it. The [full Java example](examples/installation-core-0.3.0.md#configure-and-run-in-java) has a complete POM and host.
+
+## Install the authoring SDK
+
+Install the verified archives from Core 0.5.2 together, in your Node application:
+
+```powershell
+npm install --cache .npm-cache --no-audit --no-fund "./keir-runtime-node-0.5.2.tgz" "./keir-authoring-0.1.0.tgz"
+if ($LASTEXITCODE -ne 0) { throw 'npm installation failed' }
+```
+
+The SDK carries its own checked authoring packet, compiler and notices. Add React 18 or later to import Studio from `@keir/authoring/studio`. The server-side `@keir/authoring` entry does not need React. See [Embed authoring](../authoring-sdk/README.md) for the host inputs and workflow.
 
 ## Optional authoring companion
 

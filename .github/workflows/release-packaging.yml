@@ -11,6 +11,8 @@ on:
       - scripts/verify-core-release.py
       - scripts/test-verify-core-release.py
       - scripts/release_maven.py
+      - scripts/release_profile.py
+      - authoring-sdk/**
       - docs/agents/**
       - LICENSE
       - .github/workflows/release-packaging.yml
@@ -24,6 +26,8 @@ on:
       - scripts/verify-core-release.py
       - scripts/test-verify-core-release.py
       - scripts/release_maven.py
+      - scripts/release_profile.py
+      - authoring-sdk/**
       - docs/agents/**
       - LICENSE
       - .github/workflows/release-packaging.yml

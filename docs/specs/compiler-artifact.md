@@ -19,7 +19,7 @@ Structural schemas: retained [source `/2`](../../schemas/source-2/source.schema.
 
 The new compiler accepts exactly its two source/DCM pairs and always emits producer 0.5.0/artifact `/4`, even for nonnumeric programs. It rejects cross-pairs and DCM `/2` authoring. Retained `/2` source with DCM `/3` preserves model digest, recipe `/2` bytes, enum/nominal rules, default grants and 0.4 guard semantics, but the new artifact needs fresh pins and approval. Nominal String types named Integer/Decimal keep that meaning in `/3`. Original compiler packages remain the way to reproduce historical authoring behavior. Core 0.2.0's pair remains in the [historical matrix](workflow-expressions.md#version-matrix).
 
-Runtime 0.4.0 admits the first four exact tuples below with the same environment pins. Runtime 0.3.1 admits only the first three, and runtime 0.3.0 only the first two. Runtime 0.5.0 adds the last two; older runtimes reject artifact `/4`.
+Runtime 0.4.0 admits the first four exact tuples below with the same environment pins. Runtime 0.3.1 admits only the first three, and runtime 0.3.0 only the first two. Runtime 0.5.0 adds the last two; older runtimes reject artifact `/4`. Core 0.5.1 and 0.5.2 retain the 0.5.0 producer and these runtime tuples.
 
 | Artifact | Bound model | Producer | Descriptor recipe |
 | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ java -jar compiler-java/target/keir-compiler-java-0.1.0-SNAPSHOT-cli.jar source.
 
 The CLI writes artifact bytes to stdout on exit 0. On failure it writes an array of `{code,path,message}` diagnostics to stderr. Exit 1 means the compiler rejected the inputs. Exit 2 means the number of arguments is wrong or an input file is unreadable. Use byte-preserving redirection, including PowerShell 7.4 or later on Windows.
 
-That path is the ordinary source-build output from the unchanged snapshot POMs. The candidate release builder stages the pinned source separately and versions its temporary Maven inputs: the 0.5 compiler ZIP contains `keir-compiler-java-0.5.0-cli.jar`. Do not substitute that filename into a source build or treat a snapshot JAR as the qualified candidate archive. The CLI still takes only source and DCM paths, in that order; select exact verified assets separately from build coordinates.
+That path is the source-build output from the snapshot POMs. In a [release ZIP](../installation.md#use-the-compiler), the JAR filename uses the distribution version. For example, `keir-compiler-java-0.5.2-cli.jar` emits producer `keir-compiler-java/0.5.0`. Select the exact verified assets separately from the compiler producer.
 
 In Java, call `new KeirCompiler().compile(sourceBytes, trustedDcmBytes, KeirCompiler.Environment.supported())`. A successful `Compilation` has `artifact()`, `artifactDigest()` and an empty `diagnostics()` list. A failed compilation returns diagnostics and null artifact bytes and digest. `succeeded()` distinguishes the two outcomes.
 

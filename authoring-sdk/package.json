@@ -1,0 +1,30 @@
+{
+  "name": "@keir/authoring",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=24.14.1" },
+  "exports": {
+    ".": { "types": "./index.d.ts", "default": "./index.mjs" },
+    "./authoring-config": "./authoring-config.mjs",
+    "./authoring-provider": "./authoring-provider.mjs",
+    "./authoring-transcript": "./authoring-transcript.mjs",
+    "./compiler": "./compiler.mjs",
+    "./identity": "./identity.mjs",
+    "./keir-authoring-agent": "./keir-authoring-agent.mjs",
+    "./mini-app-authoring": "./mini-app-authoring.mjs",
+    "./mini-app-preparation": "./mini-app-preparation.mjs",
+    "./preparation-packet": "./preparation-packet.mjs",
+    "./verification": "./verification.mjs",
+    "./studio": { "types": "./dist/studio/index.d.ts", "default": "./dist/studio/index.js" },
+    "./studio/rule-changes": { "types": "./dist/studio/rule-changes.d.ts", "default": "./dist/studio/rule-changes.js" },
+    "./studio/rules": { "types": "./dist/studio/rules.d.ts", "default": "./dist/studio/rules.js" }
+  },
+  "types": "./index.d.ts",
+  "files": ["*.mjs", "!build.mjs", "!smoke.mjs", "index.d.ts", "dist"],
+  "dependencies": { "ajv": "8.20.0" },
+  "devDependencies": { "@types/node": "22.19.0", "@types/react": "19.3.0", "typescript": "7.0.2" },
+  "peerDependencies": { "@keir/runtime-node": "0.5.2", "react": ">=18" },
+  "peerDependenciesMeta": { "react": { "optional": true } }
+}
