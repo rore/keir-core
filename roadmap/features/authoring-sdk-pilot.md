@@ -18,6 +18,12 @@ The [first pilot](../../.agent-workflow/tasks/authoring-sdk-pilot.md#result-revi
 
 With scripted replies and the real compiler and runtime, the Seerr admin checked, approved and activated both policy revisions. Raising the cutoff from 6 to 7 blocked a request that was previously allowed to submit. Missing or stale selections stopped creation before any save or subscriber dispatch. Both revisions passed in Chromium with CSRF and OpenAPI validation enabled.
 
+## Authoring SDK 0.1.1
+
+[Authoring SDK 0.1.1](https://github.com/rore/keir-core/releases/tag/authoring-sdk-v0.1.1) moves spending policy to the host and keeps the Core 0.5.2 compiler, runtime and preparation packet. Daymark's adoption preserves its configured cap and uncertain holds. The local Seerr pilot keeps existing selections and receipts and isolates policy writes from native request transactions. See the [delivery record](../../.agent-workflow/tasks/authoring-sdk-simplification.md#delivery).
+
+Daymark's backed rollout preserved saved work and settings. Independent live acceptance passed both Personal and Team journeys and a material revision in each, with all pre-existing active selections preserved.
+
 ## Out of Scope
 
 Other Seerr actions, live-provider qualification, live deployment, upstream Seerr submission and registry publication remain outside the pilot. This pilot supersedes the document-review proposal as the embedding proof for the delivered [Daymark Studio design](extension-studio-design.md).

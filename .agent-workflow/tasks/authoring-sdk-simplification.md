@@ -78,3 +78,24 @@ Verification adequacy: the targeted tests exercise the original stale append and
 Local qualification passed. The owner then approved integration and GitHub delivery. Publish SDK 0.1.1 independently, with its verified Core 0.5.2 inputs, and retain the published 0.5.2 release intact.
 
 The qualified Windows archive's text sources match the staged Core blobs after CRLF normalization. Its license and embedded compiler, launcher, notices and packet match the earlier release bytes. Keep the qualified tarball unchanged for distribution.
+
+[Authoring SDK 0.1.1](https://github.com/rore/keir-core/releases/tag/authoring-sdk-v0.1.1) is published from `561332b4d3e15e1c079ca6805783048888234d67`. The draft and a fresh published download matched the staged archive and checksum. The Core 0.5.2 release and tag remain intact. Core [release packaging](https://github.com/rore/keir-core/actions/runs/52103601343), [workflow validation](https://github.com/rore/keir-core/actions/runs/52103601256) and [CodeQL](https://github.com/rore/keir-core/actions/runs/52103600539) passed.
+
+Daymark adopted the SDK at `b18d8267cd77657eb67e8a284348e015c789e7ef` on `main`. [Hosted Daymark verification](https://github.com/rore/keir-demo-app/actions/runs/52103825719) passed: 935 Node and 398 browser checks, with 13 Node and two browser skips. The committed SDK and runtime equal the published bytes in both Daymark and the local-only Seerr integration. The original Seerr pilot and Core 0.5.2 integration remain available.
+
+### Daymark rollout
+
+After repository integration, the owner approved “Update + live test”: restart the designated local demo on the hosted-checked build, retain its URL, settings and data, and have an independent reviewer test new synthetic Personal and Team rules and revisions through Studio and Tasks. Use at most $4 incremental estimated cost plus unresolved holds, allow for both dispatches before every Send, and keep the existing cap. Disable only the test rules and retain test history. No live Seerr activity is authorized.
+
+Both the candidate and previous build served exact assets and opened the rehearsal copy without changing the database or Assistant settings. An actual live restart uses a fresh verified backup. The owner selected “Test as shipped (Recommended)”: use the shipped `high` reasoning effort without changing configuration. The original shared $4 allowance still covers both journeys, corrections, retries and holds.
+
+Plan four Sends total: one initial request and one revision per scope. At the shipped reserve of $0.485376 per dispatch and a maximum of two calls per Send, the four Sends can reserve at most $3.883008. Read the shared incremental allowance and confirm capacity for both calls immediately before each Send. Do not begin another turn until the previous one settles.
+
+The exact hosted-checked build is running at the usual local demo URL. A fresh backup verified immediately before restart. The new build serves exact staged assets, all 38 tables and the Assistant settings matched the backup, and all three demo accounts could read saved work. The compatible rollback is `161a3ca`, rehearsed on a copy.
+
+Independent live acceptance passed on `b18d826`. Both scopes went through Send, Confirm and check, Approve, Turn on, ordinary Tasks, material revision and Turn off:
+
+- Personal: the first version blocked specimen-tagged tasks with blank notes while the controls saved. The revision accepted blank notes only with the exact waiver tag; missing and look-alike waivers still blocked.
+- Team: the first version created one correctly linked child for tagged high-priority tasks. The revision also did so for new tagged normal-priority tasks. Low-priority and untagged controls stayed unchanged, and the revision did not backfill earlier tasks.
+
+All four versions were checked in Studio at 1440px and 390px with examples open. Test rules were turned off and test history was retained. Independent and delivery readback confirmed the original active selections were identical to the backup. Assistant settings remained unchanged. Four sequential Sends cost **$0.420748 estimated**, with **$0 unresolved holds** and no active requests at closeout. Twenty reviewer captures and their checksums were preserved locally.
