@@ -55,3 +55,5 @@ From Tasks, open **Personal review** across the user's authorized Personal proje
 ## Implementation
 
 Core owns lifecycle admission in the compiler's `Dcm`, Java runtime's `Artifact` and `KeirRuntime`, Node runtime validation and execution, the `/4` schema, compatibility rules and shared conformance. The SDK owns `authoring/` review and examples, `authoring-sdk/` packet selection and lifecycle integration, and its preparation instructions. Daymark owns its review model, selection and snapshot services, Studio and Tasks integration, and native/browser fixtures. The release check will install independently packaged builds and compare the published baseline before combining the changes.
+
+The published Core 0.5.2 compiler and both runtimes accept the retained stock event model and reject the whole model after adding an evaluation entrypoint, including compilation targeting its unchanged sibling event. The compiler and Java runtime were tested from checksum-verified release archives; the Node runtime was the verified Daymark installation. Daymark started the host and UI work against `0705877`; package-dependent acceptance remains open.
