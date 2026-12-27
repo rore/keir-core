@@ -85,13 +85,31 @@ const provider = {
     }] };
   },
 };
-const authoring = createAuthoring({ host, provider, store: sqliteStore(new DatabaseSync(':memory:')) });
+const store = sqliteStore(new DatabaseSync(':memory:'));
+let staleWitness;
+const authoring = createAuthoring({ host, provider, store: {
+  ...store,
+  read() {
+    const snapshot = store.read();
+    if (staleWitness) snapshot.draft.evidence.cases[0].invocations[0].configDigest = staleWitness;
+    return snapshot;
+  },
+} });
 const session = { actor: 'example', sessionId: 'fixture', authorize() {} };
 let state = await authoring.read(session);
-for (const action of ['send', 'confirm', 'approve', 'activate']) {
-  state = await authoring.command(session, { action, version: state.version, operationId: action,
+async function command(action, operationId = action) {
+  state = await authoring.command(session, { action, version: state.version, operationId,
     ...(action === 'send' && { text: 'Hide items in Someday.' }) });
 }
+await command('send');
+await command('confirm');
+const alternate = readBundle({ ...state.draft.source, artifacts: store.read().draft.artifacts, params: { excluded: [] } }, host.resolveDefinition);
+staleWitness = alternate.configDigest;
+await assert.rejects(command('approve', 'approve-stale-witness'), { code: 'STALE_CONTEXT' });
+staleWitness = undefined;
+assert.equal((await authoring.read(session)).draft.approved, false);
+await command('approve');
+await command('activate');
 const selected = await authoring.selected();
 assert.deepEqual(selected.params, defaults);
 assert.equal(state.active.source.preparation, SETTINGS_PACKET_PIN);
@@ -99,7 +117,7 @@ assert.equal(state.active.evidence.configDigest, selected.configDigest);
 
 const source = { ...state.active.source, artifacts: selected.artifacts };
 const live = readBundle(source, host.resolveDefinition);
-const draft = readBundle({ ...source, params: { excluded: [] } }, host.resolveDefinition);
+const draft = alternate;
 assert.equal(live.bundleDigest, draft.bundleDigest);
 assert.notEqual(live.configDigest, draft.configDigest);
 assert.deepEqual(live.bindings[entrypoint].artifact, draft.bindings[entrypoint].artifact);

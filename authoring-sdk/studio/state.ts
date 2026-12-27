@@ -7,12 +7,13 @@ export type StudioSource = {
   cases: unknown[];
   agreement: unknown;
   view?: EvaluationView;
+  params?: Record<string, unknown>;
 };
 export type StudioState = {
   version: number;
   messages: { role: string; text: string }[];
   proposal?: { source: StudioSource; id?: string };
-  draft?: { revisionId: string; source: StudioSource; bundleDigest?: string; evidence?: { id: string; passed: boolean; eligible?: boolean; status?: string; cases: { rows: unknown; invocations: unknown }[] }; approved?: boolean; current?: boolean };
+  draft?: { revisionId: string; source: StudioSource; bundleDigest?: string; evidence?: { id: string; passed: boolean; eligible?: boolean; status?: string; configDigest?: string; cases: { rows: unknown; invocations: unknown }[] }; approved?: boolean; current?: boolean };
   active?: StudioState["draft"] | null;
   selection?: { status: "NOT_SET_UP" | "OFF" | "LIVE" | "BLOCKED"; revisionId?: string; reason?: string };
   replay?: { status: "COMPLETE" | "SAVED_UNCHECKED" | "INTERRUPTED"; revisionId?: string };
