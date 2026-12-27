@@ -18,7 +18,7 @@ from zipfile import BadZipFile, ZipFile
 from xml.etree import ElementTree
 
 from release_maven import maven_command
-from release_profile import authoring_asset, compiler_version
+from release_profile import authoring_asset, compiler_version, evaluation_compiler_version
 
 REPO = Path(__file__).resolve().parents[1]
 NOTICE_LOCK = Path(__file__).resolve().with_name("release-core-notices") / "lock.json"
@@ -319,6 +319,41 @@ def numeric_smoke_inputs(source, compiler, work):
     return cases
 
 
+def evaluation_smoke_inputs(source, compiler, work, producer):
+    fixture = source / "conformance/keir-4/evaluation"
+    model = fixture / "dcm.json"
+    for prefix in ("", "sibling-", "local-"):
+        artifact = work / f"evaluation-{prefix}artifact.json"
+        produced = run(["java", "-jar", str(compiler), str(fixture / f"{prefix}source.json"), str(model)],
+                       cwd=work, capture_output=True, timeout=30).stdout
+        if (produced != (fixture / f"{prefix}artifact.json").read_bytes()
+                or json.loads(produced)["compiler"] != f"keir-compiler-java/{producer}"):
+            raise ValueError(f"Packaged compiler differs from evaluation fixture: {prefix}artifact.json")
+        artifact.write_bytes(produced)
+
+    cases = []
+    for visible in (True, False):
+        case_id = "evaluation-visible" if visible else "evaluation-hidden"
+        args, bindings = {"id": "item1"}, {"actor": "user1"}
+        call = {"step": "item", "capability": "review.get", "version": "1",
+                "args": args, "protectedArgs": bindings}
+        result = {"show": visible}
+        trace = [{"event": "INVOCATION_START"}, {"event": "STEP_START", "step": "item"},
+                 {"event": "CALL_DISPATCHED", "step": "item", "capability": "review.get"},
+                 {"event": "CALL_SUCCEEDED", "step": "item", "capability": "review.get"},
+                 {"event": "RETURNED"}, {"event": "TERMINATED"}]
+        outcome = {"classification": "COMPLETED", "result": result, "effects": [],
+                   "trace": [{"sequence": i, **event} for i, event in enumerate(trace)]}
+        cases.append({
+            "model": str(model), "artifact": str(work / "evaluation-artifact.json"),
+            "bindings": bindings, "event": {"id": "request1", "source": "item1"},
+            "scenario": {"id": case_id, "given": {"input": args, "fixture": "normal"},
+                         "stubs": [{**call, "response": {"kind": "SUCCESS", "value": result}}],
+                         "expect": {"calls": [call], "outcome": outcome}},
+        })
+    return cases
+
+
 def verify_assets(version, assets, checksums):
     manifest = checksums.read_bytes()
     expected = {
@@ -430,6 +465,7 @@ def authoring_smoke(source, example, assets, version, sdk, npm, npm_cache, offli
 
 def smoke(version, assets, revision, maven_repo, npm_cache, offline):
     producer = compiler_version(version)
+    evaluation = evaluation_compiler_version(version)
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("Use a full Git commit ID for --smoke-revision")
     git = ["git", "--no-replace-objects"]
@@ -514,13 +550,15 @@ def smoke(version, assets, revision, maven_repo, npm_cache, offline):
                 if result.stdout.splitlines() != expected:
                     raise ValueError(f"{label} package produced unexpected {name} outcomes: {result.stdout!r}")
 
-        if version == "0.5.1" or authoring_asset(version):
+        if version == "0.5.1" or authoring_asset(version) or evaluation:
             mini_app_smoke(source, compiler, runtime_classpath)
 
         if producer in ("0.4.0", "0.5.0"):
             cases = guarded_smoke_inputs(source, compiler, work, producer)
             if producer == "0.5.0":
                 cases += numeric_smoke_inputs(source, compiler, work)
+            if evaluation:
+                cases += evaluation_smoke_inputs(source, compiler, work, evaluation)
             manifest = work / "guarded-cases.json"
             manifest.write_text(json.dumps(cases), encoding="utf-8")
             java_source, node_source = GUARDED_JAVA_SMOKE, GUARDED_NODE_SMOKE
@@ -541,8 +579,8 @@ def smoke(version, assets, revision, maven_repo, npm_cache, offline):
             java_rows = [json.loads(line) for line in java_result.stdout.splitlines()]
             node_rows = [json.loads(line) for line in node_result.stdout.splitlines()]
             if java_rows != node_rows or java_rows != [row["scenario"]["expect"]["outcome"] for row in cases]:
-                raise ValueError("Packaged numeric/guarded/historical complete outcomes differ")
-            print(f"Packaged numeric/guarded/historical smoke matched {len(cases)} complete outcomes per runtime.", flush=True)
+                raise ValueError("Packaged runtime smoke outcomes differ")
+            print(f"Packaged runtime smoke matched {len(cases)} complete outcomes per runtime.", flush=True)
         if sdk := authoring_asset(version):
             authoring_smoke(source, example, assets, version, sdk, npm, npm_cache, offline)
 

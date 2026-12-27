@@ -19,9 +19,12 @@ class ReleaseAssetTest(unittest.TestCase):
     def test_release_versions_select_the_artifact_producer(self):
         producer = verifier["compiler_version"]
         self.assertEqual(
-            [producer(version) for version in ("0.2.0", "0.3.0", "0.3.1", "0.4.0", "0.5.0", "0.5.1", "0.5.2")],
-            ["0.2.0", "0.3.0", "0.3.1", "0.4.0", "0.5.0", "0.5.0", "0.5.0"],
+            [producer(version) for version in ("0.2.0", "0.3.0", "0.3.1", "0.4.0", "0.5.0", "0.5.1", "0.5.2", "0.6.0")],
+            ["0.2.0", "0.3.0", "0.3.1", "0.4.0", "0.5.0", "0.5.0", "0.5.0", "0.5.0"],
         )
+        evaluation = verifier["evaluation_compiler_version"]
+        self.assertIsNone(evaluation("0.5.2"))
+        self.assertEqual(evaluation("0.6.0"), "0.6.0")
 
     def test_numeric_package_selection_keeps_old_bytes_and_complete_oracles(self):
         from subprocess import CompletedProcess

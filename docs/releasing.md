@@ -25,7 +25,7 @@ Use the verified Core release's compiler, batch launcher, notices and matching r
 
 ## Build and verify Core assets
 
-Use Python 3.12 or later, JDK 21, Node.js 24.14.1 or later, npm and Git. Set `REVISION` to the full source commit and `VERSION` to the distribution version declared by the Node package and teaching host. The builder uses that version for the Maven coordinates and asset names. Core `0.5.1` and `0.5.2` retain producer `keir-compiler-java/0.5.0`; earlier releases match their distribution version. Run from the repository root.
+Use Python 3.12 or later, JDK 21, Node.js 24.14.1 or later, npm and Git. Set `REVISION` to the full source commit and `VERSION` to the distribution version declared by the Node package and teaching host. The builder uses that version for the Maven coordinates and asset names. Core `0.5.1` and `0.5.2` retain producer `keir-compiler-java/0.5.0`; earlier releases match their distribution version. The `0.6.0` build uses producer `keir-compiler-java/0.6.0` for models that declare evaluation, including their sibling hooks. Other models retain producer `keir-compiler-java/0.5.0`. Run from the repository root.
 
 ```sh
 python -B scripts/release-core.py --revision "$REVISION" --version "$VERSION" \
@@ -42,6 +42,8 @@ The smoke test compiles the [follow-up extension](../examples/node-host/follow-u
 The follow-up cases cover a confirmed write, a skipped write and an uncertain write. The decision cases cover ALLOWED, DENIED and BLOCKED, with the simulated native-attempt count observed separately. These counters do not prove durable native persistence. A release requires the actual integrated package smoke to pass; verifier unit tests alone do not qualify its packages.
 
 For Core `0.5.1` and `0.5.2`, the verifier also runs the [mini-app](specs/mini-app.md) admission and observation vectors against the distributed Java JAR and installed Node tarball. The packaged JVM inventory check must pass with the marker and fail the unchanged case after suppressing only that write. Both releases run the full `0.5.0` producer checks.
+
+Core `0.6.0` retains those checks and reproduces exact evaluation, no-call evaluation and sibling artifacts. The installed runtimes must agree on the visible and hidden evaluation results and record no effects.
 
 Core `0.5.2` adds the [authoring SDK](../authoring-sdk/README.md). The builder verifies the pinned preparation packet, builds the batch launcher against the same compiler JAR included in the compiler ZIP, and builds Studio using locked npm inputs. The verifier installs the SDK without React, checks its declarations and packet, and runs a scripted Send and single and batch compilation.
 

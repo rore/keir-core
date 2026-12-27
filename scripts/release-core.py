@@ -13,7 +13,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from release_maven import maven_command
-from release_profile import authoring_asset, compiler_version
+from release_profile import authoring_asset, compiler_version, evaluation_compiler_version
 
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -48,9 +48,14 @@ def stage_source(revision, version, scratch):
         wrapper.write_bytes(wrapper.read_bytes().replace(b"\r\n", b"\n"))
 
     compiler = source / "compiler-java/src/main/java/dev/keir/compiler/KeirCompiler.java"
+    compiler_source = compiler.read_text(encoding="utf-8")
     producer = f"keir-compiler-java/{compiler_version(version)}"
-    if f'public static final String IDENTITY = "{producer}";' not in compiler.read_text(encoding="utf-8"):
+    if f'public static final String IDENTITY = "{producer}";' not in compiler_source:
         raise ValueError(f"Core {version} requires compiler producer {producer}")
+    if evaluation := evaluation_compiler_version(version):
+        producer = f"keir-compiler-java/{evaluation}"
+        if f'static final String EVALUATION_PRODUCER = "{producer}";' not in compiler_source:
+            raise ValueError(f"Core {version} requires evaluation compiler producer {producer}")
     target = f"<version>{version}</version>".encode()
     snapshot = b"<version>0.1.0-SNAPSHOT</version>"
     for name in MAVEN_POMS:
