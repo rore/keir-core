@@ -38,7 +38,7 @@
 **State:** Ready for review
 <!-- agent-workflow:end -->
 
-[Owning feature](../../roadmap/features/public-package-release.md) · [Contract cutover design](../../docs/internal/public-contract-normalization.md)
+[Owning feature](../../roadmap/features/public-package-release.md) · [Contract cutover design](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/internal/public-contract-normalization.md)
 
 ## Implementation
 

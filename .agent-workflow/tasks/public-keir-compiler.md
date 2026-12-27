@@ -1,7 +1,7 @@
 # Compile the public Keir contract
 
 Owning feature: [Public package release](../../roadmap/features/public-package-release.md).
-Design: [Public contract normalization](../../docs/internal/public-contract-normalization.md).
+Design: [Public contract normalization](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/internal/public-contract-normalization.md).
 
 <!-- agent-workflow:start -->
 **Outcome:** Compile the single public Keir contract and supply exact shared fixtures for both runtimes.

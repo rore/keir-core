@@ -1,7 +1,7 @@
 # Bring saved behavior and example checks into the Daymark conversation
 
 Owning feature: [Extension Studio design](../../roadmap/features/extension-studio-design.md).
-Design reference: [Review inside the conversation](../../docs/internal/studio-inline-review-proposal.md).
+Design reference: [Review inside the conversation](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/internal/studio-inline-review-proposal.md).
 
 <!-- agent-workflow:start -->
 **Outcome:** A business user can understand the saved customization, its checked examples and the next decision inside the real Daymark conversation.

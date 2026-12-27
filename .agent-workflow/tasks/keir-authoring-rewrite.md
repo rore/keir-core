@@ -222,7 +222,7 @@ For rollback, pin an immutable compatible build, runtime, models and data format
 
 **Recovery correction verified on exact Demo tree `5c4016f4a5951e54ea3def6096b071468cc58ff3`:** The owner patch reconstructed over `dbab3f6` and `git diff --check` passed. The focused Node regression passed 1/1 (2.9s): the copied post-commit `STARTED` attempt reopened with the exact event, key, revision and receipt; the parent still returned `422` until the assigned child completed, then completed successfully. `PENDING` and uncommitted `STARTED` returned `503`. Neither interrupted attempt replayed, and the database contained one committed child for the former and none for the latter. The changed ordinary-server Studio recovery test passed 1/1 at 390 px (27.7s), including one exact pending event settled on copied-data startup with issuance off, exact saved readback, pause and re-enable. TypeScript and Vite passed. This is the tested compatible recovery build with issuance off. Exact combined architect review is requested; integration remains pending.
 
-**Clean-consumer packet preflight:** The pinned language reference blob is unchanged on Core remote `main` at `dab5888`. A scratch tree combining that base with the three edition-2 inputs and their Git attributes loaded through Daymark's normal packet reader after `git -c core.autocrlf=false archive` and extraction. It loaded `prepare_candidate` with the exact manifest pin and 21,283-byte reference. Both an `autocrlf=true` checkout and an archive made under that default produced a 21,422-byte reference and were refused. The pending Core [authoring companion guide](../../docs/agents/authoring-companion.md#stage-the-edition-2-preparation-packet) now gives the verified byte-preserving command. This preflight exercised no authoring dispatch or repository integration.
+**Clean-consumer packet preflight:** The pinned language reference blob is unchanged on Core remote `main` at `dab5888`. A scratch tree combining that base with the three edition-2 inputs and their Git attributes loaded through Daymark's normal packet reader after `git -c core.autocrlf=false archive` and extraction. It loaded `prepare_candidate` with the exact manifest pin and 21,283-byte reference. Both an `autocrlf=true` checkout and an archive made under that default produced a 21,422-byte reference and were refused. The pending Core [authoring companion guide](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/agents/authoring-companion.md#stage-the-edition-2-preparation-packet) now gives the verified byte-preserving command. This preflight exercised no authoring dispatch or repository integration.
 
 **Integration preflight on `5c4016f`:** The existing Team capability, migration and authoring-turn suites passed together (33 checks) without a staged packet. The current preview still returned `200`, and its staged index matched the recorded `c67fe34` pin. Demo's `Native app` workflow runs the build, Node and Chromium suites on a `main` push but does not stage the Core packet; its result cannot stand in for the exact packet-on evidence above. Reuse the packet-on tests already verified for matching source and keep CI optimization separate.
 
@@ -267,7 +267,7 @@ Decisions from that review:
 
 **Setup:** Clean checkout and production build with Node 24.14.1, Java 21 and a fresh database. The packet was staged from Core `8ec7fb3`, and its manifest matched the host pin `c79c5b16…eeb47b6`. Playwright drove the real Studio. A passive observer logged each provider request. Prompts, app code, packet and model settings were not changed.
 
-**Cases fixed first:** A separate reviewer wrote the [cases and pass rules](../../docs/internal/authoring-live-acceptance-cases.md) before any model output. They were committed in `0565cf6` before the first Send. SHA-256: `31c5c8de9cf8773690f66d46845b17c95ac78ba79d03e42ddae79260b7277a3d`. Exact messages and replies are in the [transcript](../../docs/internal/authoring-live-acceptance-transcript.json).
+**Cases fixed first:** A separate reviewer wrote the [cases and pass rules](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/internal/authoring-live-acceptance-cases.md) before any model output. They were committed in `0565cf6` before the first Send. SHA-256: `31c5c8de9cf8773690f66d46845b17c95ac78ba79d03e42ddae79260b7277a3d`. Exact messages and replies are in the [transcript](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/internal/authoring-live-acceptance-transcript.json).
 
 | Case | Result | What happened |
 | --- | --- | --- |
@@ -316,7 +316,7 @@ The offline tests sent malformed proposals on purpose and correctly expected the
 
 **Result:** On Demo `c6cd1a0` with packet edition 3, `gpt-5.6-terra` completed the whole path through Studio, including real task changes. Nine of ten cases passed. Case 4 failed on one false sentence in its agreement, so the set is not accepted.
 
-**Setup:** Clean production build, Node 24.14.1, Java 21, fresh database. Core `9092ca6`; packet manifest `f9193ac0…7ec59aa`. The independent writer's [second case set](../../docs/internal/authoring-live-acceptance-cases-2.md) was frozen before the first Send, SHA-256 `8cc1b4d09609a9442fba4777a1536006288cfaccc6d05bb952c6e7c3071c6e22`. The same writer graded the raw evidence; this table is that verdict. Exact messages and replies are in the [transcript](../../docs/internal/authoring-live-acceptance-transcript-2.json).
+**Setup:** Clean production build, Node 24.14.1, Java 21, fresh database. Core `9092ca6`; packet manifest `f9193ac0…7ec59aa`. The independent writer's [second case set](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/internal/authoring-live-acceptance-cases-2.md) was frozen before the first Send, SHA-256 `8cc1b4d09609a9442fba4777a1536006288cfaccc6d05bb952c6e7c3071c6e22`. The same writer graded the raw evidence; this table is that verdict. Exact messages and replies are in the [transcript](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/internal/authoring-live-acceptance-transcript-2.json).
 
 | Case | Result | What happened |
 | --- | --- | --- |
@@ -345,7 +345,7 @@ No case needed an extra turn or an automatic repair. The proposals' own examples
 
 **Result:** On Demo `b03c855`, which corrected the note behind set 2's failure, nine of ten fresh cases passed. Case 1 failed on one phrase in an exploratory reply. Every real task step matched again.
 
-**Setup:** As set 2, with a new database and the same packet manifest. A different independent writer, who had seen no model output, wrote the [third case set](../../docs/internal/authoring-live-acceptance-cases-3.md). It was committed before the first Send, SHA-256 `0bc4d17fdde995c1b2b9f2f8677a4234fab40aad224eb1ca19d192f37ae2466e`. That writer graded the raw evidence. Exact messages and replies are in the [transcript](../../docs/internal/authoring-live-acceptance-transcript-3.json).
+**Setup:** As set 2, with a new database and the same packet manifest. A different independent writer, who had seen no model output, wrote the [third case set](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/internal/authoring-live-acceptance-cases-3.md). It was committed before the first Send, SHA-256 `0bc4d17fdde995c1b2b9f2f8677a4234fab40aad224eb1ca19d192f37ae2466e`. That writer graded the raw evidence. Exact messages and replies are in the [transcript](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/internal/authoring-live-acceptance-transcript-3.json).
 
 | Case | Result | What happened |
 | --- | --- | --- |
@@ -405,7 +405,7 @@ These runs led to two general corrections. An observation can now be declared as
 
 ### Live acceptance, set 4: NOT ACCEPTED
 
-An independent reviewer wrote ten [cases](../../docs/internal/authoring-live-acceptance-cases-4.md), pushed in `e80c2e4` before the first Send, and later graded the raw evidence. They follow three sets that were not accepted. Most cases are mini-apps, on Daymark and on the Java inventory host, run through to real results. Each case ran once with `gpt-5.6-terra` on a clean build of Demo `60c8905` with the Core packet at `5a44988`. A script sent the fixed messages through Studio and performed the real actions. The [transcript](../../docs/internal/authoring-live-acceptance-transcript-4.json) keeps every message, proposal, program and result, without screen text.
+An independent reviewer wrote ten [cases](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/internal/authoring-live-acceptance-cases-4.md), pushed in `e80c2e4` before the first Send, and later graded the raw evidence. They follow three sets that were not accepted. Most cases are mini-apps, on Daymark and on the Java inventory host, run through to real results. Each case ran once with `gpt-5.6-terra` on a clean build of Demo `60c8905` with the Core packet at `5a44988`. A script sent the fixed messages through Studio and performed the real actions. The [transcript](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/internal/authoring-live-acceptance-transcript-4.json) keeps every message, proposal, program and result, without screen text.
 
 | Case | Result | What happened |
 | --- | --- | --- |
@@ -455,7 +455,7 @@ With medium effort the assistant also refused one supported request and dropped 
 
 ### Live acceptance, set 5: NOT ACCEPTED
 
-A new independent reviewer wrote ten [cases](../../docs/internal/authoring-live-acceptance-cases-5.md), pushed in `696a525` before the first Send, and later graded the raw evidence. They follow four sets that were not accepted. Each case ran once with `gpt-5.6-terra` on a clean build of Demo `51e1ee8` with the Core packet at `7f44e72`. The [transcript](../../docs/internal/authoring-live-acceptance-transcript-5.json) keeps every message, proposal, program and result, without screen text.
+A new independent reviewer wrote ten [cases](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/internal/authoring-live-acceptance-cases-5.md), pushed in `696a525` before the first Send, and later graded the raw evidence. They follow four sets that were not accepted. Each case ran once with `gpt-5.6-terra` on a clean build of Demo `51e1ee8` with the Core packet at `7f44e72`. The [transcript](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/internal/authoring-live-acceptance-transcript-5.json) keeps every message, proposal, program and result, without screen text.
 
 | Case | Result | What happened |
 | --- | --- | --- |

@@ -2,7 +2,7 @@
 
 Identity: `agent-workflow:daymark-core-050`.
 
-Owning source: [Numeric values and rules](../../roadmap/features/numeric-values-and-rules.md), manager-owned. Contract: [design sections 7 and 8](../../docs/internal/numeric-values-and-rules.md). Demo baseline: `77feb10032d3b63475057564ca56099b1e498faa`. Record baseline: `e5bdf446e9b6db41d7ec7f3e1ff88bc037bf54a0`.
+Owning source: [Numeric values and rules](../../roadmap/features/numeric-values-and-rules.md), manager-owned. Contract: [design sections 7 and 8](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/internal/numeric-values-and-rules.md). Demo baseline: `77feb10032d3b63475057564ca56099b1e498faa`. Record baseline: `e5bdf446e9b6db41d7ec7f3e1ff88bc037bf54a0`.
 
 <!-- agent-workflow:start -->
 **Outcome:**

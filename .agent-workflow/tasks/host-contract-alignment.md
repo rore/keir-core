@@ -1,6 +1,6 @@
 # Align real execution with the host capability contract
 
-Owning feature: [Real-effect admission](../../roadmap/features/real-effect-admission.md). Correction source: [the base-design audit](../../docs/internal/real-application-design-audit.md).
+Owning feature: [Real-effect admission](../../roadmap/features/real-effect-admission.md). Correction source: [the base-design audit](https://github.com/rore/keir-core/blob/8b8231377daa3c238e9b8364b65179306e6753b8/docs/internal/real-application-design-audit.md).
 
 <!-- agent-workflow:start -->
 **Outcome:** Hosts can embed real single-write extensions through approved semantic capability bindings without a Keir-mandated deployment certification system.

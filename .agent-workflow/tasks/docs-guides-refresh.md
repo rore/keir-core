@@ -5,14 +5,14 @@
 
 **Target:** keir-core and keir-demo-app
 
-**Scope:** Reader documentation in Core and Daymark, package README text, a new runnable example in examples/authoring, and removal of stale, duplicate and historical documents. No product, package, schema, test or configuration change.
+**Scope:** Reader documentation in Core and Daymark, package README text, a new runnable example in examples/authoring, removal of stale, duplicate and historical documents, old-version wording in the specifications, and the matching rule in the role guides. No product, package, schema, test or configuration change.
 
-**Constraints:** Keep the messaging of the main READMEs and the explanation of what Keir is unchanged. Keep pinned guides, packets and specifications unchanged. Keep existing link anchors. No live provider call without the user's approval.
+**Constraints:** Keep the messaging of the main READMEs and the explanation of what Keir is unchanged. Preserve every normative rule and supported combination in the specifications, and leave pinned inputs unchanged. Keep the anchors that current pages use. No live provider call without the user's approval.
 
 **Completion criteria:** The documented install and example commands work with the released packages. Every relative link, repository link and anchor resolves. Reader pages describe only the current version. The assistant pages name one route for Node.js applications and one for custom assistants. Independent review finds no wrong instruction.
 
 **Requirement baseline:**
-{"source": "user-request-2026-12-27", "outcome": "A developer can go from a first explanation to a working integration through one clear path, and the authoring SDK has a guide and a host example that run as written.", "scope": "Reader documentation in Core and Daymark, package README text, a new runnable example in examples/authoring, and removal of stale, duplicate and historical documents. No product, package, schema, test or configuration change.", "constraints": "Keep the messaging of the main READMEs and the explanation of what Keir is unchanged. Keep pinned guides, packets and specifications unchanged. Keep existing link anchors. No live provider call without the user's approval.", "completion_criteria": "The documented install and example commands work with the released packages. Every relative link, repository link and anchor resolves. Reader pages describe only the current version. The assistant pages name one route for Node.js applications and one for custom assistants. Independent review finds no wrong instruction."}
+{"source": "user-request-2026-12-27", "outcome": "A developer can go from a first explanation to a working integration through one clear path, and the authoring SDK has a guide and a host example that run as written.", "scope": "Reader documentation in Core and Daymark, package README text, a new runnable example in examples/authoring, removal of stale, duplicate and historical documents, old-version wording in the specifications, and the matching rule in the role guides. No product, package, schema, test or configuration change.", "constraints": "Keep the messaging of the main READMEs and the explanation of what Keir is unchanged. Preserve every normative rule and supported combination in the specifications, and leave pinned inputs unchanged. Keep the anchors that current pages use. No live provider call without the user's approval.", "completion_criteria": "The documented install and example commands work with the released packages. Every relative link, repository link and anchor resolves. Reader pages describe only the current version. The assistant pages name one route for Node.js applications and one for custom assistants. Independent review finds no wrong instruction."}
 
 **Relationships:**
 {"schema_version":1,"sources":[],"pull_requests":[]}
@@ -58,7 +58,7 @@
 - Example: a guest booking was refused in one room and saved in another. Declining a question saved nothing. A missing Java installation and an invalid configuration stopped with a clear code.
 - Nested conditions and an example with two actions print correctly. A run without a request stays offline even when a provider is configured. A request without a provider fails with a clear message. A changed checksum stopped the install.
 - SDK claims: resending a command repeated no provider call, checking a draft again removed its approval, and an unapproved draft could not be turned on. Both provider adapters were exercised with a fake network only.
-- Links and anchors: none broken in either repository. Companion tests: 23 passed. Authoring tests: 52 passed.
+- Links and anchors: checked in all tracked Markdown, including task records. None broken by this change. Two links in older task records were already broken before it. Companion tests: 23 passed. Authoring tests: 52 passed.
 - Not run: a live provider, the React screens in a browser, and a real macOS or Linux machine.
 
 ## Result review
