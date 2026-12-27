@@ -145,17 +145,17 @@ jobs:
           export PACKAGE_REVISION="$revision"
           export PACKAGE_VERSION="$version"
           python -B - <<'PY'
-           import hashlib, json, os, sys
-           from pathlib import Path
-           sys.path.insert(0, 'scripts')
-           from release_profile import authoring_asset
+          import hashlib, json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'scripts')
+          from release_profile import authoring_asset
           root = Path(os.environ['QUALIFICATION_ROOT'])
           assets = root / 'candidate'
           version = os.environ['PACKAGE_VERSION']
-           expected = {'LICENSE', 'SHA256SUMS', f'keir-compiler-cli-{version}.zip',
-                       f'keir-java-runtime-maven-{version}.zip', f'keir-runtime-node-{version}.tgz'}
-           if sdk := authoring_asset(version):
-               expected.add(sdk)
+          expected = {'LICENSE', 'SHA256SUMS', f'keir-compiler-cli-{version}.zip',
+                      f'keir-java-runtime-maven-{version}.zip', f'keir-runtime-node-{version}.tgz'}
+          if sdk := authoring_asset(version):
+              expected.add(sdk)
           assert {path.name for path in assets.iterdir()} == expected
           assert all(path.is_file() and not path.is_symlink() for path in assets.iterdir())
           assert sum(path.stat().st_size for path in assets.iterdir()) <= 64 * 1024 * 1024
