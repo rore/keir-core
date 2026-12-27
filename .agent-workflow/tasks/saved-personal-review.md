@@ -38,7 +38,7 @@
 
 **Approvals:** Approved by user 2026-12-27: "don't ask me for approvals. i approved driving this feature set, meaning i approved everything concerning it"
 
-**State:** Blocked
+**State:** Ready for review
 <!-- agent-workflow:end -->
 
 ## Plan review
@@ -96,3 +96,5 @@ Focused re-review confirmed exact section labels, the stable runtime pin and sco
 Both installed smokes passed for SDK `74782dc`, including ordinary and negated conditions and the nested-choice refusals. SDK SHA-256: `704291c2724c71b55bacf2b0dca78307cb03376bb98ea0cdf571bc7877f5a7d3`; edition-4 pin: `sha256:e2b6d5730e7a5626513de47554cc32977e363059c0f02d1aba1936a77b6f0ee0`. Edition 3 and Core bytes are unchanged. The independent precedence recheck and Daymark's rename correction are pending. The earlier verified checkpoint can be tried on separate synthetic data with a scripted response; it does not qualify the pending fixes. To rerun its acceptance from a built Daymark checkout with test Chromium installed: `npm run test:e2e -- personal-review.spec.mjs shared-completion-studio.spec.mjs -g "two people author distinct|Personal Studio checks and replaces a native task save rule" --workers=1`.
 
 Independent recheck confirmed that normal and negated chains require the overlapping example, and that nested selected branches are refused. It found the same gap when a branch selects the result of a separate, smaller choice. SDK `4c18758` requires the entire chain in one expression, which may be a named step. Both installed smokes passed, including the two split forms and a complete named chain with and without the overlap. The SDK archive SHA-256 is `70740f5c1719ee0315ae09220c99a02853d326306552b5b64838f4154433cd15`; the edition-4 pin is `sha256:97e0d470b9d1367a490c17b983efb9be7f94eb3d4f2e069c6c78da38ae5ab964`. All 36 companion and Core package-verifier tests and 51 retained authoring tests passed. Daymark's name-freshness correction is implemented and passed focused checks on the earlier SDK; the exact combined browser and independent checks remain open.
+
+The final Daymark candidate, tree `1626b79c59af21cf5054872b0c77b5f4c2d667b6`, passed the build, 15 focused Node checks and both serial browser cases with SDK `4c18758`. The two-account journey covers rename, duplicate names, deleted references and stale decision tokens. The retained browser case checks edition-3 native task-save authoring and replacement. The full Node suite was not rerun on this tree. The candidate is ready for the remaining independent name-freshness review and integration.
