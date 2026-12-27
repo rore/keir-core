@@ -4,13 +4,20 @@ Use Agent Workflow for code, mixed changes and governance work in both Keir repo
 
 ## Development loop
 
-**One owner finishes one useful change.** Fix it, check the behavior that could break, report the result. Use the compact record and self-review for Routine/Simple work. Keep one short evidence entry per result. Skip progress-only handoffs.
+**One owner finishes one useful change.** Fix it, check the behavior that could break and take it through authorized integration. Record the result once and stop. No routine handoff for sign-off.
 
-- **While editing:** Run the smallest relevant test. For example, `node --test --test-name-pattern="elapsed rule wording" tests/rule-description-view.test.mjs` checks Daymark's time wording. Expand only for a failure, uncovered risk or required check. Use a browser for interactions or layout, the headless service for authoring logic. Use a paid model only for an authorized question that scripted replies cannot answer.
-- **When review is required:** Review the plan and combined result for the outcome. Check the actual behavior, changed signatures and callers. Reuse valid evidence and review only what changed or became uncertain. A reviewer need not repeat a passing run.
-- **When shipping:** Batch related ready fixes. Run required integration checks and qualify the exact release candidate once. Reuse matching CI instead of manually dispatching a duplicate. Keep [release checks](../../releasing.md#verify-the-daymark-rollout) for the release, including independent live acceptance where required.
+- **Start in development.** Name the acceptance outcome and any intended deployment in the existing task record. Keep routine checkpoints local and batch related ready fixes before pushing. A normal main push runs CI asynchronously under the current triggers. Integration alone does not start paid qualification, packaging, rollout, or independent acceptance.
+- **Keep the edit loop local.** Run the smallest relevant test; expand only for a failure, uncovered risk or required check. Use a browser for interactions or layout, the headless service for authoring logic. Do not manually dispatch or wait for full hosted CI to validate an individual edit. Keep working while an existing integration run finishes. Use a paid model only for an authorized question that scripted replies cannot answer.
+- **Review once per outcome.** Self-review Routine work. For Elevated and High work, get independent technical review of the plan and the combined result. High also requires human review and approval. Check behavior, changed signatures and callers. Reuse valid evidence and revisit only what changed or became uncertain.
+- **Promote a release candidate only when ready to deploy.** The owner can say, “If the required gates pass, we will deploy this exact build now for this user outcome or required live acceptance.” Include all related ready changes, clear known local blockers, and name the question only release qualification can answer. A commit, individual fix, passing focused test, or desire for another model call is not a release reason. An urgent standalone fix can qualify on its own merits. Reuse matching CI and run each required [release check](../../releasing.md#verify-the-daymark-rollout) once for the exact candidate, including independent live acceptance where required. Use the existing record and approvals.
 
-If an attempt fails, name the blocked user action before doing more. Skip diagnostics, retries and release cycles that won't resolve it or answer a specific open question.
+If a candidate fails, return to development and name the blocked user action. A focused regression pass does not restart the release. Before dispatching full CI again, record why the combined build is ready to deploy and how the local evidence covers the remaining user journey. Then reuse matching CI or run the required checks once.
+
+## Risk and review
+
+Redline sets a minimum risk for the complete change. All blue paths allow Routine work, such as adjusting `MoreRow.tsx` and its layout check in `studio-more.spec.mjs`. Use the compact record for Routine/Simple work. Any gray path raises the minimum to Elevated. Keep red checkpoints and stop on boundary violations.
+
+Raise risk to at least Elevated for changes to permissions, scope, approval, submission guards, spending, persistence, contracts, rule comparison facts, evidence meaning or protected behavior and coverage. Apply the workflow's High criteria where required. For example, fixing a selector can be Routine. Changing when Send is enabled or dropping a no-write assertion requires independent review. Weakening a [protected obligation](../../../CONTRIBUTING.md#testing-principles) or materially changing established behavior also needs explicit user approval.
 
 ## Applicability
 
@@ -23,10 +30,10 @@ The applicability paths and matching low-risk zones are configured in `agent-wor
 Keep records in core at `.agent-workflow/tasks/<slug>.md`, including demo code tasks. Assign the explicit identity `agent-workflow:<slug>` at task pickup; never derive a shared `main` record. Delegated agents use the same task record. Record exact owning roadmap relationships when applicable, without copying roadmap state into a second backlog.
 
 1. Establish the outcome, scope, constraints, acceptance and baseline before implementation. Classify risk and complexity using fresh Redline evidence. Routine/simple work uses the compact template; other work uses the expanded template.
-2. Plan and obtain the skill's risk-appropriate review. Elevated/high work needs an independent technical reviewer; high work also needs human approval. Preserve existing authorization rather than requesting it again.
+2. Follow [risk and review](#risk-and-review). Reuse approval covering the exact scope.
 3. Implement within scope. Update the record at checkpoints; failed assumptions return affected work to planning.
 4. Record the revision, evidence and result review once in the Work Record.
-5. Commit the record with the change, reconcile the owning roadmap, and push authorized changes to main. Keep `State` within the installed skill's allowed values; record delivery and remaining work in prose rather than inventing a `Done` state. Recoverably archive completed task checkouts.
+5. Within existing authorization, commit the record with the change and push to main. Flag any roadmap update for the manager. Keep `State` within the skill's allowed values and record delivery in prose. Preserve unpublished work before removing completed task worktrees.
 
 For core, resolve and validate from its checkout:
 

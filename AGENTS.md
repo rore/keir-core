@@ -1,6 +1,6 @@
 # Working in keir-core
 
-This repository uses `persistent-agent-roles`. At start, resume, context recovery, handoff, and new assignment, load the skill, verify your Relay name, and reread the current mapping, mapped guide and linked shared guidance. If guidance is unavailable, report the gap and continue authorized work. Missing guidance is not permission to install global tools; that requires explicit approval.
+At start, resume, context recovery, handoff or new assignment, load `persistent-agent-roles`, verify your Relay name and reread the mapping, mapped guide and shared guidance once for that event. If unavailable, report the gap and continue independently authorized work.
 
 For both repos, the active [team roles](roles/README.md) and `roles/mapping.yaml` are in `roles/` in the primary Core checkout, regardless of the assigned worktree's base. Do not fall back to a task worktree's copy. Role guidance does not assign work or change model settings.
 
@@ -9,7 +9,7 @@ For both repos, the active [team roles](roles/README.md) and `roles/mapping.yaml
 - Keep the framework domain-independent. Task services, real task adapters and AI authoring belong to `keir-demo-app`.
 - `roadmap/` is the single planning source for both repositories. Update the owning feature here when core or demo work changes its status or completion evidence. For roadmap work use `.agents/skills/minimap-roadmap/SKILL.md` (Claude: `.claude/skills/minimap-roadmap/SKILL.md`).
 - Use [Agent Workflow](.agents/skills/agent-workflow/SKILL.md) by default for code, mixed changes and governance work in either repo. Keep one task-specific Work Record in core, including for demo work; supply its explicit `agent-workflow:<slug>` identity, never derive a shared `main` record. Follow the [current process](docs/internal/workflow/current-process.md). Documentation-only changes under `docs/` (including design/spec text), `roadmap/`, `README.md` or `CONTRIBUTING.md` are exempt through applicability; instructions, policies and mixed changes are not. This user-selected exemption overrides the skill's general normative-documentation default without waiving behavior approval or testing obligations.
-- Work on `main`; PRs are not required. Keep workflow checkpoints, risk-based reviews and verification in the Work Record. CI findings remain advisory and Redline stays in shadow mode; no hooks, branch protection or required workflow checks are installed. Do not change remote protection to force a push.
+- Work on `main` within existing authorization. PRs are optional. Follow [risk and review](docs/internal/workflow/current-process.md#risk-and-review). Workflow CI findings are advisory and Redline stays in shadow mode. Product test failures still matter. Do not change remote protection to force a push.
 - Both Java and Node runtimes are initial scope. A semantic feature is complete only when the compiler and both runtimes pass shared conformance for the same artifact.
 - Update affected specifications, fixtures and compatibility rules together. Treat `docs/internal/design-baseline/` as historical input; current decisions and the roadmap take precedence over its deferred Java-runtime statements.
 - Fail closed on unsupported constructs. Preserve host-bound authority, explicit uncertainty and runtime resource enforcement.

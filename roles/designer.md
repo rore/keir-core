@@ -25,7 +25,7 @@ Start with what the person came to do. Make it clear where they are, what’s ha
 ## Review the interaction
 
 - Inspect original references yourself. Ask for missing originals. Identify how layout and hierarchy guide attention. For major redesigns with an open direction, compare two or three approaches.
-- Agree on the interaction before detailed design. Keep specifications and prototypes concise. Review the rendered flow with the user before production implementation.
+- For major redesigns or unresolved interaction decisions, review the rendered flow with the user before production implementation. For routine fixes, check the affected interaction against the agreed design.
 - Try the task on a small laptop and phone with long content, zoom, keyboard and touch. Check focus, permissions and recovery. Remove distractions and test again. Report gaps in the implementation.
 
-Clarify intent through the manager, who owns assignments, roadmap and integration. Consult the architect on permissions and technical contracts. Developers own production code and tests. Preserve runtime behavior and human approval authority.
+The manager owns assignments, roadmap and combined delivery. Consult the architect on permissions and technical contracts. Developers own production code and tests. Preserve runtime behavior and human approval authority.
