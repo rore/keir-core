@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createAuthoring, sqliteStore } from '@keir/authoring';
 import { createCompiler } from '@keir/authoring/compiler';
 import { digest, json } from '@keir/authoring/identity';
-import { preparePublishedMiniApp } from '@keir/authoring/mini-app-preparation';
+import { PreparationError, preparePublishedMiniApp } from '@keir/authoring/mini-app-preparation';
 import { EVALUATION_PACKET_PIN, loadPreparationPacket, readPackagedPreparationPacket } from '@keir/authoring/preparation-packet';
 import { bindModel, invokeProgram } from '@keir/runtime-node';
 import { prepareMiniApp } from '@keir/runtime-node/mini-app';
@@ -99,8 +99,14 @@ const oldGuide = await loadPreparationPacket(await readPackagedPreparationPacket
 const old = createAuthoring({ host, provider, store: sqliteStore(new DatabaseSync(':memory:')), packet: oldGuide });
 await assert.rejects(old.command(session, { action: 'send', version: 0, operationId: 'old', text: 'classify' }), /AUTHORING_GUIDE_UNAVAILABLE/);
 await assert.rejects(preparePublishedMiniApp({ programs: [{ model: model.digest, entrypoint }], cases: [] }, {
-  packet: oldGuide, resolveDefinition: () => definition, check() {}, validatePlan: () => assert.fail('Old packet entered preparation'),
+  packet: oldGuide, resolveDefinition: () => definition, check() {}, validatePlan() {},
+  compiler: { compile: () => assert.fail('Old packet reached compilation') },
 }), { code: 'EVALUATION_PACKET_REQUIRED' });
+await assert.rejects(preparePublishedMiniApp({ programs: [{ model: model.digest, entrypoint }], cases: [] }, {
+  packet: oldGuide, check() {},
+  resolveDefinition: () => assert.fail('An invalid host plan reached definition resolution'),
+  validatePlan() { throw new PreparationError('SELECTION_OCCUPIED', '/selection'); },
+}), { code: 'SELECTION_OCCUPIED', path: '/selection' });
 assert.equal(providerCalls, 0);
 const pkg = await readPackagedPreparationPacket({ evaluation: true });
 assert.ok(await loadPreparationPacket(pkg));

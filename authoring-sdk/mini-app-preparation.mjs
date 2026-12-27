@@ -66,6 +66,9 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
     const frozen = json(scenario);
     return { digest: digest(frozen), frozen };
   });
+  if (candidate.view !== undefined && (!supportsEvaluation(packet) || !packet.validView(candidate.view)))
+    throw new PreparationError('INVALID_EVALUATION_VIEW', '/view');
+  validatePlan(candidate.programs, cases.map(({ frozen }) => JSON.parse(frozen)), candidate.view);
   const definitions = candidate.programs.map(({ model, entrypoint }, index) => {
     const definition = resolveDefinition(model, entrypoint);
     if (!definition || definition.pins.modelRef.digest !== model || definition.pins.hook !== entrypoint)
@@ -76,9 +79,8 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
   const evaluation = models.some(declaresEvaluation);
   if (evaluation && !supportsEvaluation(packet))
     throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
-  if (candidate.view !== undefined && (!evaluation || !packet.validView(candidate.view)))
+  if (candidate.view !== undefined && !evaluation)
     throw new PreparationError('INVALID_EVALUATION_VIEW', '/view');
-  validatePlan(candidate.programs, cases.map(({ frozen }) => JSON.parse(frozen)), candidate.view);
   if (evaluation) validateEvaluationCases(candidate.programs, candidate.cases, models, candidate.view, isolation);
   const artifacts = {};
   for (const [index, { source, entrypoint }] of candidate.programs.entries()) {
