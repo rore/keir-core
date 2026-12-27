@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { digest, json } from './identity.mjs';
+import { digest, json, semanticsIdentity } from './identity.mjs';
 import { createCompiler } from './compiler.mjs';
-import { clarificationTool, createAuthoringState, runAuthoringTurn } from './keir-authoring-agent.mjs';
+import { clarificationTool, createAuthoringState, offerContext, retainsOffer, runAuthoringTurn } from './keir-authoring-agent.mjs';
 import { AuthoringError } from './authoring-provider.mjs';
 import { authoringTranscript } from './authoring-transcript.mjs';
 import { miniAppAuthoringHandler, readAuthoringCatalog, resolvePublishedDefinition } from './mini-app-authoring.mjs';
@@ -20,12 +20,10 @@ async function packagedPacket() {
 const requireState = ok => { if (!ok) throw new AuthoringError('STALE_CONTEXT'); };
 const identity = value => digest(json(value));
 const initial = () => ({ version: 0, messages: [], active: null, selection: 'UNINITIALIZED' });
-const view = state => {
-  const { version, messages, proposal, draft, active } = state;
-  const summary = revision => revision && ({ revisionId: revision.revisionId, source: revision.source,
-    bundleDigest: revision.bundleDigest, evidence: revision.evidence, approved: !!revision.approval });
-  return { version, messages, proposal: proposal && { source: proposal.source }, draft: summary(draft), active: summary(active) };
-};
+const summary = revision => ({ revisionId: revision.revisionId, source: revision.source,
+  bundleDigest: revision.bundleDigest, evidence: revision.evidence, approved: !!revision.approval });
+const approvalDigest = revision => identity({ evidence: revision.evidence, source: revision.source,
+  ...(revision.execution && { snapshot: revision.snapshot, execution: revision.execution }) });
 
 // One store represents one host-selected policy scope. The host authenticates
 // each request and atomically appends only if the previous version still matches.
@@ -35,39 +33,93 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
   // The catalog is static for this store. Live session checks surround every command and dispatch.
   const scope = { target: host.id, authorize() { requireState(host.id === scope.target); } };
   const catalog = () => JSON.parse(readAuthoringCatalog(host, scope));
-  const isolation = host.isolation();
-  const resolveDefinition = (model, hook) => resolvePublishedDefinition(host, scope, catalog().entries, model, hook);
-  const fingerprint = () => identity({ host: host.id, catalog: catalog(), isolation: host.isolation(), semantics: host.semantics() });
-  function admitted(revision) {
-    requireState(revision.hostId === host.id && revision.snapshot === fingerprint() && revision.isolationDigest === identity(isolation)
+  const guideFor = () => packet ?? packagedPacket();
+  const inputs = () => ({ host: scope.target, catalog: catalog(), isolation: host.isolation(), semantics: host.semantics() });
+  const fingerprint = () => identity(inputs());
+  const executionDigest = context => identity({ host: context.host, catalog: context.catalog, isolation: context.isolation });
+  const resolveWith = context => (model, hook) => resolvePublishedDefinition(host, scope, context.catalog.entries, model, hook);
+  function admitted(revision, context = inputs(), exact = true) {
+    requireState(revision?.hostId === host.id && (!exact || revision.snapshot === identity(context))
+      && revision.isolationDigest === identity(context.isolation)
       && revision.sourceDigest === identity(revision.source)
       && revision.source.cases.length > 0);
-    const bundle = readBundle({ programs: revision.source.programs, artifacts: revision.artifacts }, resolveDefinition);
+    const bundle = readBundle({ programs: revision.source.programs, artifacts: revision.artifacts }, resolveWith(context));
     requireState(bundle.bundleDigest === revision.bundleDigest);
     return bundle;
   }
-  function approved(revision) {
+  function approved(revision, context = inputs(), exact = true) {
     const { revisionId, evidence, approval, bundleDigest } = revision;
     requireState(revisionId && evidence?.passed === true && evidence.eligible === true && evidence.revisionId === revisionId
       && evidence.id === evidence.evidenceId && evidence.sourceDigest === revision.sourceDigest
       && evidence.cases.length === revision.source.cases.length
       && evidence.cases.every((item, i) => item.caseDigest === identity(revision.source.cases[i]) && item.outcome.status === 'PASS')
       && evidence.bundleDigest === bundleDigest && approval?.evidenceId === evidence.id
-      && approval.revisionId === revisionId && approval.digest === identity({ evidence, source: revision.source }));
-    return admitted(revision);
+      && approval.revisionId === revisionId && approval.digest === approvalDigest(revision));
+    return admitted(revision, context, exact);
+  }
+  async function selection(state) {
+    if (!state || state.selection === 'UNINITIALIZED' && state.active === null) return { status: 'NOT_SET_UP' };
+    if (state.selection === null && state.active === null) return { status: 'OFF' };
+    try {
+      const revision = state.active;
+      requireState(revision && state.selection === revision.revisionId);
+      const context = inputs();
+      if (revision.execution) {
+        const guide = await guideFor();
+        const described = guide.readHostSemantics(context.semantics, context.catalog.entries);
+        const previous = revision.execution.semantics;
+        requireState(!described.problem && described.semantics && Number.isSafeInteger(previous?.version)
+          && /^sha256:[a-f0-9]{64}$/.test(previous.digest)
+          && revision.execution.digest === executionDigest(context)
+          && ['SAME', 'COMPATIBLE'].includes(guide.compareSemantics(previous.version, described.semantics)));
+        requireState(identity(context) === fingerprint());
+      }
+      const bundle = approved(revision, context, !revision.execution);
+      return { status: 'LIVE', revision, bundle };
+    } catch {
+      return { status: 'BLOCKED', reason: 'The selected rule could not be verified. Review a replacement or disable it.' };
+    }
+  }
+  const decisionBaseline = state => identity({ selection: state.selection, active: state.active, draft: state.draft });
+  function pendingOffer(state, { actor, sessionId }, context) {
+    const proposal = state.proposal;
+    if (!proposal?.authority || proposal.authority.actor !== actor || proposal.authority.sessionId !== sessionId
+        || proposal.authority.baseline !== decisionBaseline(state)) return;
+    try {
+      admitted(proposal, context ?? inputs());
+      return proposal;
+    } catch { /* A stale or corrupt offer has no confirmation authority. */ }
+  }
+  async function view(state, session) {
+    const { version, messages, draft } = state;
+    const selected = await selection(state);
+    const proposal = pendingOffer(state, session);
+    let draftCurrent = false;
+    try {
+      if (draft) { admitted(draft); draftCurrent = true; }
+    } catch { /* Keep the draft readable without new decision authority. */ }
+    await session.authorize();
+    return { version, messages, proposal: proposal && { id: proposal.base, source: proposal.source },
+      draft: draft && { ...summary(draft), current: draftCurrent },
+      active: selected.revision ? summary(selected.revision) : null,
+      selection: { status: selected.status, ...(selected.reason && { reason: selected.reason }),
+        ...(selected.revision && { revisionId: selected.revision.revisionId }) } };
   }
   async function send(state, input, session, write, current) {
     const { actor, sessionId, signal } = session;
-    const guide = packet ?? await packagedPacket();
-    const published = catalog(), snapshot = fingerprint();
-    const prior = state.draft?.snapshot === snapshot ? state.draft.source : undefined;
-    const described = guide.readHostSemantics(host.semantics(), published.entries);
+    const guide = await guideFor();
+    const context = inputs();
+    const { catalog: published, isolation, semantics } = context;
+    const snapshot = identity(context), resolveDefinition = resolveWith(context);
+    let prior;
+    try { if (state.draft) { admitted(state.draft, context); prior = state.draft.source; } } catch { /* Historical draft source is not provider context. */ }
+    const described = guide.readHostSemantics(semantics, published.entries);
     if (described.problem) throw new AuthoringError('HOST_RESULT_INVALID');
     let unsavedProposal;
-    if (state.proposal?.snapshot === snapshot) {
+    const pending = pendingOffer(state, session, context);
+    if (pending) {
       try {
-        admitted(state.proposal);
-        const { agreement, cases, programs } = state.proposal.source;
+        const { agreement, cases, programs } = pending.source;
         validateScopedOperations(cases, isolation, described.entries);
         unsavedProposal = { agreement, cases, programs };
       } catch { /* Stale or invalid unsaved material is not provider context. */ }
@@ -90,34 +142,48 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
           { host, isolation, actor, target: host.id, signal }),
       }),
     });
+    let withdrawOffer = false;
     const ids = { ownerId: actor, sessionId, conversationId: host.id.replaceAll('.', '_'), runId: input.operationId };
     const turn = createAuthoringState(ids);
     const draft = { revisionId: state.draft?.revisionId ?? null, draftVersion: state.version, suiteDigest: prior ? identity(prior.cases) : null };
-    const facts = { ...published, entries: described.entries, base, isolation, prior, semantics: described.semantics };
-    const withProposal = { ...facts, unsavedProposal };
-    let includeUnsaved = !!unsavedProposal && Buffer.byteLength(json(withProposal)) <= 98304;
+    const selected = await selection(state);
+    const live = selected.revision;
+    const draftState = state.draft && { revisionId: state.draft.revisionId, current: !!prior,
+      checked: !!state.draft.evidence, passed: state.draft.evidence?.passed, approved: !!state.draft.approval };
+    const selectionFacts = { status: selected.status, ...(live && { revisionId: live.revisionId }) };
+    const facts = { ...published, entries: described.entries, base, isolation, prior, semantics: described.semantics,
+      selection: selectionFacts, draft: draftState };
+    const liveSource = live && live.sourceDigest !== state.draft?.sourceDigest ? live.source.review.rules : undefined;
+    const optional = { unsavedProposal, liveRules: liveSource };
+    const full = offerContext(facts, optional);
+    let omitOptional = false;
     const result = await runAuthoringTurn({
       provider, state: turn, signal, instructions: guide.instructions, discoverBeforeReply: true,
       input: { id: input.operationId, expectedVersion: 0, text: input.text },
       transcript: authoringTranscript([...state.messages].reverse().map(message => ({ payload: json(message) }))),
       host: {
         readDraft: () => draft,
-        discover: () => includeUnsaved ? withProposal : unsavedProposal ? { ...facts, unsavedProposalOmitted: true } : facts,
+        discover: () => omitOptional ? offerContext(facts, optional, true) : full,
         omitOptionalContext() {
-          const included = includeUnsaved;
-          includeUnsaved = false;
-          return included;
+          if (omitOptional || (!full.unsavedProposal && !full.liveRules)) return false;
+          return omitOptional = true;
         },
       },
       tools: [clarificationTool, guide.prepareCandidateTool(isolation, described.entries, { snapshot: published.snapshot, base })],
-      hostTools: { prepare_candidate: handler }, maxProviderCalls: 2, requireDiagnosedRepair: true,
+      hostTools: { prepare_candidate: { ...handler, async run(...args) {
+        try { return await handler.run(...args); }
+        catch (error) {
+          if (!retainsOffer(error)) withdrawOffer = true;
+          throw error;
+        }
+      } } }, maxProviderCalls: 2, requireDiagnosedRepair: true,
       context: { ...ids, current: async () => await current() && snapshot === fingerprint(),
         async checkpoint({ checkpoint }) {
           check();
           if (checkpoint.phase === 'ADMIT') {
-            delete state.proposal;
             state.messages = [...state.messages.slice(-18), { role: 'user', text: input.text }];
           }
+          if (withdrawOffer) delete state.proposal;
           if (checkpoint.phase === 'DISPATCH' && checkpoint.kind === 'provider' && beforeDispatch) {
             const allowed = await beforeDispatch({ actor, target: scope.target, operationId: input.operationId, ordinal: checkpoint.ordinal, signal });
             check();
@@ -131,7 +197,8 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
     if (result.status === 'BLOCKED' || result.status === 'CANCELLED') throw Object.assign(new AuthoringError(result.code), { diagnostics: result.diagnostics });
     check();
     state.messages.push({ role: 'assistant', text: result.message });
-    if (result.proposal) state.proposal = { ...result.proposal, sourceDigest: identity(result.proposal.source) };
+    if (result.proposal) state.proposal = { ...result.proposal, sourceDigest: identity(result.proposal.source),
+      authority: { actor, sessionId, baseline: decisionBaseline(state) } };
     await write('COMPLETE', check);
   }
 
@@ -140,15 +207,15 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
       await session.authorize();
       const state = await store.read() ?? initial();
       await session.authorize();
-      return view(state);
+      return view(state, session);
     },
     async selected() {
       const state = await store.read();
-      requireState(state);
-      if (state.selection === null && state.active === null) return null;
-      requireState(state.active && state.selection === state.active.revisionId);
-      const bundle = approved(state.active);
-      return { revisionId: state.active.revisionId, evidenceId: state.active.evidence.id, bundleDigest: bundle.bundleDigest,
+      const selected = await selection(state);
+      if (selected.status === 'OFF') return null;
+      requireState(selected.status === 'LIVE');
+      const { bundle, revision } = selected;
+      return { revisionId: revision.revisionId, evidenceId: revision.evidence.id, bundleDigest: bundle.bundleDigest,
         manifestBytes: bundle.manifestBytes, artifacts: Object.fromEntries(Object.entries(bundle.bindings).map(([k, v]) => [k, v.artifact])) };
     },
     async command(session, input) {
@@ -163,7 +230,11 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
       await authorize();
       if (receipt) {
         requireState(receipt.request === request);
-        return view(state);
+        const phase = state.operationId === operationId && state.request === request ? state.phase : receipt.phase;
+        const replay = phase === 'COMPLETE' ? { status: 'COMPLETE' }
+          : phase?.status === 'SAVED_UNCHECKED' ? { status: 'SAVED_UNCHECKED', revisionId: phase.revisionId }
+          : { status: 'INTERRUPTED' };
+        return { ...await view(state, session), replay };
       }
       requireState(state.version === version);
       delete state.reservedMicros; // Older checkpoints stay readable; new snapshots carry no SDK allowance.
@@ -189,50 +260,62 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
       if (action === 'send') {
         await send(state, input, session, write, current);
         await authorize();
-        return view(state);
+        return view(state, session);
       }
       else if (action === 'confirm' || action === 'check') {
         if (action === 'confirm') {
-          requireState(state.proposal);
-          admitted(state.proposal);
-          state.draft = { ...state.proposal, revisionId: randomUUID(), draftVersion: state.version + 1 };
+          const proposal = pendingOffer(state, session);
+          requireState(proposal);
+          const { authority: _authority, ...source } = proposal;
+          state.draft = { ...source, revisionId: randomUUID(), draftVersion: state.version + 1 };
           delete state.proposal;
           const { revisionId, draftVersion } = state.draft;
           await write(savedReceipt({ revisionId, draftVersion }));
         }
         const revision = state.draft;
         requireState(revision);
-        const bundle = admitted(revision), cases = [];
+        const context = inputs();
+        const bundle = admitted(revision, context), cases = [];
         for (const scenario of revision.source.cases) {
           requireState(await current());
-          cases.push(await observe(bundle, scenario, { host, isolation, actor, target: host.id, signal }));
+          cases.push(await observe(bundle, scenario, { host, isolation: context.isolation, actor, target: host.id, signal }));
         }
         admitted(revision);
         const outcomes = cases.map(item => item.outcome), passed = outcomes.every(result => result.status === 'PASS');
         const eligible = passed && Object.keys(bundle.bindings).every(hook =>
           cases.some(item => item.invocations.some(({ entrypoint }) => entrypoint === hook)));
         const proof = checkReceipt(revision.revisionId, revision.draftVersion, { passed, outcomes }, eligible);
-        revision.evidence = { ...proof, id: proof.evidenceId, cases, bundleDigest: bundle.bundleDigest, sourceDigest: revision.sourceDigest };
-        delete revision.approval;
+        const evidence = { ...proof, id: proof.evidenceId, cases, bundleDigest: bundle.bundleDigest, sourceDigest: revision.sourceDigest };
+        const { approval: _approval, execution: _execution, ...unchecked } = revision;
+        state.draft = { ...unchecked, evidence };
       } else if (action === 'approve') {
         const draft = state.draft;
         requireState(draft?.evidence?.eligible && draft.evidence.passed);
-        draft.approval = { actor, revisionId: draft.revisionId, evidenceId: draft.evidence.id,
-          digest: identity({ evidence: draft.evidence, source: draft.source }) };
-        approved(draft);
+        const context = inputs();
+        admitted(draft, context);
+        const execution = { digest: executionDigest(context), semantics: semanticsIdentity(context.semantics) };
+        const guide = await guideFor();
+        const described = guide.readHostSemantics(context.semantics, context.catalog.entries);
+        requireState(!described.problem && described.semantics && execution.semantics);
+        const toApprove = { ...draft, execution };
+        const approval = { actor, revisionId: draft.revisionId, evidenceId: draft.evidence.id, digest: approvalDigest(toApprove) };
+        state.draft = { ...toApprove, approval };
+        approved(state.draft);
       } else if (action === 'activate') {
         requireState(state.draft);
         approved(state.draft);
-        state.active = state.draft;
+        state.active = structuredClone(state.draft);
         state.selection = state.draft.revisionId;
       } else if (action === 'disable') {
         state.active = null;
         state.selection = null;
       }
       else throw new AuthoringError('INVALID_COMMAND');
+      if (state.proposal && state.proposal.authority?.baseline !== decisionBaseline(state))
+        delete state.proposal;
       await write('COMPLETE');
       await authorize();
-      return view(state);
+      return view(state, session);
     },
   };
 }

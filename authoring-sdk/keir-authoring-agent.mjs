@@ -2,6 +2,18 @@ import { MAX_OUTPUT_TOKENS } from './authoring-config.mjs';
 import { createHash } from 'node:crypto';
 import { AuthoringError, abortable, providerDispatchFailure, PROVIDER_REPLY_CODES } from './authoring-provider.mjs';
 
+export function retainsOffer(result) {
+  return !result?.proposal && !result?.diagnostics?.some(({ code }) => code === 'EXAMPLES_FAILED' || code === 'EXAMPLES_UNAVAILABLE');
+}
+
+export function offerContext(facts, optional, omitted = false) {
+  const fields = Object.entries(optional).filter(([, value]) => value !== undefined);
+  if (!fields.length) return facts;
+  const complete = { ...facts, ...Object.fromEntries(fields) };
+  return !omitted && Buffer.byteLength(JSON.stringify(complete)) <= 98304
+    ? complete : { ...facts, ...Object.fromEntries(fields.map(([key]) => [`${key}Omitted`, true])) };
+}
+
 const fail = code => { throw new AuthoringError(code); };
 const integer = value => Number.isSafeInteger(value) && value >= 0;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);

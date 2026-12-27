@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import StudioComposer from "./StudioComposer";
-import { DecisionButton, RuleChangeList, RuleSummary } from "./rules";
+import { DecisionButton, RuleChangeList, RuleSummary, RuleVersionSwitch, type RulePane } from "./rules";
 import { ruleChanges, type RuleFacts } from "./rule-changes";
 import type { StudioAction, StudioSource, StudioState } from "./state";
 
@@ -30,17 +30,18 @@ function Examples({ cases, evidence }: { cases: unknown[]; evidence?: NonNullabl
       const rows = list(observed?.rows);
       return <section key={index} aria-label={`Example ${index + 1}`}>
         <h5>Example {index + 1}{typeof example.id === "string" && ` · ${example.id}`}</h5>
+        <p>Starting conditions</p><Facts value={example.initial} />
         {list(example.actions).map((item, at) => {
           const action = record(item) ? item : {};
           const expected = list(example.expected).find(row => record(row) && row.step === action.id);
           const seen = rows.find(row => record(row) && row.step === action.id);
           const expectedFacts = record(expected) ? expected.facts : action.facts;
           return <section key={at}>
-            <p><strong>{text(action.operation ?? action.id ?? `Step ${at + 1}`)}</strong></p>
+            <p>Action: <strong>{text(action.operation ?? action.id ?? `Step ${at + 1}`)}</strong></p>
             {action.args !== undefined && <><p>Inputs</p><Facts value={action.args} /></>}
             <p>Expected</p>{expectedFacts === undefined ? <p>Not provided.</p> : <Facts value={expectedFacts} />}
-            {evidence && <><p>Observed</p>{record(seen) && seen.state === "KNOWN" && seen.facts !== undefined
-              ? <Facts value={seen.facts} /> : <p>Could not verify this step.</p>}</>}
+            <p>Observed</p>{!evidence ? <p>Not checked yet.</p> : record(seen) && seen.state === "KNOWN" && seen.facts !== undefined
+              ? <Facts value={seen.facts} /> : <p>Could not verify this step.</p>}
           </section>;
         })}
         {observed && <details><summary>Exact observed rows and invocations</summary><Exact value={observed} /></details>}
@@ -74,12 +75,27 @@ export function Studio({ state, pending, error, act, title = "Customization Stud
   title?: string; composerLabel?: string; hint?: ReactNode;
 }) {
   const [text, setText] = useState("");
+  const [picked, setPicked] = useState<{ pane: RulePane; decisionKey: string }>();
   const { proposal, draft, active } = state;
+  const proposalKey = proposal && (proposal.id ?? JSON.stringify(proposal.source));
+  const decisionKey = JSON.stringify([proposalKey, draft?.revisionId]);
+  const sameRevision = !!draft && !!active && draft.revisionId === active.revisionId
+    && draft.evidence?.id === active.evidence?.id && draft.approved === active.approved
+    && JSON.stringify(draft.source) === JSON.stringify(active.source);
+  const versions = { proposal: proposal && "Proposal", live: active ? "Live" : undefined, draft: draft && !sameRevision ? "Draft" : undefined };
+  const pane = picked && picked.decisionKey === decisionKey && versions[picked.pane] ? picked.pane
+    : proposal ? "proposal" : versions.draft ? "draft" : "live";
+  const choose = (pane: RulePane) => setPicked({ pane, decisionKey });
   return <section className="read-studio shared-completion-studio" aria-label="Customization Studio">
     <h1>{title}</h1>
     <p>Version {state.version}</p>
     {pending && <p role="status">Working…</p>}
     {error && <p role="alert">{error}</p>}
+    {state.selection?.status === "NOT_SET_UP" && <p role="status">No rule has been set up.</p>}
+    {state.selection?.status === "OFF" && <p role="status">The rule is off.</p>}
+    {state.selection?.status === "BLOCKED" && <p role="status">{state.selection.reason}</p>}
+    {state.replay?.status === "INTERRUPTED" && <p role="status">The earlier request was interrupted. It was not sent again.</p>}
+    {state.replay?.status === "SAVED_UNCHECKED" && <p role="status">The earlier draft was saved before its check finished.</p>}
     <section aria-label="Conversation">
       {state.messages.map((message, index) => <p key={index}><strong>{message.role}:</strong> {message.text}</p>)}
       {hint}
@@ -92,21 +108,25 @@ export function Studio({ state, pending, error, act, title = "Customization Stud
           }
         }} />
     </section>
-    {proposal && <section aria-label="Current proposal"><h2>Proposed rule</h2><p>Not saved</p>
+    <RuleVersionSwitch versions={versions} selected={pane} choose={choose} />
+    {pane === "proposal" && proposal && <section aria-label="Current proposal"><h2>Proposed rule</h2><p>Not saved</p>
       <DecisionButton disabled={pending} onClick={() => act("confirm")}>Confirm</DecisionButton>
       <Source source={proposal.source} previous={draft?.source ?? active?.source} previousId={draft?.revisionId ?? active?.revisionId}
-        inUse={!draft || active?.revisionId === draft.revisionId} />
+        inUse={!!active && (!draft || sameRevision)} />
     </section>}
-    {draft && <section aria-label="Saved draft"><h2>Saved draft</h2><p>Revision {draft.revisionId} · {draft.approved ? "Approved" : "Not approved"}</p>
-      <DecisionButton disabled={pending} onClick={() => act("check")}>Check examples</DecisionButton>{" "}
-      <DecisionButton disabled={pending || !draft.evidence?.passed || draft.evidence.eligible === false || !!draft.approved} onClick={() => act("approve")}>Approve this draft</DecisionButton>{" "}
-      <DecisionButton disabled={pending || !draft.approved} onClick={() => act("activate")}>Activate</DecisionButton>
+    {pane === "draft" && draft && <section aria-label="Saved draft"><h2>Saved draft</h2><p>Revision {draft.revisionId} · {draft.approved ? "Approved" : "Not approved"}</p>
+      {draft.current === false && <p>The host changed since this draft was prepared. Ask for a new review.</p>}
+      <DecisionButton disabled={pending || draft.current === false} onClick={() => act("check")}>Check examples</DecisionButton>{" "}
+      <DecisionButton disabled={pending || draft.current === false || !draft.evidence?.passed || draft.evidence.eligible === false || !!draft.approved} onClick={() => act("approve")}>Approve this draft</DecisionButton>{" "}
+      <DecisionButton disabled={pending || draft.current === false || !draft.approved} onClick={() => act("activate")}>Activate</DecisionButton>
       <Source source={draft.source} previous={active?.revisionId !== draft.revisionId ? active?.source : undefined} previousId={active?.revisionId} evidence={draft.evidence} inUse />
     </section>}
-    {active && <section aria-label="Active rule"><h2>Active rule</h2><p>Revision {active.revisionId}</p>
-      <DecisionButton disabled={pending} onClick={() => act("disable")}>Disable</DecisionButton>
+    {pane === "live" && active && <section aria-label="Active rule"><h2>Active rule</h2><p>Revision {active.revisionId} · In use now</p>
+      <DecisionButton disabled={pending} onClick={() => act("disable")}>Disable</DecisionButton>{" "}
+      {sameRevision && <DecisionButton disabled={pending || draft.current === false} onClick={() => act("check")}>Check examples</DecisionButton>}
       <Source source={active.source} evidence={active.evidence} />
     </section>}
+    {state.selection?.status === "BLOCKED" && <DecisionButton disabled={pending} onClick={() => act("disable")}>Disable</DecisionButton>}
   </section>;
 }
 

@@ -14,7 +14,7 @@ type Saved = { status: 'SAVED_UNCHECKED'; revisionId: string; draftVersion: numb
 export type Snapshot = { version: number; operationId: string; request: string; phase?: Checkpoint | Saved | 'COMPLETE' };
 export type Store = {
   read(): Awaitable<Snapshot | null>;
-  receipt(id: string): Awaitable<{ request: string } | null | undefined>;
+  receipt(id: string): Awaitable<{ request: string; phase?: Snapshot['phase'] } | null | undefined>;
   append(next: Snapshot, authorize: Authorize): Awaitable<boolean>;
 };
 export function sqliteStore(db: DatabaseSync): Store;

@@ -24,6 +24,10 @@ With scripted replies and the real compiler and runtime, the Seerr admin checked
 
 Daymark's backed rollout preserved saved work and settings. Independent live acceptance passed both Personal and Team journeys and a material revision in each, with all pre-existing active selections preserved.
 
+## Stabilization follow-up
+
+The [stabilization plan](../../docs/internal/authoring-sdk-stabilization.md) protects the active selection during draft edits, aligns saved status with execution, and lets Daymark prepare an eligible unsaved proposal again from its discussion. Booking, Daymark Personal and Team, and local Seerr passed local qualification with the same unpublished `0.1.2` candidate. The Equipment loans recovery made zero provider calls on desktop and mobile copies. Independent review findings were resolved. See the [Work Record](../../.agent-workflow/tasks/authoring-sdk-stabilization.md) for hosted CI, publication, rollout and live acceptance.
+
 ## Out of Scope
 
 Other Seerr actions, live-provider qualification, live deployment, upstream Seerr submission and registry publication remain outside the pilot. This pilot supersedes the document-review proposal as the embedding proof for the delivered [Daymark Studio design](extension-studio-design.md).

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { createInterface } from 'node:readline/promises';
 import { createAuthoring, sqliteStore } from '@keir/authoring';
@@ -73,8 +74,11 @@ try {
 } finally { terminal.close(); }
 
 // From here on there are no AI requests. This is what your booking service does before it saves.
-const rooms = { library: { allowsGuests: false, seats: '6' }, hall: { allowsGuests: true, seats: '40' } };
 const selected = await studio.selected();
+await act('check');
+assert.equal(state.draft.approved, false);
+assert.deepEqual(await studio.selected(), selected);
+const rooms = { library: { allowsGuests: false, seats: '8' }, hall: { allowsGuests: true, seats: '8' } };
 for (const roomId of Object.keys(rooms)) {
   const { allowed, message } = await mayBook(selected, { roomId, guests: '2' }, { user: 'sam', getRoom: id => rooms[id] });
   console.log(`Sam books the ${roomId} with 2 guests: ${allowed ? 'saved' : `refused. ${message}`}`);

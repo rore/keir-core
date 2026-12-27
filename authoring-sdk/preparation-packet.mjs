@@ -54,11 +54,11 @@ export async function loadPreparationPacket({ manifestBytes, manifestDigest, ski
     const instructions = `${utf8.decode(skillBytes)}\n\n${utf8.decode(referenceBytes)}`;
     const load = bytes => import(`data:text/javascript;base64,${Buffer.from(bytes).toString('base64')}`);
     const { correctsOnly, replacesOnly, prepareCandidateTool, readCandidate } = await load(toolBytes);
-    const { readHostSemantics, undescribedUse } = await load(semanticsBytes);
+    const { compareSemantics, readHostSemantics, undescribedUse } = await load(semanticsBytes);
     const { alteredPrograms, changedExamples, reviewPrograms, verifyExamples } = await load(reviewBytes);
     if (typeof readCandidate !== 'function' || typeof correctsOnly !== 'function' || prepareCandidateTool?.(null)?.name !== 'prepare_candidate'
-        || typeof readHostSemantics !== 'function' || typeof undescribedUse !== 'function'
+         || typeof compareSemantics !== 'function' || typeof readHostSemantics !== 'function' || typeof undescribedUse !== 'function'
         || typeof alteredPrograms !== 'function' || typeof changedExamples !== 'function' || typeof replacesOnly !== 'function' || typeof reviewPrograms !== 'function' || typeof verifyExamples !== 'function') return null;
-    return { instructions, correctsOnly, replacesOnly, changedExamples, prepareCandidateTool, readCandidate, readHostSemantics, undescribedUse, reviewPrograms, alteredPrograms, verifyExamples, manifestDigest };
+    return { instructions, correctsOnly, replacesOnly, changedExamples, prepareCandidateTool, readCandidate, compareSemantics, readHostSemantics, undescribedUse, reviewPrograms, alteredPrograms, verifyExamples, manifestDigest };
   } catch { return null; }
 }

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createAuthoring, sqliteStore } from '@keir/authoring';
 import { bindModel, invokeProgram } from '@keir/runtime-node';
 import { prepareMiniApp } from '@keir/runtime-node/mini-app';
@@ -32,8 +33,7 @@ assert.deepEqual(await compiler.compileBatch([{ source, definition }, { source: 
 const packet = await readPackagedPreparationPacket();
 assert.ok(await loadPreparationPacket(packet));
 
-const db = new DatabaseSync(':memory:');
-try {
+async function lifecycle(storage, db) {
   const hook = 'BeforeRequest', domain = { id: 'example.request', version: '1' };
   const fields = values => ({ kind: 'record', fields: values });
   const dcm = { format: 'keir-dcm/4', domain, hostKey: { source: 'requestKey', type: 'example.RequestKey' },
@@ -52,20 +52,22 @@ try {
   const pins = { definitionId: 'request', hook, compiler: 'keir-compiler-java/0.5.0', modelDigest: model.digest, modelRef: model };
   const { format, capabilities, entrypoints, types } = dcm;
   const record = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
-  let catalogVersion = 'initial', allowDispatch = false, changeOnComplete = false, calls = 0;
+  let catalogVersion = 'initial', semanticsVersion = 1, compatibleWith = [], incompatibleWith = [];
+  let label = 'Before a request', isolationDescription = 'Try a request without saving.';
+  let allowDispatch = false, changeOnComplete = false, flipObservation = false, providerUnavailable = false, calls = 0, interruptAt;
   const bound = bindModel(bytes, {});
   assert.ok(bound.boundModel, JSON.stringify(bound.diagnostic));
   const host = {
     id: 'example.request',
     discover: () => ({ snapshot: catalogVersion, status: 'COMPLETE', entries: [{ model, format, domain, capabilities, entrypoints, types }] }),
     semantics: () => ({
-      format: 'keir-host-semantics/1', version: 1, compatibleWith: [], incompatibleWith: [], domains: [domain],
-      events: { [hook]: { label: 'Before a request', when: 'Before saving.', startedBy: 'A request.',
+      format: 'keir-host-semantics/1', version: semanticsVersion, compatibleWith, incompatibleWith, domains: [domain],
+      events: { [hook]: { label, when: 'Before saving.', startedBy: 'A request.',
         input: 'Whether the request is restricted.', result: 'DENY blocks creation.', failure: 'Creation stops.' } },
       operations: {}, fields: { [`${hook}.restricted`]: { label: 'restricted request', values: { true: 'restricted', false: 'unrestricted' } } },
       relationships: [], limits: [],
     }),
-    isolation: () => ({ initial: record({}), operations: [{ id: 'request.submit', description: 'Try a request without saving.',
+    isolation: () => ({ initial: record({}), operations: [{ id: 'request.submit', description: isolationDescription,
       entrypoints: [hook], input: record({ restricted: { type: 'boolean' } }), observation: record({ decision: { enum: ['ALLOW', 'DENY'] } }) }] }),
     resolveDefinition: () => ({ dcmBytes: bytes, pins, definitionId: pins.definitionId }),
     async observeCase({ actor, target, initial, actions, caseDigest, manifestBytes, artifacts }) {
@@ -80,7 +82,8 @@ try {
           deadline: { clock: { nowMs: () => Date.now() }, expiresAtMs: Date.now() + 1000 },
         });
         assert.equal(outcome.classification, 'COMPLETED');
-        rows.push({ step: action.id, state: 'KNOWN', facts: outcome.result });
+        const facts = flipObservation ? { decision: outcome.result.decision === 'ALLOW' ? 'DENY' : 'ALLOW' } : outcome.result;
+        rows.push({ step: action.id, state: 'KNOWN', facts });
         invocations.push({ step: action.id, entrypoint: hook });
       }
       return { caseDigest, bundleDigest: bundle.bundleDigest, rows, invocations };
@@ -89,6 +92,7 @@ try {
   const text = message => ({ calls: [], text: message, usage: { inputTokens: 2, outputTokens: 1 } });
   const provider = { async complete(request) {
     calls++;
+    if (providerUnavailable) throw new Error('Provider stopped');
     assert.match(request.instructions, /Keir/);
     if (request.toolResult) return text('The first checked offer is available.');
     const { currentContext, currentUserMessage } = JSON.parse(request.input);
@@ -99,38 +103,61 @@ try {
       assert.equal(currentContext.prior, undefined);
       return text('Restricted requests are refused.');
     }
-    const cases = [['Restricted', true, 'DENY'], ['Ordinary', false, 'ALLOW']].map(([id, restricted, decision]) => ({
+    const reject = currentUserMessage === 'Refuse ordinary requests instead' ? 'ordinary' : 'restricted';
+    const cases = [['Restricted', true, reject === 'restricted' ? 'DENY' : 'ALLOW'], ['Ordinary', false, reject === 'ordinary' ? 'DENY' : 'ALLOW']].map(([id, restricted, decision]) => ({
       id, initial: {}, actions: [{ id: 'Submit', operation: 'request.submit', args: { restricted }, facts: { decision } }],
     }));
     return { ...text(''), calls: [{ id: 'prepare', name: 'prepare_candidate', arguments: { candidate: {
       base, snapshot, agreement: { outcomes: ['Refuse restricted requests.'], exclusions: ['Do not save in a check.'] },
       programs: [{ model: model.digest, entrypoint: hook, domain, name: 'restricted-requests',
-        steps: [{ id: 'restricted', let: { cel: 'input.restricted' } }],
-        return: [{ name: 'decision', value: { cel: 'restricted ? "DENY" : "ALLOW"' } }] }],
+         steps: [{ id: 'restricted', let: { cel: 'input.restricted' } }],
+         return: [{ name: 'decision', value: { cel: reject === 'restricted' ? 'restricted ? "DENY" : "ALLOW"' : 'restricted ? "ALLOW" : "DENY"' } }] }],
       cases,
     } } }] };
   } };
   const checkpoints = [];
-  const sqlite = sqliteStore(db);
-  const store = { ...sqlite, async append(next, verify) {
+  const rows = [];
+  const backend = storage === 'sqlite' ? sqliteStore(db) : {
+    async read() { return structuredClone(rows.at(-1)); },
+    async receipt(id) { return structuredClone(rows.findLast(row => row.operationId === id)); },
+    async append(next, verify) {
+      await verify();
+      if (next.version !== rows.length + 1) return false;
+      rows.push(structuredClone(next));
+      return true;
+    },
+  };
+  let legacyAlias = false;
+  const store = { ...backend, async read() {
+    const state = await backend.read();
+    if (legacyAlias && state?.draft?.revisionId === state?.active?.revisionId && state?.active)
+      state.draft = state.active;
+    return state;
+  }, async append(next, verify) {
+    if (interruptAt && (next.phase.phase ?? next.phase.status) === interruptAt) return false;
     if (changeOnComplete && next.phase === 'COMPLETE') {
       assert.ok(next.proposal, 'The catalog changes after the offer is ready to save.');
       catalogVersion = 'changed-during-append';
     }
-    const written = await sqlite.append(next, verify);
+    const written = await backend.append(next, verify);
     if (written) checkpoints.push(next.phase);
     return written;
   } };
   const authoring = createAuthoring({ host, provider, store, beforeDispatch: () => allowDispatch });
   const session = { actor: 'example', sessionId: 'browser', authorize() {} };
   let state = await authoring.read(session), operation = 0;
-  const act = async (action, text) => state = await authoring.command(session, {
+  const command = (action, text) => ({
     action, version: state.version, operationId: `op-${++operation}`, text,
   });
-  await assert.rejects(act('send', 'Refuse restricted requests'), /DISPATCH_DENIED/);
+  const act = async (action, text) => state = await authoring.command(session, command(action, text));
+  assert.equal(state.selection.status, 'NOT_SET_UP');
+  const denied = command('send', 'Refuse restricted requests');
+  await assert.rejects(authoring.command(session, denied), /DISPATCH_DENIED/);
   assert.equal(calls, 0);
   assert.deepEqual(checkpoints, [{ phase: 'ADMIT' }]);
-  state = await authoring.read(session);
+  state = await authoring.command(session, denied);
+  assert.deepEqual(state.replay, { status: 'INTERRUPTED' });
+  assert.equal(calls, 0);
   allowDispatch = true;
   await act('disable');
   changeOnComplete = true;
@@ -144,10 +171,34 @@ try {
   assert.ok(state.proposal);
   assert.deepEqual(checkpoints.find(item => item?.usage).usage, { inputTokens: 2, outputTokens: 1 });
   await act('send', 'Explain the offer');
-  assert.equal(state.proposal, undefined);
+  assert.ok(state.proposal, 'An explanation must leave the pending offer available.');
+  const firstOffer = state.proposal;
+  providerUnavailable = true;
+  await assert.rejects(act('send', 'This request stops before verification'));
+  providerUnavailable = false;
+  state = await authoring.read(session);
+  assert.deepEqual(state.proposal, firstOffer);
+  assert.ok((await createAuthoring({ host, provider, store }).read(session)).proposal);
+  assert.equal((await authoring.read({ ...session, sessionId: 'other' })).proposal, undefined);
+  flipObservation = true;
+  await assert.rejects(act('send', 'Refuse restricted requests'), /SHARED_OFFER_INVALID/);
+  flipObservation = false;
+  state = await authoring.read(session);
+  assert.equal(state.proposal, undefined, 'Failed verification withdraws the offer.');
+  await act('send', 'Refuse restricted requests');
+  catalogVersion = 'stale-offer';
   await assert.rejects(act('confirm'), /STALE_CONTEXT/);
-  await act('send', 'Refuse restricted requests again');
-  await act('confirm');
+  catalogVersion = 'initial';
+  const confirm = command('confirm');
+  const interrupted = createAuthoring({ host, provider, store: { ...store, async append(next, verify) {
+    if (next.phase === 'COMPLETE') return false;
+    return store.append(next, verify);
+  } } });
+  await assert.rejects(interrupted.command(session, confirm), /STALE_CONTEXT/);
+  state = await authoring.command(session, confirm);
+  assert.deepEqual(state.replay, { status: 'SAVED_UNCHECKED', revisionId: state.draft.revisionId });
+  assert.equal(state.draft.evidence, undefined);
+  await act('check');
   const { revisionId, evidence, bundleDigest } = state.draft;
   assert.equal(evidence.passed, true);
   assert.equal(evidence.eligible, true);
@@ -158,19 +209,139 @@ try {
   catalogVersion = 'new';
   await assert.rejects(act('activate'), /STALE_CONTEXT/);
   catalogVersion = 'initial';
-  await act('activate');
+  const activate = command('activate');
+  state = await authoring.command(session, activate);
+  const replay = await authoring.command(session, activate);
+  assert.deepEqual(replay.replay, { status: 'COMPLETE' });
+  assert.equal(replay.version, state.version);
+  const racingReplay = createAuthoring({ host, provider, store: { ...store, async receipt(id) {
+    return { ...await store.receipt(id), phase: { phase: 'ADMIT' } };
+  } } });
+  assert.deepEqual((await racingReplay.command(session, activate)).replay, { status: 'COMPLETE' });
   const selected = await authoring.selected();
   assert.deepEqual([selected.revisionId, selected.evidenceId, selected.bundleDigest], [revisionId, evidence.id, bundleDigest]);
+  const approvedSelection = (await backend.read()).active;
+  legacyAlias = true;
+  await act('check');
+  legacyAlias = false;
+  assert.equal(state.draft.approved, false, storage);
+  assert.equal(state.active.approved, true, storage);
+  assert.deepEqual((await backend.read()).active, approvedSelection);
+  const reopened = createAuthoring({ host, provider, store });
+  assert.deepEqual(await reopened.selected(), selected);
+  const boundary = approvedSelection.source.cases[0];
+  const native = await host.observeCase({
+    actor: session.actor, target: host.id, initial: boundary.initial, actions: boundary.actions, ...selected,
+  });
+  assert.equal(native.rows[0].facts.decision, 'DENY');
+  await act('approve');
+  assert.deepEqual((await backend.read()).active, approvedSelection);
+  label = 'Before saving a request';
+  assert.deepEqual(await reopened.selected(), selected);
+  assert.equal((await authoring.read(session)).draft.current, false);
+  await assert.rejects(act('activate'), /STALE_CONTEXT/);
+  semanticsVersion = 2;
+  compatibleWith = [1];
+  assert.equal((await authoring.read(session)).selection.status, 'LIVE');
+  assert.deepEqual(await reopened.selected(), selected);
+  compatibleWith = [];
+  await assert.rejects(reopened.selected(), /STALE_CONTEXT/);
+  assert.equal((await authoring.read(session)).selection.status, 'BLOCKED');
+  incompatibleWith = [1];
+  await assert.rejects(reopened.selected(), /STALE_CONTEXT/);
+  incompatibleWith = [];
+  semanticsVersion = 1;
+  catalogVersion = 'other catalog';
+  await assert.rejects(reopened.selected(), /STALE_CONTEXT/);
+  catalogVersion = 'initial';
+  isolationDescription = 'Try a different isolated operation.';
+  await assert.rejects(reopened.selected(), /STALE_CONTEXT/);
+  isolationDescription = 'Try a request without saving.';
+  label = 'Before a request';
   await assert.rejects(authoring.command(session, { action: 'disable', operationId: 'old', version: state.version - 1 }), /STALE_CONTEXT/);
   // Changes to saved evidence refuse selection; disabling still works.
-  const checkpoint = sqlite.read();
-  const original = JSON.stringify(checkpoint);
+  const original = await backend.read();
+  const checkpoint = structuredClone(original);
   checkpoint.active.evidence.id = 'wrong';
-  db.prepare('UPDATE authoring SET state=? WHERE version=?').run(JSON.stringify(checkpoint), state.version);
+  const replaceLatest = value => {
+    if (storage === 'sqlite') db.prepare('UPDATE authoring SET state=? WHERE version=?').run(JSON.stringify(value), state.version);
+    else rows[rows.length - 1] = value;
+  };
+  replaceLatest(checkpoint);
   await assert.rejects(authoring.selected(), /STALE_CONTEXT/);
-  db.prepare('UPDATE authoring SET state=? WHERE version=?').run(original, state.version);
-  await act('disable');
+  assert.equal((await authoring.read(session)).selection.status, 'BLOCKED');
+  replaceLatest(original);
+  const legacy = structuredClone(original);
+  delete legacy.active.execution;
+  legacy.active.approval.digest = `sha256:${createHash('sha256').update(json({
+    evidence: legacy.active.evidence, source: legacy.active.source,
+  })).digest('hex')}`;
+  replaceLatest(legacy);
+  assert.deepEqual(await authoring.selected(), selected);
+  label = 'Before writing';
+  await assert.rejects(authoring.selected(), /STALE_CONTEXT/);
+  assert.equal((await authoring.read(session)).selection.status, 'BLOCKED');
+  label = 'Before a request';
+  replaceLatest(original);
+  const pending = command('send', 'Refuse restricted requests');
+  interruptAt = 'RESULT';
+  await assert.rejects(authoring.command(session, pending));
+  interruptAt = undefined;
+  const callsAfterDispatch = calls;
+  state = await authoring.command(session, pending);
+  assert.deepEqual(state.replay, { status: 'INTERRUPTED' });
+  assert.equal(calls, callsAfterDispatch);
+  await act('send', 'Refuse ordinary requests instead');
+  assert.ok(state.proposal);
+  flipObservation = true;
+  await act('confirm');
+  flipObservation = false;
+  assert.equal(state.draft.evidence.passed, false);
+  await assert.rejects(act('approve'), /STALE_CONTEXT/);
+  assert.deepEqual(await reopened.selected(), selected);
+  await act('check');
+  await act('approve');
+  assert.deepEqual(await reopened.selected(), selected);
+  await act('activate');
+  assert.notEqual((await reopened.selected()).revisionId, selected.revisionId);
+  catalogVersion = null;
+  assert.equal((await authoring.read(session)).selection.status, 'BLOCKED');
+  const disable = command('disable');
+  assert.equal((await authoring.command(session, disable)).selection.status, 'OFF');
+  assert.deepEqual((await authoring.command(session, disable)).replay, { status: 'COMPLETE' });
+  catalogVersion = 'initial';
   assert.equal(await authoring.selected(), null);
-} finally {
-  db.close();
+
+  if (storage === 'sqlite' && process.env.KEIR_PREVIOUS_SDK) {
+    const previousSDK = await import(pathToFileURL(resolve(process.env.KEIR_PREVIOUS_SDK, 'index.mjs')).href);
+    const oldDb = new DatabaseSync(':memory:');
+    try {
+      const oldStore = previousSDK.sqliteStore(oldDb);
+      const old = previousSDK.createAuthoring({ host, provider, store: oldStore });
+      let state = await old.read(session);
+      for (const action of ['send', 'confirm', 'approve', 'activate'])
+        state = await old.command(session, { action, version: state.version, operationId: `legacy-${action}`, text: 'Refuse restricted requests' });
+      const oldSelection = await old.selected();
+      const historicalRows = () => oldDb.prepare('SELECT state FROM authoring WHERE version<=? ORDER BY version').all(state.version);
+      const before = historicalRows();
+      const next = createAuthoring({ host, provider, store: sqliteStore(oldDb) });
+      assert.deepEqual(await next.selected(), oldSelection);
+      label = 'Before saving';
+      await assert.rejects(next.selected(), /STALE_CONTEXT/);
+      assert.equal((await next.read(session)).selection.status, 'BLOCKED');
+      label = 'Before a request';
+      await next.command(session, { action: 'check', version: state.version, operationId: 'legacy-upgrade-recheck' });
+      assert.deepEqual(await old.selected(), oldSelection);
+      assert.deepEqual(historicalRows(), before);
+    } finally { oldDb.close(); }
+  }
+}
+
+for (const storage of ['sqlite', 'clone']) {
+  const db = new DatabaseSync(':memory:');
+  try {
+    await lifecycle(storage, db);
+  } finally {
+    db.close();
+  }
 }

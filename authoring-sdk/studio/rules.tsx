@@ -5,6 +5,18 @@ export function DecisionButton({ children, disabled, onClick }: { children: Reac
   return <button type="button" className="rs-primary" disabled={disabled} onClick={onClick}>{children}</button>;
 }
 
+export type RulePane = "proposal" | "live" | "draft";
+export function RuleVersionSwitch({ selected, versions, choose }: {
+  selected: RulePane; versions: Partial<Record<RulePane, string>>; choose: (pane: RulePane) => void;
+}) {
+  const panes: RulePane[] = ["proposal", "live", "draft"];
+  return panes.filter(pane => versions[pane]).length > 1
+    ? <div className="studio-version-switch" role="group" aria-label="Rule version">
+      {panes.map(pane => versions[pane] && <button key={pane} type="button" aria-pressed={selected === pane}
+        onClick={() => choose(pane)}>{versions[pane]}</button>)}
+    </div> : null;
+}
+
 const sentence = (text: string) => text[0].toUpperCase() + text.slice(1);
 function Values({ items }: { items: Labelled }) {
   return items.length ? <dl>{items.map(({ label, value }, index) => <div key={index}><dt>{label}</dt><dd>{value}</dd></div>)}</dl> : null;

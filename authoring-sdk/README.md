@@ -75,12 +75,20 @@ node run.mjs "Refuse a booking with more guests than seats"
 | --- | --- |
 | `send` | Sends the message, the recent conversation and what your application offers to the AI provider. The assistant answers, asks a question or makes a proposal. The SDK shows a proposal only if it compiles, can be described completely and passes its own examples |
 | `confirm` | Saves the proposal as a draft, then runs its examples again |
-| `check` | Runs the draft's examples again. This removes an earlier approval |
+| `check` | Runs the draft's examples again. This removes the draft's approval. The rule in use keeps its own approval and evidence |
 | `approve` | Records that this person approved this exact version with these results. It works only if the examples passed and ran every extension in the draft |
 | `activate` | Puts the approved draft in use |
 | `disable` | Turns off the extension in use |
 
 Only `send` contacts the AI provider, at most twice per message. The assistant can only propose. It has no way to save, approve or turn on anything.
+
+An explanation or clarification leaves a confirmable proposal in place while its session, saved draft, live selection and exact review inputs still match. Changing any of those can require a new proposal. The selection status tells you separately whether a verified rule is in use, off, not set up, or blocked.
+
+### Upgrade an existing store
+
+Back up the store and keep the previous package before testing an upgrade on a copy. A 0.1.1 selection keeps running while its original host, catalog, isolation and semantics still match exactly. If they changed, prepare and approve a fresh revision. The upgrade does not rewrite old approvals. New approvals can keep running when the host explicitly declares compatible semantics and the other execution inputs still match. New decisions always use the exact reviewed inputs.
+
+To roll back, use the previous package with the pre-upgrade backup. An older package cannot verify approvals created by the new package. Keep the upgraded store separately if it contains work you need.
 
 ## Connect your application
 
@@ -179,7 +187,7 @@ import { Studio } from '@keir/authoring/studio';
 
 `act(action, text)` is your function. It sends the action, the text, the current `version` and a new `operationId` to your server, updates `state` with the answer and returns `true` if it worked.
 
-You can also build your own screens from `state`. Show `source.review`, which the SDK writes from the extension itself. The assistant's message is only a summary and can be wrong.
+You can also build your own screens from `state`. Show `source.review`, which the SDK writes from the extension itself. The assistant's message is only a summary and can be wrong. Use `selection.status` for what is running and `draft.current` to know whether the draft still matches its review inputs. Checking a draft again does not change the selection.
 
 ## Use the extension that is turned on
 
@@ -213,16 +221,18 @@ Errors have a `code`:
 
 **If a reply is lost**, read the state first. It shows what was saved.
 
-You can also send the same command again, from the same person and session, with exactly the same input, including `operationId` and `version`. If the SDK had saved anything for it, it doesn't start the work again. It returns the state as it is now. That state can be unfinished, or already changed by someone else, so it doesn't prove that your command completed. If nothing had been saved, the command runs now.
+You can also send the same command again, from the same person and session, with exactly the same input, including `operationId` and `version`. If the SDK saved a checkpoint for it, it returns the current state and a `replay` receipt. `COMPLETE` confirms the command finished. `SAVED_UNCHECKED` identifies the exact revision saved by Confirm. `INTERRUPTED` means the operation did not record completion. None of these receipts repeat provider or compiler work. If there is no checkpoint, the command runs only if its expected version is still current.
 
 If `confirm` was interrupted after it saved the draft, use `check` to finish. Offer `approve` only when `draft.evidence.eligible` is true.
 
 ## Compatibility
 
-| | Authoring SDK 0.1.1 |
+| | Authoring SDK 0.1.2 |
 | --- | --- |
 | Runtime | `@keir/runtime-node` 0.5.2 |
 | Formats | Source `keir/3`, model `keir-dcm/4`, mini-app `keir-mini-app/1` |
 | Included | The compiler (`keir-compiler-java/0.5.0`) and the assistant's instructions (preparation packet, edition 3) |
 
 The SDK is experimental, so its API can change between versions.
+
+Back up the complete store before upgrading from 0.1.1. Existing approvals remain usable only while their original fingerprint still matches. They are not rewritten. After upgrades, new approvals bind both the exact review and a separate execution identity. If you need to roll back, restore the matching 0.1.1 store backup with the old package; do not rely on 0.1.1 to run a new approval.
