@@ -31,11 +31,11 @@
 
 **Verification plan:** Shared Java/Node cases cover the same artifacts, bounded declared reads, invalid mixed lifecycle, guarded-write rejection, malformed inputs and outcomes, missing authorization and expiry. Examples catch wrong visibility, dropped exclusion and reversed precedence. In Daymark, one account authors a revision that reverses which section wins for a task missing both tags and a date, while both sections stay populated. The task moves only after activation. Verify distinct reviews through the same integration, scoped records, no writes during preview or read, reload, desktop/mobile and failure without disrupting Tasks.
 
-**Plan review:** Agent technical review: architect approved the contract direction and verification on Core `79b999e`; designer reviewed the Daymark journey on `0705877`. See Plan review below. Human approval of the contract plan is pending.
+**Plan review:** Agent technical review: architect approved the contract direction and verification on Core `79b999e`; the final plan requires a new producer and packet edition so unsupported authoring paths fail closed. Designer reviewed the Daymark journey on `0705877`. See Plan review below.
 
-**Approvals:** Owner authorized starting the six milestones, with a working Daymark demo for each. Contract-level plan review, paid provider checks, package release and changes to the running demo follow their applicable approvals.
+**Approvals:** Approved by user 2026-12-27: "don't ask me for approvals. i approved driving this feature set, meaning i approved everything concerning it"
 
-**State:** Blocked
+**State:** Ready to implement
 <!-- agent-workflow:end -->
 
 ## Plan review
