@@ -8,6 +8,7 @@ import { performance } from 'node:perf_hooks';
 import { compiler as COMPILER, batch as BATCH } from './dist/compiler-pins.mjs';
 
 const IDENTITY = 'keir-compiler-java/0.5.0';
+const EVALUATION_PRODUCER = 'keir-compiler-java/0.6.0';
 const SOURCE_LIMIT = 65_536, OUTPUT_LIMIT = 1_048_576, ERROR_LIMIT = 16_384;
 // The launcher has the same limits. All three count the framing around the documents.
 const BATCH_JOBS = 8_192, BATCH_INPUT = 48 * 1_048_576, BATCH_OUTPUT = 64 * 1_048_576;
@@ -258,8 +259,12 @@ export function createCompiler({ modelBytes, javaExecutable } = {}, {
     const trusted = (resolveTrustedDefinition ?? definitionForPins)(definition.pins);
     if (definition.definitionId !== trusted.definitionId || !(definition.dcmBytes instanceof Uint8Array)
          || !Buffer.from(definition.dcmBytes).equals(trusted.dcmBytes)
-         || trusted.dcmBytes.length > SOURCE_LIMIT || trusted.pins.compiler !== IDENTITY
+         || trusted.dcmBytes.length > SOURCE_LIMIT || definition.pins.compiler !== trusted.pins.compiler
          || trusted.pins.modelRef.digest !== 'sha256:' + hash(trusted.dcmBytes)) throw 0;
+    const model = JSON.parse(utf8.decode(trusted.dcmBytes));
+    const evaluates = model.format === 'keir-dcm/4'
+      && Object.values(model.entrypoints).some(entry => entry.consumer.kind === 'EVALUATION');
+    if (trusted.pins.compiler !== (evaluates ? EVALUATION_PRODUCER : IDENTITY)) throw 0;
     return Buffer.from(trusted.dcmBytes);
   }
 

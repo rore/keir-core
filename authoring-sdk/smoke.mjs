@@ -33,6 +33,28 @@ assert.deepEqual(await compiler.compileBatch([{ source, definition }, { source: 
 const packet = await readPackagedPreparationPacket();
 assert.ok(await loadPreparationPacket(packet));
 
+// Pass the shared evaluation fixture directory when qualifying an evaluation-capable SDK.
+if (process.argv[3]) {
+  const fixture = name => readFileSync(resolve(process.argv[3], name));
+  const modelBytes = Buffer.from(json(JSON.parse(fixture('dcm.json'))));
+  const modelRef = { digest: 'sha256:' + createHash('sha256').update(modelBytes).digest('hex') };
+  const cases = ['', 'sibling-'].map(prefix => {
+    const source = fixture(`${prefix}source.json`);
+    const pins = { compiler: 'keir-compiler-java/0.6.0', modelRef, hook: JSON.parse(source).entrypoint };
+    return { source, definition: { definitionId: 'evaluation', dcmBytes: modelBytes, pins },
+      artifact: fixture(`${prefix}artifact.json`) };
+  });
+  const resolveTrustedDefinition = pins => cases.find(({ definition }) => definition.pins.hook === pins.hook)?.definition;
+  for (const { source, definition, artifact } of cases) {
+    assert.deepEqual(await compiler.compile(source, { definition, resolveTrustedDefinition }), { artifact, diagnostics: [] });
+    const mismatched = { ...definition, pins: { ...definition.pins, compiler: 'keir-compiler-java/0.5.0' } };
+    await assert.rejects(compiler.compile(source, { definition: mismatched, resolveTrustedDefinition: () => mismatched }),
+      { code: 'COMPILER_UNAVAILABLE' });
+  }
+  assert.deepEqual(await compiler.compileBatch(cases, { resolveTrustedDefinition }),
+    cases.map(({ artifact }) => ({ artifact, diagnostics: [] })));
+}
+
 async function lifecycle(storage, db) {
   const hook = 'BeforeRequest', domain = { id: 'example.request', version: '1' };
   const fields = values => ({ kind: 'record', fields: values });
