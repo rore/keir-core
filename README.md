@@ -32,10 +32,11 @@ Your application also provides the authoring assistant, simulation, review and a
 Start with [Getting started](docs/quickstart.md) to run and change one extension.
 
 - <a id="supported-contract"></a><a id="current-scope"></a><a id="what-you-can-build-today"></a>[Keir rules by example](docs/customizations.md): compact logic sketches showing input checks, returned values, conditional actions and conditional lookup results.
+- [Mini-apps](docs/mini-apps.md): several extensions that work together, with a walkthrough.
 - [Install released packages](docs/installation.md) when embedding Keir without building this repository.
 - [Integrate Keir](docs/embedding.md): expose application operations and call the compiler and runtime from your code.
 - [Use a coding assistant for integration](docs/agents/host-integration-assistant.md).
-- [Build an authoring assistant](docs/agents/extension-assistant.md): connect a customer conversation to compilation, simulation and review.
+- [Build an authoring assistant](docs/agents/extension-assistant.md): connect a customer conversation to compilation, simulation and review. For Node.js, start with the [authoring SDK](authoring-sdk/README.md) and its runnable example.
 
 ## Documentation
 
