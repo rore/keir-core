@@ -26,9 +26,14 @@ function choiceTestBefore(source, end, expected) {
   if (from !== undefined && matchesChoiceTest(text, expected)) return { from, to: question, text };
 }
 
-export function reviewEvaluationPrograms(programs, entries, semantics, names) {
+export function reviewEvaluationPrograms(programs, entries, semantics, names, view) {
   const base = reviewPrograms(programs, entries, semantics, names);
   if (base.problem) return base;
+  try { alteredEvaluationPrograms(programs, entries, semantics); }
+  catch (error) {
+    if (!(error instanceof Problem)) throw error;
+    return { problem: { path: error.path, expected: error.message } };
+  }
   const words = wording(semantics, names);
   for (const [index, program] of programs.entries()) {
     const { entry, entrypoint, event, result, uses } = read(program, entries);
@@ -38,9 +43,15 @@ export function reviewEvaluationPrograms(programs, entries, semantics, names) {
       base.rules[index].returns = Object.keys(fields).sort().map(name => {
         const label = words.field(`${entrypoint}.${name}`).label, field = fields[name];
         if (!Object.hasOwn(result, name)) return { label, value: 'not set' };
+        const describeValue = node => {
+          if (node.if) return `if ${flat(words.describe(node.if))}, then (${describeValue(node.yes)}); otherwise (${describeValue(node.no)})`;
+          const section = view?.entrypoint === entrypoint && view.sectionField === name
+            && view.sections.find(({ id }) => id === node.value);
+          return section ? `${section.label} (${quote(section.id)})` : words.value(node);
+        };
         const value = result[name];
         return { label, value: (field.type ?? field) === 'Boolean' && !constant(value)
-          ? `yes when ${flat(words.describe(value))}, otherwise no` : words.value(value) };
+          ? `yes when ${flat(words.describe(value))}, otherwise no` : describeValue(value) };
       });
       base.rules[index].notes = [...new Set([...uses].map(name => semantics.fields?.[name]?.means).filter(Boolean))];
     } catch (error) {
@@ -77,7 +88,7 @@ export function alteredEvaluationPrograms(programs, entries, semantics, names) {
         else if (record(value)) dependencies(value);
       }
     };
-    const conditions = (binding, put) => {
+    const conditions = (binding, put, path) => {
       if (!binding.cel) return;
       const parts = [], ends = [];
       dependencies(parse(binding.cel, parts, ends));
@@ -96,7 +107,7 @@ export function alteredEvaluationPrograms(programs, entries, semantics, names) {
         if (same(first.node, second.node)) continue;
         const head = choiceTestBefore(binding.cel, first.from, first.path.at(-1));
         const tail = choiceTestBefore(binding.cel, second.from, second.path.at(-1));
-        if (!head || !tail) continue;
+        need(head && tail, path, 'adjacent choices with a separate Boolean binding for each condition');
         const earlier = flat(words.describe(resolve(first.path.at(-1), scope)));
         const later = flat(words.describe(resolve(second.path.at(-1), scope)));
         // Give the later branch priority only when both tests match.
@@ -107,7 +118,7 @@ export function alteredEvaluationPrograms(programs, entries, semantics, names) {
     for (const [name, binding] of Object.entries(original.return.record)) {
       const label = words.field(`${entrypoint}.${name}`).label;
       const put = (copy, next) => { copy.return.record[name] = next; };
-      conditions(binding, put);
+      conditions(binding, put, `/programs/${index}/source/return/record/${name}`);
       const type = fields[name].type ?? fields[name];
       if (type === 'Boolean') {
         add(label, copy => put(copy, binding.cel ? { cel: `!(${binding.cel})` } : { literal: !binding.literal }));
@@ -129,7 +140,8 @@ export function alteredEvaluationPrograms(programs, entries, semantics, names) {
     }
     for (let at = original.steps.length - 1; at >= 0; at--) {
       const { id, let: binding } = original.steps[at];
-      if (binding && used.has(id)) conditions(binding, (copy, next) => { copy.steps[at].let = next; });
+      if (binding && used.has(id)) conditions(binding, (copy, next) => { copy.steps[at].let = next; },
+        `/programs/${index}/source/steps/${at}/let`);
     }
     need(altered.some(copy => copy.index === index && copy.kind === 'evaluation'),
       `/programs/${index}/source/return`, 'an evaluation result that can be checked independently');

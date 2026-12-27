@@ -14,8 +14,8 @@
   },
   "review": {
     "entry": "authoring/review-evaluation.mjs",
-    "bytes": 7834,
-    "sha256": "31fc04b10223c11fd6965c20032a1e8124b2eac34cb214fb618d244f89333d30"
+    "bytes": 8667,
+    "sha256": "e1edfe8238284d96acf09e6c6e81348452d2687aa2b11b90db9bfcdcdf02db3a"
   },
   "profile": {
     "language": "keir/3",

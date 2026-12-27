@@ -10,7 +10,7 @@ import { bindModel, invokeProgram } from '@keir/runtime-node';
 import { prepareMiniApp } from '@keir/runtime-node/mini-app';
 
 const entrypoint = 'Review', domain = { id: 'example.read-review', version: '1' };
-const input = { available: 'Boolean', excluded: 'Boolean', first: 'Boolean', second: 'Boolean' };
+const input = { available: 'Boolean', excluded: 'Boolean', first: 'Boolean', second: 'Boolean', third: 'Boolean' };
 const output = { visible: 'Boolean', section: 'String' };
 const dcm = {
   format: 'keir-dcm/4', domain, hostKey: { source: 'requestKey', type: 'example.ReviewKey' }, capabilities: {},
@@ -23,7 +23,8 @@ const dcmBytes = Buffer.from(json(dcm)), model = { digest: digest(dcmBytes), dom
 const definition = { dcmBytes, definitionId: 'review', pins: { hook: entrypoint, modelRef: model, compiler: 'keir-compiler-java/0.6.0' } };
 const { boundModel, diagnostic } = bindModel(dcmBytes, {});
 assert.equal(diagnostic, null);
-const sections = [{ id: 'first', label: 'First' }, { id: 'second', label: 'Second' }, { id: 'other', label: 'Other' }];
+// Use intentionally swapped labels to verify that the review exposes the exact mapping.
+const sections = [{ id: 'first', label: 'Second section' }, { id: 'second', label: 'First section' }, { id: 'other', label: 'Other' }];
 const view = { entrypoint, sectionField: 'section', sections };
 const schema = fields => ({ type: 'object', additionalProperties: false, required: Object.keys(fields),
   properties: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, { type: value.toLowerCase() }])) });
@@ -64,6 +65,7 @@ const steps = [
   { id: 'show', let: { cel: 'input.available && !input.excluded' } },
   { id: 'first', let: { cel: 'input.first' } },
   { id: 'second', let: { cel: 'input.second' } },
+  { id: 'third', let: { cel: 'input.third' } },
 ];
 const suite = [
   ['First', true, false, true, false, 'first'],
@@ -80,16 +82,24 @@ const provider = {
     if (request.toolResult) return text('The checks finished.');
     const { currentContext: { base, snapshot }, currentUserMessage } = JSON.parse(request.input);
     const inline = currentUserMessage.startsWith('inline');
+    const four = currentUserMessage.startsWith('four');
     const selection = currentUserMessage === 'reverse' ? 'second ? "second" : first ? "first" : "other"'
       : inline ? 'input.first == true ? ("first") : (!(!input.second) ? "second" : "other")'
-        : 'first ? "first" : second ? "second" : "other"';
-    const actions = suite.filter(([id]) => !currentUserMessage.endsWith('no-overlap') || id !== 'Both')
-      .map(([id, available, excluded, first, second, section]) => ({
-      id, operation: 'review.item', args: { available, excluded, first, second },
+        : 'first ? "first" : second ? "second" : ' + (four ? 'third ? "third" : "other"' : '"other"');
+    // The four-section case covers the last pair. Omitting "Both" leaves
+    // only the first pair untested, which the old check silently accepted.
+    const examples = four ? [...suite,
+      ['Third', true, false, false, false, 'third', true],
+      ['LastPair', true, false, false, true, 'second', true],
+    ] : suite;
+    const actions = examples.filter(([id]) => !currentUserMessage.endsWith('no-overlap') || id !== 'Both')
+      .map(([id, available, excluded, first, second, section, third = false]) => ({
+      id, operation: 'review.item', args: { available, excluded, first, second, third },
       facts: currentUserMessage === 'incomplete' ? { visible: section !== '' } : { visible: section !== '', section },
     }));
     return { ...text(''), calls: [{ id: 'prepare', name: 'prepare_candidate', arguments: { candidate: {
-      base, snapshot, view, agreement: { outcomes: ['Show each matching item once.'], exclusions: [] },
+      base, snapshot, view: four ? { ...view, sections: [...sections.slice(0, 2), { id: 'third', label: 'Third' }, sections[2]] } : view,
+      agreement: { outcomes: ['Show each matching item once.'], exclusions: [] },
       programs: [{ model: model.digest, entrypoint, domain, name: 'classify', steps,
         return: [{ name: 'visible', value: { cel: 'show' } }, { name: 'section', value: { cel: `show ? (${selection}) : ""` } }] }],
       cases: [{ id: 'Classification', initial: {}, actions }],
@@ -131,7 +141,7 @@ async function command(action, text) {
   try { state = await authoring.command(session, request); }
   catch (error) { state = await authoring.read(session); throw error; }
 }
-for (const text of ['incomplete', 'reverse', 'no-overlap', 'inline-no-overlap']) {
+for (const text of ['incomplete', 'reverse', 'no-overlap', 'inline-no-overlap', 'four-no-overlap']) {
   await command('send', text).catch(error => { assert.ok(error.code); });
   assert.equal(state.proposal, undefined);
 }
@@ -139,10 +149,13 @@ missingInvocation = true;
 await command('send', 'classify').catch(error => { assert.ok(error.code); });
 assert.equal(state.proposal, undefined);
 missingInvocation = false;
+await command('send', 'four');
+assert.equal(state.proposal.source.view.sections.length, 4);
 await command('send', 'inline');
 assert.deepEqual(state.proposal.source.view, view);
 assert.equal(state.proposal.source.preparation, EVALUATION_PACKET_PIN);
 assert.deepEqual(state.proposal.source.review.rules[0].returns.map(({ label }) => label), ['section', 'visible']);
+assert.match(state.proposal.source.review.rules[0].returns[0].value, /Second section \(“first”\).*First section \(“second”\)/);
 await command('confirm');
 assert.ok(state.draft.evidence.passed && state.draft.evidence.eligible);
 await command('approve');

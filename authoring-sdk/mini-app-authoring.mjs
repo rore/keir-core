@@ -89,7 +89,7 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
         const prepared = await preparePublishedMiniApp(candidate, { compiler, resolveDefinition, validatePlan, signal, check,
           useHostRegistry: !!hostId, admit, packet, isolation });
         const artifacts = Object.fromEntries(Object.entries(prepared.artifacts).map(([hook, bytes]) => [hook, Buffer.from(bytes).toString('utf8')]));
-        const labels = names?.(), review = packet.reviewPrograms(programs, entries, semantics, labels);
+        const labels = names?.(), review = packet.reviewPrograms(programs, entries, semantics, labels, candidate.view);
         if (review.problem) throw Object.assign(new PreparationError('REVIEW_UNAVAILABLE', review.problem.path), { expected: review.problem.expected });
         // Added examples cannot hide what the earlier ones already showed, so only the open parts of the same programs run again.
         // Two different parts can have identical wording. Copy order depends only on the programs and catalog.

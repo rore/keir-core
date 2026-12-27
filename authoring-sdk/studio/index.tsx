@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import StudioComposer from "./StudioComposer";
 import { DecisionButton, RuleChangeList, RuleSummary, RuleVersionSwitch, type RulePane } from "./rules";
 import { ruleChanges, type RuleFacts } from "./rule-changes";
-import type { StudioAction, StudioSource, StudioState } from "./state";
+import type { EvaluationView, StudioAction, StudioSource, StudioState } from "./state";
 
 export { StudioComposer };
 export type { StudioAction, StudioSource, StudioState } from "./state";
@@ -17,12 +17,17 @@ const text = (value: unknown): string => value === null || value === undefined ?
   : Array.isArray(value) ? value.length ? value.map(text).join(", ") : "none"
   : record(value) ? Object.entries(value).map(([key, item]) => `${key}: ${text(item)}`).join("; ") || "none" : String(value);
 
-function Facts({ value }: { value: unknown }) {
+function Facts({ value, view }: { value: unknown; view?: EvaluationView }) {
   if (!record(value)) return <p>{text(value)}</p>;
-  return <dl>{Object.entries(value).map(([key, item]) => <div key={key}><dt>{key}</dt><dd>{text(item)}</dd></div>)}</dl>;
+  return <dl>{Object.entries(value).map(([key, item]) => {
+    const section = key === view?.sectionField && view.sections.find(({ id }) => id === item);
+    return <div key={key}><dt>{key}</dt><dd>{section ? `${section.label} (${section.id})` : text(item)}</dd></div>;
+  })}</dl>;
 }
 
-function Examples({ cases, evidence }: { cases: unknown[]; evidence?: NonNullable<StudioState["draft"]>["evidence"] }) {
+function Examples({ cases, evidence, view }: {
+  cases: unknown[]; evidence?: NonNullable<StudioState["draft"]>["evidence"]; view?: EvaluationView;
+}) {
   return <section aria-label="Examples"><h4>Examples</h4>
     {cases.map((value, index) => {
       const example = record(value) ? value : {};
@@ -39,9 +44,9 @@ function Examples({ cases, evidence }: { cases: unknown[]; evidence?: NonNullabl
           return <section key={at}>
             <p>Action: <strong>{text(action.operation ?? action.id ?? `Step ${at + 1}`)}</strong></p>
             {action.args !== undefined && <><p>Inputs</p><Facts value={action.args} /></>}
-            <p>Expected</p>{expectedFacts === undefined ? <p>Not provided.</p> : <Facts value={expectedFacts} />}
+            <p>Expected</p>{expectedFacts === undefined ? <p>Not provided.</p> : <Facts value={expectedFacts} view={view} />}
             <p>Observed</p>{!evidence ? <p>Not checked yet.</p> : record(seen) && seen.state === "KNOWN" && seen.facts !== undefined
-              ? <Facts value={seen.facts} /> : <p>Could not verify this step.</p>}
+              ? <Facts value={seen.facts} view={view} /> : <p>Could not verify this step.</p>}
           </section>;
         })}
         {observed && <details><summary>Exact observed rows and invocations</summary><Exact value={observed} /></details>}
@@ -60,7 +65,7 @@ function Source({ source, previous, previousId, evidence, inUse = false }: { sou
     {changes && before && <RuleChangeList changes={changes} before={before} after={after} version={previousId ?? "saved"} inUse={inUse} />}
     <h4>What it does</h4><RuleSummary rules={after} />
     {source.view && <section aria-label="Section order"><h4>Section order</h4>
-      <ol>{source.view.sections.map(({ id, label }) => <li key={id}>{label}</li>)}</ol>
+      <ol>{source.view.sections.map(({ id, label }) => <li key={id}>{label} ({id})</li>)}</ol>
     </section>}
     {!!source.review.gaps.length && <section aria-label="Not tested by the examples"><h4>Example coverage</h4><ul>
       {source.review.gaps.map((gap, index) => <li key={index}>{gap.rule}: {gap.what}{!gap.checked && " (coverage could not be determined)"}</li>)}
@@ -68,7 +73,7 @@ function Source({ source, previous, previousId, evidence, inUse = false }: { sou
     <h4>Agreed behavior</h4><Facts value={source.agreement} />
     {evidence && <p role="status">Check {evidence.passed ? "passed" : evidence.status === "CHECK_INCONCLUSIVE" ? "inconclusive" : "failed"} · Evidence {evidence.id}</p>}
     {evidence?.passed && evidence.eligible === false && <p>Approval requires examples that run every hook.</p>}
-    <Examples cases={source.cases} evidence={evidence} />
+    <Examples cases={source.cases} evidence={evidence} view={after.length === 1 ? source.view : undefined} />
     {!!source.review.examples?.length && <details><summary>Changed example details</summary><Exact value={source.review.examples} /></details>}
   </>;
 }
