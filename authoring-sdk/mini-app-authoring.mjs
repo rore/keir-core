@@ -3,6 +3,7 @@ import { AuthoringError } from './authoring-provider.mjs';
 import { compilerDiagnosticMessage, isCompilerDiagnosticCode } from './compiler.mjs';
 import { digest, json, semanticsIdentity } from './identity.mjs';
 import { PreparationError, preparePublishedMiniApp } from './mini-app-preparation.mjs';
+import { declaresSettings, supportsSettings } from './preparation-packet.mjs';
 export function readAuthoringCatalog(publisher, scope) {
   scope.authorize();
   const catalog = publisher.discover(scope);
@@ -23,9 +24,11 @@ export function resolvePublishedDefinition(adapter, scope, entries, model, entry
   const definition = adapter.resolveDefinition({ ...scope, model, entrypoint });
   if (!(definition?.dcmBytes instanceof Uint8Array) || digest(definition.dcmBytes) !== model || definition.pins?.modelRef?.digest !== model
       || definition.pins?.hook !== entrypoint) return null;
-  const { format, domain, types, entrypoints, capabilities } = JSON.parse(definition.dcmBytes);
-  return format === 'keir-dcm/4'
-    && json(entry) === json({ model: definition.pins.modelRef, format, domain, types, entrypoints, capabilities })
+  const decoded = JSON.parse(definition.dcmBytes);
+  const { format, domain, types, entrypoints, capabilities, params } = decoded;
+  const configured = declaresSettings(decoded);
+  return (format === 'keir-dcm/4' || configured)
+    && json(entry) === json({ model: definition.pins.modelRef, format, domain, types, entrypoints, capabilities, ...(configured && { params }) })
     ? definition : null;
 }
 
@@ -78,13 +81,17 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
     invalidOfferCode: 'SHARED_OFFER_INVALID',
     retainOfferDiagnostic: true,
     async run(_host, args, { signal }) {
-      const { candidate, problem } = packet.readCandidate(args, isolation);
+      let candidate;
       try {
+        const current = supportsSettings(packet) ? described() : undefined;
+        const parsed = packet.readCandidate(args, isolation, current?.entries);
+        candidate = parsed.candidate;
+        const { problem } = parsed;
         if (!candidate) throw Object.assign(new PreparationError('INVALID_CANDIDATE', problem.path), { expected: problem.expected });
         if (retry && !(retry.slot ? repairIdentity(candidate, retry.slot) === retry.identity : retry.replace ? packet.replacesOnly(retry.replace, retry.args, args) : packet.correctsOnly(retry.path, retry.args, args)))
           throw new PreparationError('REPAIR_CHANGED_CANDIDATE', '/programs');
         const { programs, agreement, cases } = candidate;
-        const { semantics, entries } = described(), hidden = packet.undescribedUse(programs, entries);
+        const { semantics, entries } = current ?? described(), hidden = packet.undescribedUse(programs, entries);
         if (hidden) throw new PreparationError('CAPABILITY_UNAVAILABLE', hidden);
         const prepared = await preparePublishedMiniApp(candidate, { compiler, resolveDefinition, validatePlan, signal, check,
           useHostRegistry: !!hostId, admit, packet, isolation });

@@ -1,7 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { digest } from '../identity.mjs';
+import { preparePublishedMiniApp } from '../mini-app-preparation.mjs';
 import { observeHost, validInvocations } from '../verification.mjs';
+
+test('a configured model cannot get to compilation without the settings packet', async () => {
+  const model = digest('published model');
+  await assert.rejects(preparePublishedMiniApp({ programs: [{ model, entrypoint: 'Review' }], cases: [] }, {
+    check() {}, validatePlan() {},
+    resolveDefinition: () => ({
+      pins: { hook: 'Review', modelRef: { digest: model } },
+      dcmBytes: Buffer.from('{"format":"keir-dcm/5"}'),
+    }),
+    compiler: { compile: () => assert.fail('Missing settings packet reached compilation') },
+  }), { code: 'SETTINGS_PACKET_REQUIRED', path: '/programs' });
+});
 
 test('otherwise identical observations cannot stand in for another configuration', async () => {
   const expected = digest('configuration B');

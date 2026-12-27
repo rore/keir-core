@@ -35,3 +35,7 @@
 /docs/agents/keir-evaluation.md -text
 /authoring/evaluation-packet.mjs -text
 /authoring/review-evaluation.mjs -text
+/docs/agents/keir-authoring-skill-v5.json -text
+/docs/agents/keir-settings.md -text
+/authoring/configured-packet.mjs -text
+/authoring/review-configured.mjs -text

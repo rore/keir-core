@@ -25,6 +25,8 @@
 
 **Discovery:** The current expression environment starts with `input`. Protected bindings belong to capability arguments. The mini-app bundle digest pins artifact bytes and must stay stable across values-only edits. Current case observations bind bundle and case digests; an equal result alone cannot identify which values ran.
 
+**Material assumptions:** The host can capture and recheck one bounded authorized task projection and both exact selected revisions. The first configured Daymark review edits only excluded projects; term and match-mode controls wait until a checked rule uses them. A trusted adapter reports the configuration used by the runtime; observations do not prove that an untrusted host ran the program.
+
 **Plan:** Add an opt-in configured format and prepare programs against an immutable settings snapshot. Preserve artifact identity separately from configuration identity. Require a witness from the executing handle for checked evidence. In Daymark, approve a configured successor, edit its values without compilation or AI, and compare it with Live on one authorized snapshot. See Plan review for the exact boundaries.
 
 **Verification plan:**
@@ -52,3 +54,5 @@ First prove wrong-configuration rejection and empty exclusions with real package
 ## Implementation
 
 Daymark accepted the host slice and is tracing the existing review, selection and snapshot paths. The SDK now rejects missing or mismatched configuration witnesses on each observed invocation and checks saved witnesses again before approval and selection. It also classifies paired review rows without treating a shift from another entrant as a reorder. Both focused checks and the two retained SDK smokes passed with the changes layered on the installed Milestone 1 packages. Configured artifact admission and an end-to-end check against the new runtimes are still pending.
+
+The pinned edition-5 packet parses settings only for published configured models and uses current host labels for `params` fields. The SDK build loads all three preparation editions, and 53 packet and review checks passed. The Daymark comparison will authorize exact Live and checked Draft revisions, evaluate both on one snapshot, and recheck identity and scope before returning paired outcomes.

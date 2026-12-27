@@ -6,13 +6,13 @@ import { AuthoringError } from './authoring-provider.mjs';
 import { authoringTranscript } from './authoring-transcript.mjs';
 import { miniAppAuthoringHandler, readAuthoringCatalog, resolvePublishedDefinition } from './mini-app-authoring.mjs';
 import { validateScopedOperations } from './mini-app-preparation.mjs';
-import { declaresEvaluation, loadPreparationPacket, readPackagedPreparationPacket, supportsEvaluation } from './preparation-packet.mjs';
+import { declaresEvaluation, declaresSettings, loadPreparationPacket, readPackagedPreparationPacket, supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
 import { checkReceipt, observe, readBundle, savedReceipt, validInvocations, verifyProposal } from './verification.mjs';
 
 export { sqliteStore } from './sqlite.mjs';
 
-async function packagedPacket(evaluation) {
-  const packet = await loadPreparationPacket(await readPackagedPreparationPacket({ evaluation }) ?? {});
+async function packagedPacket(options) {
+  const packet = await loadPreparationPacket(await readPackagedPreparationPacket(options) ?? {});
   if (!packet) throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
   return packet;
 }
@@ -34,9 +34,10 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
   const scope = { target: host.id, authorize() { requireState(host.id === scope.target); } };
   const catalog = () => JSON.parse(readAuthoringCatalog(host, scope));
   async function guideFor(entries) {
-    const evaluation = entries.some(declaresEvaluation);
-    const guide = packet ?? await packagedPacket(evaluation);
-    if (evaluation && !supportsEvaluation(guide)) throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
+    const settings = entries.some(declaresSettings), evaluation = entries.some(declaresEvaluation);
+    const guide = packet ?? await packagedPacket({ settings, evaluation });
+    if (settings && !supportsSettings(guide) || evaluation && !supportsEvaluation(guide))
+      throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
     return guide;
   }
   const inputs = () => ({ host: scope.target, catalog: catalog(), isolation: host.isolation(), semantics: host.semantics() });

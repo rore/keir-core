@@ -2,7 +2,7 @@ import { compareMiniApp, prepareMiniApp } from '@keir/runtime-node/mini-app';
 import Ajv from 'ajv';
 import { admissionModel, canonicalSourceDigest, digest, json } from './identity.mjs';
 import { isCompilerDiagnosticCode, sourceLiteralRepair } from './compiler.mjs';
-import { declaresEvaluation, EVALUATION_PACKET_PIN, supportsEvaluation } from './preparation-packet.mjs';
+import { declaresEvaluation, declaresSettings, EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN, supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
 
 export class PreparationError extends Error {
   constructor(code, path) {
@@ -76,7 +76,9 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
     return definition;
   });
   const models = definitions.map(definition => JSON.parse(definition.dcmBytes));
-  const evaluation = models.some(declaresEvaluation);
+  const configured = models.some(declaresSettings), evaluation = models.some(declaresEvaluation);
+  if (configured && !supportsSettings(packet))
+    throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
   if (evaluation && !supportsEvaluation(packet))
     throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
   if (candidate.view !== undefined && !evaluation)
@@ -114,7 +116,8 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
     if (result.status !== 'INCONCLUSIVE') throw new PreparationError('CASE_EXPECTATIONS_INVALID', `/cases/${index}/expected`);
   }
   check(candidate);
-  return { bundleDigest: bundle.bundleDigest, artifacts, cases, ...(evaluation && { preparation: EVALUATION_PACKET_PIN }) };
+  const preparation = configured ? SETTINGS_PACKET_PIN : evaluation ? EVALUATION_PACKET_PIN : undefined;
+  return { bundleDigest: bundle.bundleDigest, artifacts, cases, ...(preparation && { preparation }) };
 }
 
 function validateEvaluationCases(programs, cases, models, view, isolation) {
