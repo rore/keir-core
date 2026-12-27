@@ -19,7 +19,7 @@ async function packagedPacket() {
 
 const requireState = ok => { if (!ok) throw new AuthoringError('STALE_CONTEXT'); };
 const identity = value => digest(json(value));
-const initial = () => ({ version: 0, messages: [], reservedMicros: 0, active: null, selection: 'UNINITIALIZED' });
+const initial = () => ({ version: 0, messages: [], active: null, selection: 'UNINITIALIZED' });
 const view = state => {
   const { version, messages, proposal, draft, active } = state;
   const summary = revision => revision && ({ revisionId: revision.revisionId, source: revision.source,
@@ -29,7 +29,9 @@ const view = state => {
 
 // One store represents one host-selected policy scope. The host authenticates
 // each request and atomically appends only if the previous version still matches.
-export function createAuthoring({ host, store, provider, packet, compiler = createCompiler() }) {
+export function createAuthoring({ host, store, provider, beforeDispatch, packet, compiler = createCompiler() }) {
+  if (provider && (Object.hasOwn(provider, 'maxMicros') || Object.hasOwn(provider, 'reserveMicros')))
+    throw new AuthoringError('CONFIG_INVALID');
   // The catalog is static for this store. Live session checks surround every command and dispatch.
   const scope = { target: host.id, authorize() { requireState(host.id === scope.target); } };
   const catalog = () => JSON.parse(readAuthoringCatalog(host, scope));
@@ -61,9 +63,18 @@ export function createAuthoring({ host, store, provider, packet, compiler = crea
     const prior = state.draft?.snapshot === snapshot ? state.draft.source : undefined;
     const described = guide.readHostSemantics(host.semantics(), published.entries);
     if (described.problem) throw new AuthoringError('HOST_RESULT_INVALID');
+    let unsavedProposal;
+    if (state.proposal?.snapshot === snapshot) {
+      try {
+        admitted(state.proposal);
+        const { agreement, cases, programs } = state.proposal.source;
+        validateScopedOperations(cases, isolation, described.entries);
+        unsavedProposal = { agreement, cases, programs };
+      } catch { /* Stale or invalid unsaved material is not provider context. */ }
+    }
     const base = identity({ actor, sessionId, version: state.version, snapshot });
     const check = candidate => {
-      signal?.throwIfAborted();
+      if (signal?.aborted) throw new AuthoringError('CANCELLED');
       requireState(snapshot === fingerprint() && (!candidate || candidate.base === base && candidate.snapshot === published.snapshot));
     };
     const handler = miniAppAuthoringHandler(guide, {
@@ -82,22 +93,38 @@ export function createAuthoring({ host, store, provider, packet, compiler = crea
     const ids = { ownerId: actor, sessionId, conversationId: host.id.replaceAll('.', '_'), runId: input.operationId };
     const turn = createAuthoringState(ids);
     const draft = { revisionId: state.draft?.revisionId ?? null, draftVersion: state.version, suiteDigest: prior ? identity(prior.cases) : null };
+    const facts = { ...published, entries: described.entries, base, isolation, prior, semantics: described.semantics };
+    const withProposal = { ...facts, unsavedProposal };
+    let includeUnsaved = !!unsavedProposal && Buffer.byteLength(json(withProposal)) <= 98304;
     const result = await runAuthoringTurn({
       provider, state: turn, signal, instructions: guide.instructions, discoverBeforeReply: true,
       input: { id: input.operationId, expectedVersion: 0, text: input.text },
       transcript: authoringTranscript([...state.messages].reverse().map(message => ({ payload: json(message) }))),
-      host: { readDraft: () => draft, discover: () => ({ ...published, entries: described.entries, base, isolation, prior, semantics: described.semantics }) },
+      host: {
+        readDraft: () => draft,
+        discover: () => includeUnsaved ? withProposal : unsavedProposal ? { ...facts, unsavedProposalOmitted: true } : facts,
+        omitOptionalContext() {
+          const included = includeUnsaved;
+          includeUnsaved = false;
+          return included;
+        },
+      },
       tools: [clarificationTool, guide.prepareCandidateTool(isolation, described.entries, { snapshot: published.snapshot, base })],
       hostTools: { prepare_candidate: handler }, maxProviderCalls: 2, requireDiagnosedRepair: true,
-      context: { ...ids, current, budget: { remainingMicros: provider.maxMicros - state.reservedMicros },
+      context: { ...ids, current: async () => await current() && snapshot === fingerprint(),
         async checkpoint({ checkpoint }) {
           check();
           if (checkpoint.phase === 'ADMIT') {
             delete state.proposal;
             state.messages = [...state.messages.slice(-18), { role: 'user', text: input.text }];
           }
-          if (checkpoint.phase === 'DISPATCH' && checkpoint.kind === 'provider') state.reservedMicros += provider.reserveMicros;
-          if (checkpoint.phase !== 'TERMINAL') await write(checkpoint);
+          if (checkpoint.phase === 'DISPATCH' && checkpoint.kind === 'provider' && beforeDispatch) {
+            const allowed = await beforeDispatch({ actor, target: scope.target, operationId: input.operationId, ordinal: checkpoint.ordinal, signal });
+            check();
+            requireState(await current());
+            if (allowed === false) return false;
+          }
+          if (checkpoint.phase !== 'TERMINAL') await write(checkpoint, check);
         },
       },
     });
@@ -105,6 +132,7 @@ export function createAuthoring({ host, store, provider, packet, compiler = crea
     check();
     state.messages.push({ role: 'assistant', text: result.message });
     if (result.proposal) state.proposal = { ...result.proposal, sourceDigest: identity(result.proposal.source) };
+    await write('COMPLETE', check);
   }
 
   return {
@@ -138,25 +166,31 @@ export function createAuthoring({ host, store, provider, packet, compiler = crea
         return view(state);
       }
       requireState(state.version === version);
+      delete state.reservedMicros; // Older checkpoints stay readable; new snapshots carry no SDK allowance.
       async function current() {
         const latest = await store.read();
         await authorize();
         return !signal?.aborted && (latest?.version ?? 0) === state.version;
       }
-      async function write(phase) {
+      async function write(phase, checkSend) {
         signal?.throwIfAborted();
         await authorize();
         const next = { ...state, version: state.version + 1, operationId, request, phase };
         const verify = async () => {
           await authorize();
           signal?.throwIfAborted();
+          checkSend?.();
           if (action === 'confirm' || action === 'check') admitted(state.draft);
           if (action === 'approve' || action === 'activate') approved(state.draft);
         };
         requireState(await store.append(next, verify));
         state.version = next.version;
       }
-      if (action === 'send') await send(state, input, session, write, current);
+      if (action === 'send') {
+        await send(state, input, session, write, current);
+        await authorize();
+        return view(state);
+      }
       else if (action === 'confirm' || action === 'check') {
         if (action === 'confirm') {
           requireState(state.proposal);

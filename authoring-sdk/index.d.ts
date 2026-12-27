@@ -4,7 +4,14 @@ import type { StudioAction, StudioState } from './dist/studio/state.js';
 type Awaitable<T> = T | Promise<T>;
 type Authorize = () => Awaitable<void>;
 type Session = { actor: string; sessionId: string; authorize: Authorize; signal?: AbortSignal };
-type Snapshot = { version: number; operationId: string; request: string };
+export type ProviderUsage = { inputTokens: number; outputTokens: number };
+export type Checkpoint =
+  | { phase: 'ADMIT' }
+  | { phase: 'DISPATCH'; kind: 'provider' | 'tool'; ordinal: number; callId?: string }
+  | { phase: 'RESULT'; kind: 'provider' | 'tool'; ordinal: number; callId?: string;
+      outcome: 'SUCCESS' | 'REJECTED' | 'UNKNOWN'; usage?: ProviderUsage };
+type Saved = { status: 'SAVED_UNCHECKED'; revisionId: string; draftVersion: number; evidenceId: null; passed: null; eligible: null };
+export type Snapshot = { version: number; operationId: string; request: string; phase?: Checkpoint | Saved | 'COMPLETE' };
 export type Store = {
   read(): Awaitable<Snapshot | null>;
   receipt(id: string): Awaitable<{ request: string } | null | undefined>;
@@ -12,13 +19,21 @@ export type Store = {
 };
 export function sqliteStore(db: DatabaseSync): Store;
 export type Command = { action: StudioAction; version: number; operationId: string; text?: string };
+export type ProviderRequest = {
+  input?: string;
+  instructions: string;
+  tools: readonly { name: string; description: string; parameters: object }[];
+  signal: AbortSignal;
+  continuation?: unknown;
+  toolResult?: { id: string; output: string };
+};
 export type Provider = {
-  reserveMicros: number;
-  maxMicros: number;
-  complete(request: { input?: string; signal: AbortSignal; toolResult?: { output: string } }): Promise<{
+  preflight?(request: ProviderRequest): void;
+  complete(request: ProviderRequest): Promise<{
     text: string;
     calls: { id: string; name: string; arguments: object }[];
-    usage: { inputTokens: number; outputTokens: number };
+    usage: ProviderUsage;
+    continuation?: unknown;
   }>;
 };
 type Bindings = { manifestBytes: Buffer; artifacts: Record<string, Buffer> };
@@ -30,11 +45,13 @@ export type Host = {
   isolation(): { initial: object; operations: object[] };
   resolveDefinition(key: { model: string; entrypoint: string }): { dcmBytes: Buffer; pins: object; definitionId: string } | undefined;
   validatePlan?(plan: { programs: object[]; cases: object[] }): void;
-  observeCase(input: Bindings & { initial: unknown; actions: object[]; caseDigest: string; signal?: AbortSignal }):
+  observeCase(input: Bindings & { actor: string; target: string; initial: unknown; actions: object[]; caseDigest: string; signal?: AbortSignal }):
     Promise<Trace & { caseDigest: string; bundleDigest: string }>;
   validateTrace?(trace: Trace & { actions: object[] }): void;
 };
-export function createAuthoring(options: { host: Host; store: Store; provider: Provider }): {
+export function createAuthoring(options: { host: Host; store: Store; provider: Provider;
+  beforeDispatch?(input: { actor: string; target: string; operationId: string; ordinal: number; signal?: AbortSignal }): Awaitable<boolean | void>;
+}): {
   read(session: Session): Promise<StudioState>;
   command(session: Session, input: Command): Promise<StudioState>;
   selected(): Promise<(Bindings & { revisionId: string; evidenceId: string; bundleDigest: string }) | null>;

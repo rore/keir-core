@@ -1,4 +1,4 @@
-import { estimateAuthoringMicros, MAX_OUTPUT_TOKENS } from './authoring-config.mjs';
+import { authoringChoices, MAX_OUTPUT_TOKENS } from './authoring-config.mjs';
 
 // Native wire adapters only: all tool authority stays in the host loop.
 export class AuthoringError extends Error {
@@ -14,10 +14,13 @@ export const PROVIDER_REPLY_CODES = Object.freeze([
 const fail = code => { throw new AuthoringError(code); };
 // Only the native adapter can attach a diagnostic. Never retain a fetch error or response body.
 const dispatchFailures = new WeakMap();
-export const providerDispatchFailure = error => dispatchFailures.get(error);
-function failDispatch(code, diagnostic) {
+export const providerDispatchFailure = (error, request) => {
+  const failure = dispatchFailures.get(error);
+  if (failure?.request === request) return failure?.diagnostic;
+};
+function failDispatch(code, diagnostic, request) {
   const error = new AuthoringError(code);
-  dispatchFailures.set(error, diagnostic);
+  dispatchFailures.set(error, { diagnostic, request });
   throw error;
 }
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -37,13 +40,14 @@ export function abortable(promise, signal, code = 'CANCELLED') {
   });
 }
 
-export function createAuthoringProvider(config, { fetchImpl = globalThis.fetch, timeoutMs = PROVIDER_TIMEOUT_MS, maxBytes = 131072, maxOutputTokens = MAX_OUTPUT_TOKENS } = {}) {
-  if (config?.status !== 'ready' || !['openai', 'anthropic'].includes(config.provider)
-      || config.model !== (config.provider === 'openai' ? 'gpt-5.6-terra' : 'claude-haiku-5-5')
+export function createAuthoringProvider(config, { fetchImpl = globalThis.fetch, timeoutMs = PROVIDER_TIMEOUT_MS,
+  maxBytes = 131072, maxOutputTokens = MAX_OUTPUT_TOKENS, onUsage } = {}) {
+  if (config?.status !== 'ready' || !authoringChoices.some(({ provider, model }) => provider === config.provider && model === config.model)
       || typeof config.apiKey !== 'string' || !config.apiKey || typeof fetchImpl !== 'function'
       || ![timeoutMs, maxBytes, maxOutputTokens].every(value => Number.isSafeInteger(value) && value > 0)
-       || timeoutMs > PROVIDER_TIMEOUT_MS || maxBytes > 131072 || maxOutputTokens > MAX_OUTPUT_TOKENS
-      || !integer(config.maxMicros) || !integer(config.reserveMicros) || !config.reserveMicros) fail('CONFIG_INVALID');
+      || timeoutMs > PROVIDER_TIMEOUT_MS || maxBytes > 131072 || maxOutputTokens > MAX_OUTPUT_TOKENS
+      || onUsage !== undefined && typeof onUsage !== 'function'
+      || 'maxMicros' in config || 'reserveMicros' in config) fail('CONFIG_INVALID');
   const provider = config.provider;
   // Responses can echo large instructions and tool schemas outside model output.
   const envelopeLimit = provider === 'openai' && maxBytes === 131072 ? 262144 : maxBytes;
@@ -88,11 +92,11 @@ export function createAuthoringProvider(config, { fetchImpl = globalThis.fetch, 
     }
   }
   return Object.freeze({
-    provider, model: config.model, maxMicros: config.maxMicros, reserveMicros: config.reserveMicros,
+    provider, model: config.model,
     preflight(request) { prepare(request); },
     async complete(request) {
       const { url, headers, encoded, items } = prepare(request), { signal } = request;
-      if (activeRequests >= 2) fail('AI_BUSY');
+      if (activeRequests >= 2) failDispatch('AI_BUSY', { kind: 'LOCAL_BUSY' }, request);
       const timeout = AbortSignal.timeout(timeoutMs);
       const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
       const abortCode = () => signal?.aborted ? 'CANCELLED' : 'PROVIDER_TIMEOUT';
@@ -104,18 +108,19 @@ export function createAuthoringProvider(config, { fetchImpl = globalThis.fetch, 
       activeRequests++;
       try {
         try { response = await wait(fetching = Promise.resolve(fetchImpl(url, { method: 'POST', headers, body: encoded, redirect: 'error', signal: combined }))); }
-        catch (error) {
-          if (error instanceof AuthoringError) throw error;
-          failDispatch('PROVIDER_UNAVAILABLE', { kind: 'TRANSPORT' });
+        catch {
+          if (combined.aborted) fail(abortCode());
+          // Once fetch is invoked, even a replayed adapter error cannot prove a local rejection.
+          failDispatch('PROVIDER_UNAVAILABLE', { kind: 'TRANSPORT' }, request);
         }
         const status = response.status;
         if (status !== 200) {
           if (!Number.isInteger(status) || status < 100 || status > 599) fail('PROVIDER_UNAVAILABLE');
           const diagnostic = { kind: 'HTTP', status };
-          if ([401, 403].includes(status)) failDispatch('CREDENTIALS_INVALID', diagnostic);
-          if (status === 429) failDispatch('PROVIDER_RATE_LIMIT', diagnostic);
-          if (status >= 300 && status < 400) failDispatch('PROVIDER_REDIRECT', diagnostic);
-          failDispatch('PROVIDER_UNAVAILABLE', diagnostic);
+          if ([401, 403].includes(status)) failDispatch('CREDENTIALS_INVALID', diagnostic, request);
+          if (status === 429) failDispatch('PROVIDER_RATE_LIMIT', diagnostic, request);
+          if (status >= 300 && status < 400) failDispatch('PROVIDER_REDIRECT', diagnostic, request);
+          failDispatch('PROVIDER_UNAVAILABLE', diagnostic, request);
         }
         if (response.headers?.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') fail('PROVIDER_REPLY_FORMAT');
         const length = response.headers.get('content-length');
@@ -181,10 +186,9 @@ export function createAuthoringProvider(config, { fetchImpl = globalThis.fetch, 
             if (usage[key] !== undefined) { if (!integer(usage[key])) fail('PROVIDER_REPLY_USAGE_INVALID'); inputTokens += usage[key]; }
           }
           if (!Number.isSafeInteger(inputTokens) || inputTokens > 135168 || usage.output_tokens > maxOutputTokens) fail('TOKEN_LIMIT');
-          const estimate = estimateAuthoringMicros(provider, usage);
-          const result = { continuation: { provider, items }, calls, text: text.join('\n'), usage: { inputTokens, outputTokens: usage.output_tokens },
-            ...(integer(estimate) && estimate <= config.reserveMicros && { estimatedMicros: estimate }) };
+          const result = { continuation: { provider, items }, calls, text: text.join('\n'), usage: { inputTokens, outputTokens: usage.output_tokens } };
           if (bytes(result) > 262144) fail('PROVIDER_REPLY_NORMALIZED_LIMIT');
+          onUsage?.(usage);
           return result;
         } catch (error) {
           if (error instanceof AuthoringError) throw error;
@@ -192,6 +196,8 @@ export function createAuthoringProvider(config, { fetchImpl = globalThis.fetch, 
         }
       } catch (error) {
         if (combined.aborted) fail(abortCode());
+        if (dispatchFailures.get(error)?.diagnostic.kind === 'LOCAL_BUSY')
+          failDispatch('PROVIDER_UNAVAILABLE', { kind: 'TRANSPORT' }, request);
         if (error instanceof AuthoringError) throw error;
         fail('PROVIDER_RESPONSE_INVALID');
       } finally {

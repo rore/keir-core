@@ -1,6 +1,6 @@
 import { MAX_OUTPUT_TOKENS } from './authoring-config.mjs';
 import { createHash } from 'node:crypto';
-import { AuthoringError, abortable, providerDispatchFailure } from './authoring-provider.mjs';
+import { AuthoringError, abortable, providerDispatchFailure, PROVIDER_REPLY_CODES } from './authoring-provider.mjs';
 
 const fail = code => { throw new AuthoringError(code); };
 const integer = value => Number.isSafeInteger(value) && value >= 0;
@@ -9,6 +9,8 @@ const token = value => typeof value === 'string' && value === value.trim() && /^
 const digest = value => typeof value === 'string' && value.length === 71 && /^sha256:[0-9a-f]{64}$/.test(value);
 const size = value => Buffer.byteLength(JSON.stringify(value));
 const active = new Set();
+const correctionUnavailable = new Set(['DISPATCH_DENIED', 'AI_BUSY', 'PROVIDER_UNAVAILABLE', 'PROVIDER_TIMEOUT',
+  'PROVIDER_RATE_LIMIT', 'PROVIDER_REDIRECT', 'CREDENTIALS_INVALID', ...PROVIDER_REPLY_CODES]);
 const string = Object.freeze({ type: 'string' });
 const tool = (name, description, properties) => Object.freeze({ name, description,
   parameters: Object.freeze({ type: 'object', properties: Object.freeze(properties), required: Object.freeze(Object.keys(properties)), additionalProperties: false }) });
@@ -18,7 +20,7 @@ export function createAuthoringState({ ownerId, sessionId, conversationId, runId
   if (![ownerId, sessionId, conversationId, runId].every(token) || !integer(now)) fail('CONTEXT_INVALID');
   return { ownerId, sessionId, conversationId, runId, version: 0, createdAt: now, activeMs: 0, status: 'IDLE',
     counts: { calls: 0, tools: 0, compiles: 0, simulations: 0, clarifications: 0, inputs: 0 },
-    usage: { inputTokens: 0, outputTokens: 0, reservedMicros: 0 },
+    usage: { inputTokens: 0, outputTokens: 0 },
     inputIds: [], callIds: [], continuation: undefined, pending: undefined, handles: undefined,
     dispatchOrdinal: 0, inFlight: null, checkpoint: null, lastResult: null, evidenceHandle: null };
 }
@@ -57,13 +59,13 @@ function diagnostics(value) {
   });
 }
 
-// The host owns state and budget. Await durable checkpoints and live ownership checks before dispatch.
+// Await durable checkpoints and verify live ownership before dispatch.
 export async function runAuthoringTurn({ provider, host, context, state, input, transcript, signal,
   instructions, tools, hostTools = {}, discoverBeforeReply = false,
   maxProviderCalls = Infinity, maxRepairs = 1, requireDiagnosedRepair = false }) {
   if (!instructions) return { status: 'BLOCKED', code: 'AUTHORING_GUIDE_UNAVAILABLE' };
   if (!object(context) || !object(state) || !integer(state.version) || !object(state.counts) || !object(state.usage)
-      || !['inputTokens', 'outputTokens', 'reservedMicros'].every(key => integer(state.usage[key]))
+      || !['inputTokens', 'outputTokens'].every(key => integer(state.usage[key]))
       || !integer(state.dispatchOrdinal) || !Array.isArray(state.inputIds) || !Array.isArray(state.callIds)) return { status: 'BLOCKED', code: 'CONTEXT_INVALID' };
   const scope = JSON.stringify([state?.ownerId, state?.conversationId]);
   if (active.has(scope)) return { status: 'BLOCKED', code: 'AI_BUSY' };
@@ -72,7 +74,7 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
   const elapsed = () => Math.max(0, Math.ceil(performance.now() - start));
   let admitted = false, registered = false, journalOpen = false, checkpointFailed = false, recordedMs = 0;
   let renewals = 0, lastRenewal = '', lastTool = null;
-  let repairOffer = null, repairs = 0;
+  let repairOffer = null, repairs = 0, dispatchedRequest;
   const settledFacts = new Map();
   const identity = Object.fromEntries(['ownerId', 'sessionId', 'conversationId', 'runId'].map(key => [key, state[key]]));
   const ownState = () => Object.entries(identity).every(([key, value]) => state[key] === value);
@@ -82,40 +84,43 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
   const checkpoint = record => {
     recordTime();
     state.checkpoint = record;
+    const validate = result => {
+      if (result === false && !(record.phase === 'DISPATCH' && record.kind === 'provider')) fail('TOOL_FAILED');
+      return result;
+    };
     try {
       const result = context.checkpoint(state);
       if (result !== null && result !== undefined && typeof result.then === 'function') {
-        return Promise.resolve(result).then(undefined, error => {
+        return Promise.resolve(result).then(validate).catch(error => {
           checkpointFailed = true;
           if (error instanceof AuthoringError) throw error;
-          const failure = new AuthoringError('TOOL_FAILED');
-          if (error?.checkpointRolledBack === true) failure.checkpointRolledBack = true;
-          throw failure;
+          throw new AuthoringError('TOOL_FAILED');
         });
       }
-      return undefined;
+      return validate(result);
     } catch (error) {
       checkpointFailed = true;
       if (error instanceof AuthoringError) throw error;
-      const failure = new AuthoringError('TOOL_FAILED');
-      if (error?.checkpointRolledBack === true) failure.checkpointRolledBack = true;
-      throw failure;
+      throw new AuthoringError('TOOL_FAILED');
     }
   };
-  const dispatch = (kind, callId) => {
+  const dispatch = async (kind, callId) => {
     if (!integer(state.dispatchOrdinal + 1)) fail('BUDGET_EXHAUSTED');
+    const previous = state.checkpoint;
     state.inFlight = { ordinal: ++state.dispatchOrdinal, kind, ...(callId && { callId }) };
-    const saved = checkpoint({ phase: 'DISPATCH', ...state.inFlight });
-    if (saved) return saved.then(() => { journalOpen = true; });
+    if (await checkpoint({ phase: 'DISPATCH', ...state.inFlight }) === false) {
+      state.inFlight = null;
+      state.checkpoint = previous;
+      fail('DISPATCH_DENIED');
+    }
     journalOpen = true;
   };
-  const resultCheckpoint = (outcome, estimatedMicros, providerFailure) => {
+  const resultCheckpoint = (outcome, details) => {
     const dispatched = state.inFlight;
     state.inFlight = null;
     try {
-      const saved = checkpoint({ phase: 'RESULT', ...dispatched, outcome, ...(providerFailure && { providerFailure }),
-        ...(outcome === 'SUCCESS' && dispatched.kind === 'provider' && integer(estimatedMicros) && estimatedMicros <= provider.reserveMicros && { estimatedMicros }) });
-      if (saved) return saved.then(() => { journalOpen = false; }, error => { state.inFlight = dispatched; throw error; });
+      const saved = checkpoint({ phase: 'RESULT', ...dispatched, outcome, ...details });
+      if (saved?.then) return saved.then(() => { journalOpen = false; }, error => { state.inFlight = dispatched; throw error; });
     }
     catch (error) { state.inFlight = dispatched; throw error; }
     journalOpen = false;
@@ -172,13 +177,13 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
     const initialCheck = check();
     if (initialCheck) await initialCheck;
     if (!object(host) || !['discover', 'readDraft'].every(key => typeof host[key] === 'function')
-        || !object(provider) || typeof provider.complete !== 'function' || !integer(provider.reserveMicros) || !provider.reserveMicros
-        || !integer(provider.maxMicros) || !object(context.budget) || !integer(context.budget.remainingMicros)
-        || context.budget.remainingMicros > provider.maxMicros || typeof context.checkpoint !== 'function') fail('CONFIG_INVALID');
+        || !object(provider) || typeof provider.complete !== 'function' || 'maxMicros' in provider || 'reserveMicros' in provider
+        || 'budget' in context || typeof context.checkpoint !== 'function') fail('CONFIG_INVALID');
     if (!object(input) || !token(input.id) || input.expectedVersion !== state.version) fail('STALE_CONVERSATION');
     state.continuation = undefined; state.pending = undefined; delete state.contextFull;
     boundedText(input.text, 8192);
     if (state.inputIds.includes(input.id)) fail('DUPLICATE_INPUT');
+    if (active.has(scope)) fail('AI_BUSY');
     consume('inputs'); state.inputIds.push(input.id); state.version++;
     state.status = 'RUNNING'; active.add(scope); registered = true;
     await checkpoint({ phase: 'ADMIT' });
@@ -238,28 +243,19 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
           } else request = await renew(request);
         }
       }
-      await checkNow(); consume('calls');
-      if (context.budget.remainingMicros < provider.reserveMicros) fail('SPEND_LIMIT');
-      if (!integer(state.usage.reservedMicros + provider.reserveMicros)) fail('BUDGET_EXHAUSTED');
-      // Synchronous reservation is shared across runs; uncertain requests retain it.
-      context.budget.remainingMicros -= provider.reserveMicros;
-      state.usage.reservedMicros += provider.reserveMicros;
-      try { await dispatch('provider'); await checkNow(); }
-      catch (error) {
-        if (error.checkpointRolledBack === true) {
-          context.budget.remainingMicros += provider.reserveMicros;
-          state.usage.reservedMicros -= provider.reserveMicros;
-        }
-        throw error;
-      }
+       await checkNow(); consume('calls');
+       dispatchedRequest = request;
+       await dispatch('provider');
       const response = await wait(() => provider.complete(request));
       if (!object(response) || !Array.isArray(response.calls) || response.calls.length > 1 || typeof response.text !== 'string'
           || size(response) > 262144 || !object(response.usage) || !integer(response.usage.inputTokens) || !integer(response.usage.outputTokens)
           || response.usage.inputTokens > 135168 || response.usage.outputTokens > MAX_OUTPUT_TOKENS) fail('PROVIDER_RESPONSE_INVALID');
       await currentDraft();
-      state.usage.inputTokens += response.usage.inputTokens; state.usage.outputTokens += response.usage.outputTokens;
+       const { inputTokens, outputTokens } = response.usage;
+       if (!integer(state.usage.inputTokens + inputTokens) || !integer(state.usage.outputTokens + outputTokens)) fail('TOKEN_LIMIT');
+       state.usage.inputTokens += inputTokens; state.usage.outputTokens += outputTokens;
       state.continuation = response.continuation; state.pending = undefined; message = undefined;
-      await resultCheckpoint('SUCCESS', response.estimatedMicros);
+       await resultCheckpoint('SUCCESS', { usage: { inputTokens, outputTokens } });
       if (repairOffer && response.calls[0]?.name !== repairOffer.name) {
         const { code, diagnostics, fallback } = repairOffer;
         return await terminal(fallback ?? { status: 'BLOCKED', code, ...(diagnostics && { diagnostics }) });
@@ -267,7 +263,7 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
       if (!response.calls.length) return await terminal({ status: 'IDLE', message: response.text });
       const call = response.calls[0];
       await checkNow(); consume('tools');
-      if (!token(call?.id) || state.callIds.includes(call.id)) fail('PROVIDER_RESPONSE_INVALID');
+       if (!token(call?.id) || state.callIds.includes(call.id)) fail('PROVIDER_RESPONSE_INVALID');
       state.callIds.push(call.id);
        if (call.name === 'ask_clarification') consume('clarifications');
       await dispatch('tool', call.id);
@@ -332,11 +328,23 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
     const retained = code === 'PROVIDER_REPLY_BODY_INTERRUPTED' && state.inFlight?.kind === 'provider'
       ? repairOffer?.diagnostics : undefined;
     if (journalOpen && !checkpointFailed && ownState()) {
-      const providerFailure = state.inFlight?.kind === 'provider' ? providerDispatchFailure(error) : undefined;
+       const providerFailure = state.inFlight?.kind === 'provider' ? providerDispatchFailure(error, dispatchedRequest) : undefined;
       try {
         const current = context.current();
-        if (await current === true) await resultCheckpoint('UNKNOWN', undefined, providerFailure);
-      } catch { /* The host finalizer retains an unresolved dispatch. */ }
+         if (await current === true) {
+           const outcome = providerFailure?.kind === 'LOCAL_BUSY' ? 'REJECTED' : 'UNKNOWN';
+           await resultCheckpoint(outcome, providerFailure && { providerFailure });
+         }
+       } catch { /* The host finalizer retains an unresolved dispatch. */ }
+     }
+    if (repairOffer?.fallback && correctionUnavailable.has(code) && !journalOpen && !checkpointFailed) {
+      try {
+        await currentDraft();
+        return await terminal(repairOffer.fallback);
+      } catch (error) {
+        const stale = error instanceof AuthoringError ? error.code : 'TOOL_FAILED';
+        return await terminal({ status: stale === 'CANCELLED' ? 'CANCELLED' : 'BLOCKED', code: stale });
+      }
     }
     return await terminal({ status, code, ...(retained && { diagnostics: retained }) });
   } finally {

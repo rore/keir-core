@@ -10,6 +10,12 @@
 4. Consumers pin the release, asset name and SHA-256 digest. Daymark can keep a verified copy for offline setup. Run the consumer's checks when it adopts the release, and verify a reference host before claiming that it supports the release.
 5. When an authorized release also updates the running Daymark demo, [verify the rollout](#verify-the-daymark-rollout). An isolated consumer install does not update that demo.
 
+## Release only the authoring SDK
+
+When only `@keir/authoring` changes, publish a separate `authoring-sdk-v<version>` GitHub release with the SDK tarball and its `SHA256SUMS`. Keep the existing Core tag and assets intact. State the exact compatible Core release in the SDK release notes.
+
+Use the verified Core release's compiler, batch launcher, notices and matching runtime. Build Studio and the packet with `authoring-sdk/build.mjs` and pack the SDK. Before publishing, compare the tarball's source files to the tagged source, verify the embedded inputs against the prior release, and smoke-test the installed SDK with the matching runtime. Verify both the draft download and a fresh download after publication against the staged checksum.
+
 ## Verify the Daymark rollout
 
 1. After the adopting revision passes its checks, update the [running demo](https://github.com/rore/keir-demo-app/blob/main/docs/running.md) within existing authorization. Rehearse any database migration on a copy and keep a verified backup and a rollback path.

@@ -414,8 +414,12 @@ def authoring_smoke(source, example, assets, version, sdk, npm, npm_cache, offli
          f"@types/node@{dependencies['@types/node']}", *(["--offline"] if offline else []),
          "--cache", str(npm_cache), "--ignore-scripts", "--no-audit", "--no-fund"], cwd=example, timeout=90)
     consumer = example / "authoring-types.mts"
-    consumer.write_text("import { createAuthoring } from '@keir/authoring';\n"
-                        "export type Host = Parameters<typeof createAuthoring>[0]['host'];\n", encoding="utf-8")
+    contract_probe = source / "authoring-sdk/smoke-types.mts"
+    if contract_probe.is_file():
+        shutil.copyfile(contract_probe, consumer)
+    else:
+        consumer.write_text("import { createAuthoring } from '@keir/authoring';\n"
+                            "export type Host = Parameters<typeof createAuthoring>[0]['host'];\n", encoding="utf-8")
     run(["node", str(example / "node_modules/typescript/bin/tsc"), "--ignoreConfig",
          "--module", "nodenext", "--types", "node", "--strict", "--noEmit", str(consumer)], cwd=example, timeout=30)
     probe = example / "authoring-smoke.mjs"

@@ -6,7 +6,9 @@ export function sqliteStore(db) {
   const latest = db.prepare(`SELECT seq, state FROM sqlite_sequence LEFT JOIN authoring ON version = seq WHERE name = 'authoring'`);
   const receipt = db.prepare('SELECT request FROM authoring WHERE operation = ? LIMIT 1');
   const append = db.prepare(`INSERT INTO authoring
-    SELECT ?, ?, ?, ? WHERE ? = (SELECT coalesce(max(version), 0) + 1 FROM authoring)
+    SELECT ?, ?, ?, ? WHERE ? = coalesce((SELECT seq + 1 FROM sqlite_sequence WHERE name = 'authoring'), 1)
+    AND NOT EXISTS (SELECT 1 FROM sqlite_sequence LEFT JOIN authoring ON version = seq
+      WHERE name = 'authoring' AND version IS NULL)
     AND NOT EXISTS (SELECT 1 FROM authoring WHERE operation = ? AND request <> ?)`);
   return {
     read() {

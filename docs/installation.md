@@ -14,7 +14,7 @@ Keir packages come from [GitHub Releases](https://github.com/rore/keir-core/rele
 
 ## Choose a release
 
-[Core 0.5.2](https://github.com/rore/keir-core/releases/tag/v0.5.2) includes the first authoring SDK release. The compiler and the Java runtime need JDK 21. The Node.js runtime needs Node.js 24. The SDK needs Node.js 24.14.1 or later and JDK 21 for compilation.
+[Core 0.5.2](https://github.com/rore/keir-core/releases/tag/v0.5.2) is the runtime and compiler release for [Authoring SDK 0.1.1](https://github.com/rore/keir-core/releases/tag/authoring-sdk-v0.1.1). The compiler and the Java runtime need JDK 21. The Node.js runtime needs Node.js 24. The SDK needs Node.js 24.14.1 or later and JDK 21 for compilation.
 
 For another release, read its notes for what it needs. Check that it [supports your application's model format](specs/compiler-artifact.md#source-and-artifact-identity). Then keep a record of the release tag, file names and checksums with your dependencies.
 
@@ -117,10 +117,10 @@ Maven may warn that checksum files are missing for the Keir packages. That's why
 
 ## Install the authoring SDK
 
-Install the verified archives from Core 0.5.2 together, in your Node application:
+Download `keir-authoring-0.1.1.tgz` from [Authoring SDK 0.1.1](https://github.com/rore/keir-core/releases/tag/authoring-sdk-v0.1.1) and `keir-runtime-node-0.5.2.tgz` from [Core 0.5.2](https://github.com/rore/keir-core/releases/tag/v0.5.2). Verify each against the `SHA256SUMS` from its release, then install both in your Node application:
 
 ```powershell
-npm install --cache .npm-cache --no-audit --no-fund "./keir-runtime-node-0.5.2.tgz" "./keir-authoring-0.1.0.tgz"
+npm install --cache .npm-cache --no-audit --no-fund "./keir-runtime-node-0.5.2.tgz" "./keir-authoring-0.1.1.tgz"
 if ($LASTEXITCODE -ne 0) { throw 'npm installation failed' }
 ```
 
