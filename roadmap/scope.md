@@ -6,7 +6,7 @@ This is the single roadmap for `keir-core` and `keir-demo-app`: delivered featur
 
 | Outcome | See it |
 | --- | --- |
-| **Core 0.5.1 shipped Dec 6.** Java and Node can run the same versioned mini-app from host-declared capabilities. | [Install the release](https://github.com/rore/keir-core/releases/tag/v0.5.1) · [Installed qualification](https://github.com/rore/keir-core/actions/runs/47694541511) |
+| **Core 0.5.2 ships an optional authoring SDK.** Java and Node still run the same versioned mini-app from host-declared capabilities. | [Install the release](https://github.com/rore/keir-core/releases/tag/v0.5.2) · [Embed authoring](../authoring-sdk/README.md) |
 | **Daymark Team loan v1 and v2 independently verified.** Start with a blank discussion, check the proposal, approve it, then turn it on. A loan waits for its own Return check. The material revision assigns cleanup to Sam. Saved examples reopened at phone and desktop widths. One policy can be active per Team project. | [Team loan evidence](features/daymark-composed-business-capabilities.md#team-loan-and-distinct-policy-status) · [Illustrative scripted Personal tour](https://github.com/rore/keir-demo-app/blob/main/docs/customization-walkthrough.md) |
 | **JVM inventory v1 verified.** The same authoring approach produced an activated inventory policy. Removing only the receipt-time marker made release succeed and fail the unchanged refusal check. The standalone execution check needs no Daymark, Node or provider. | [Inventory evidence](features/reusable-mini-app-bundles.md#notes) |
 
@@ -28,6 +28,10 @@ Core packages are distributed through [GitHub Releases](https://github.com/rore/
 
 [Guarded-result scalar dataflow](features/guarded-result-dataflow.md) is delivered in the [published Core packages](https://github.com/rore/keir-core/releases). Implementation, independent source reviews, shared compiler/Java/Node checks, actual installed-package execution and the matching companion all passed. The feature card records immutable inputs, measured outcomes and combined documentation acceptance. The slice improves composition of existing typed operations while retaining the single-write ceiling; numeric types, collection operations and multiple effects are not included.
 
+## Completed authoring SDK pilot
+
+[Daymark and the local Seerr pilot](features/authoring-sdk-pilot.md) use the authoring and Studio package published with Core 0.5.2. The creation-only Seerr journey passed with scripted replies and the real Keir compiler and runtime. Registry publication and live deployment remain outside the pilot.
+
 ## Other remaining work, not current assignments
 
 No implementation assignment carries over from the completed deliveries below. An unfinished umbrella card can contain substantial delivered behavior; its current acceptance and evidence, not an old unchecked box or historical offer, determine what remains.
@@ -37,7 +41,6 @@ No implementation assignment carries over from the completed deliveries below. A
 - Maintenance: update and requalify Jackson/Guava when practical, preserving published assets. The [release assessment](../docs/releases/core-0.5.0.md#dependency-advisory-assessment) covers inspected Keir entry points, not every embedding application.
 - Native task organization, the Daymark approval/lifecycle contract and the current machine-readable authoring contracts are delivered. Do not rebuild approval, simulation, task fields or the documented customer journey to satisfy older roadmap prose.
 - Keep [host-integration distribution](features/host-integration-assistant.md), [native model BOM parity](features/model-json-bom-parity.md), [reusable simulation](features/reusable-simulation.md), [resource qualification](features/runtime-resource-qualification.md) and [scale evidence](features/runtime-scale-observability.md) distinct from the delivered demo. Queued scope is not an instruction to start it all.
-- Standalone Studio embedding remains a [proposal](https://github.com/rore/keir-demo-app/blob/main/docs/studio-embedding.md), not a released generic UI package or an assigned rewrite. Repository visibility and registry publication remain separately authorized launch decisions.
 
 The [public release card](features/public-package-release.md) owns the release checklist. Repository visibility and registry publication require separate authorization after the supported scope, license and publication prerequisites are reviewed.
 

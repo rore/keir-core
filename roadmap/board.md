@@ -21,6 +21,7 @@
 - host-integration-assistant
 - conversational-authoring
 - checked-authoring-review
+- authoring-sdk-pilot
 - api-schema-import
 - enrich-followup-expressions
 - guarded-result-dataflow
