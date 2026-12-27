@@ -127,7 +127,8 @@ class GenericHookCompilerTest {
         var properties=map(schema.get("properties"));
         assertEquals(List.of("keir-compiler-java/0.3.0", "keir-compiler-java/0.3.1", "keir-compiler-java/0.4.0"),map(properties.get("compiler")).get("enum"));
         var numericSchema=map(StrictData.parse(Files.readAllBytes(Path.of("..","schemas","artifact-4","artifact.schema.json")),"/schema"));
-        assertEquals(ENV.compiler(),map(map(numericSchema.get("properties")).get("compiler")).get("const"));
+        assertEquals(List.of(ENV.compiler(), "keir-compiler-java/0.6.0"),
+                map(map(numericSchema.get("properties")).get("compiler")).get("enum"));
         var environment=map(map(properties.get("environment")).get("properties"));
         var packages=new TreeMap<String,Object>();
         environment.forEach((key,value) -> packages.put(key,map(value).get("const")));

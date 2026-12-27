@@ -18,7 +18,44 @@
       }
     },
     "capabilities": {"$ref": "urn:keir:schema:dcm:3#/properties/capabilities"},
-    "entrypoints": {"$ref": "urn:keir:schema:dcm:3#/properties/entrypoints"},
+    "entrypoints": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 4,
+      "propertyNames": {"$ref": "urn:keir:schema:dcm:3#/$defs/id"},
+      "additionalProperties": {
+        "oneOf": [
+          {"$ref": "urn:keir:schema:dcm:3#/$defs/entrypoint"},
+          {"$ref": "#/$defs/evaluation"}
+        ]
+      }
+    },
     "hostKey": {"$ref": "urn:keir:schema:dcm:3#/properties/hostKey"}
+  },
+  "$defs": {
+    "evaluation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input", "output", "trigger", "consumer", "placement", "event"],
+      "properties": {
+        "input": {"$ref": "urn:keir:schema:dcm:3#/$defs/reference"},
+        "output": {"$ref": "urn:keir:schema:dcm:3#/$defs/reference"},
+        "trigger": {"const": "REQUEST"},
+        "placement": {"const": "ON_READ"},
+        "effectGrant": {"const": 0, "default": 0},
+        "capabilityPolicy": {"$ref": "urn:keir:schema:dcm:3#/$defs/policy"},
+        "event": {"$ref": "urn:keir:schema:dcm:3#/$defs/entrypoint/properties/event"},
+        "consumer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "version", "kind"],
+          "properties": {
+            "id": {"$ref": "urn:keir:schema:dcm:3#/$defs/id"},
+            "version": {"$ref": "urn:keir:schema:dcm:3#/$defs/text"},
+            "kind": {"const": "EVALUATION"}
+          }
+        }
+      }
+    }
   }
 }

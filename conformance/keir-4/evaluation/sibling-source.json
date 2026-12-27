@@ -1,0 +1,11 @@
+{
+  "language": "keir/3",
+  "domain": {"id": "example.review", "version": "1", "fingerprint": "sha256:1f9fb8a689e997896304db017f06c8490ebe1009d7bf8108e8bf437425c9afd0"},
+  "entrypoint": "Changed",
+  "name": "skip-review-write",
+  "steps": [
+    {"id": "skip", "let": {"literal": false}},
+    {"id": "write", "call": "review.set", "when": "skip", "args": {"id": {"cel": "input.id"}}}
+  ],
+  "return": {"record": {"show": {"literal": false}}}
+}

@@ -7,7 +7,7 @@
 
 The compiler checks a [Keir source document](language.md) against a trusted [domain capability model (DCM)](domain-model.md). It emits one canonical artifact that Java and Node can execute.
 
-Compiler identity, document formats and package versions are independent. The current compiler, `keir-compiler-java/0.5.0`, ships with Core 0.5.0 to 0.5.2. It accepts two source and model pairs:
+Compiler identity, document formats and package versions are independent. Core 0.5.0 to 0.5.2 ship producer `keir-compiler-java/0.5.0`. The current source compiler retains it for models without evaluation. It accepts two source and model pairs:
 
 | Source | DCM | Artifact | Scenario | Descriptor recipe | Use |
 | --- | --- | --- | --- | --- | --- |
@@ -20,12 +20,13 @@ The current runtimes run both pairs. They also run approved artifacts from earli
 
 | Artifact | Bound model | Producer | Descriptor recipe |
 | --- | --- | --- | --- |
-| `keir-artifact/4` | `keir-dcm/4` | `keir-compiler-java/0.5.0` | `keir-record-descriptors/3` |
+| `keir-artifact/4` | `keir-dcm/4` without evaluation | `keir-compiler-java/0.5.0` | `keir-record-descriptors/3` |
+| `keir-artifact/4` | `keir-dcm/4` with evaluation | `keir-compiler-java/0.6.0` | `keir-record-descriptors/3` |
 | `keir-artifact/4` | `keir-dcm/3` | `keir-compiler-java/0.5.0` | `keir-record-descriptors/2` |
 | `keir-artifact/3` | `keir-dcm/3` | `keir-compiler-java/0.3.0`, `0.3.1` or `0.4.0` | `keir-record-descriptors/2` |
 | `keir-artifact/2` | `keir-dcm/2` | `keir-compiler-java/0.2.0` | `keir-record-descriptors/2` |
 
-Every other combination is rejected, including mixed rows and producers that aren't listed. Match full identities, never semver ordering. Only producers 0.4.0 and 0.5.0 allow values from conditional calls. Only model `/4` allows numbers.
+Every other combination is rejected, including mixed rows and producers that aren't listed. A `/4` model declaring any evaluation entrypoint requires producer `0.6.0` on every artifact bound to it, including artifacts targeting non-evaluation siblings. All other models retain their exact existing producer tuples and bytes. Match full identities, never semver ordering. Only producers 0.4.0, 0.5.0 and 0.6.0 allow values from conditional calls. Only model `/4` allows numbers.
 
 Upgrading the runtime doesn't recompile, approve or deactivate anything. An existing artifact keeps its exact model, bytes and approval. New or edited source compiles to new bytes that need their own approval. Relabeling old bytes grants nothing.
 
@@ -81,7 +82,7 @@ Artifact `/3` and development `/4` keep the envelope `{format,compiler,environme
 | Binding step | `{op:"BIND",id,value,resultType}`, where `value` is the lowered binding. |
 | Call step | `{op:"CALL",id,capability,version,args,resultType,when?,onError?}`. Arguments contain only source-supplied parameters. `when` names the earlier Boolean BIND. `onError` maps declared codes to lowered return records. |
 | Return record | `{type,fields}`, where `type` is the entrypoint's output type and `fields` maps required and supplied optional output fields to lowered bindings. Omitted optional fields remain absent. This shape is used for both the root return and each handler. |
-| Checked expression | `{checked,variables,resultType}`. `checked` contains standard base64 of the protobuf `CheckedExpr`. For producers 0.4.0 and 0.5.0, `variables` is the complete prior declaration/type environment, including unused guarded CALL results. Earlier producers include only definitely available names and omit guarded results. A declaration is not permission to read its value. |
+| Checked expression | `{checked,variables,resultType}`. `checked` contains standard base64 of the protobuf `CheckedExpr`. For producers 0.4.0, 0.5.0 and 0.6.0, `variables` is the complete prior declaration/type environment, including unused guarded CALL results. Earlier producers include only definitely available names and omit guarded results. A declaration is not permission to read its value. |
 
 Assign expression IDs `e0`, `e1` and so on while visiting steps in source order. Visit call arguments by name, handler codes by code and handler fields by name, all in ASCII order. Visit root return fields last, also in ASCII order. A literal consumes no expression ID. Omitted optional arguments remain absent from `args`. The runtimes recompute availability and check the expression IDs and metadata during [preparation](host-model-binding.md#prepare-an-artifact), including same-expression optional presence proofs, exact list element types and timestamp operations. See the [Keir 2 checked forms](workflow-expressions.md#checked-expressions-and-descriptor-identity).
 

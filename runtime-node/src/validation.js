@@ -132,6 +132,7 @@ export function validateModel(dcm, p) {
   }
   const entries = keys(dcm.entrypoints, p + '/entrypoints', 4); requireThat(entries.length > 0, p);
   const policies = Object.create(null), effectGrants = Object.create(null);
+  let hasEvaluation = false;
   for (const id of entries) {
     named(id, p, true);
     const entry = dcm.entrypoints[id];
@@ -144,6 +145,8 @@ export function validateModel(dcm, p) {
     shape(entry.consumer, ['id', 'version', 'kind'], p);
     named(entry.consumer.id, p, true); text(entry.consumer.version, p, true);
     const decision = entry.consumer.kind === 'DECISION';
+    const evaluation = entry.consumer.kind === 'EVALUATION';
+    const readOnly = decision || evaluation;
     if (decision) {
       requireThat(['keir-dcm/3', 'keir-dcm/4'].includes(dcm.format) && entry.trigger === 'REQUEST' && entry.placement === 'BEFORE_COMMIT', p);
       const field = dcm.types[entry.output].fields.decision;
@@ -152,14 +155,17 @@ export function validateModel(dcm, p) {
         type.values.includes('ALLOW') && type.values.includes('DENY'), p);
       requireThat(Object.values(dcm.types[entry.output].fields)
         .every(declaration => scalar(fieldType(declaration))), p);
+    } else if (evaluation) {
+      requireThat(dcm.format === 'keir-dcm/4' && entry.trigger === 'REQUEST' && entry.placement === 'ON_READ', p);
+      hasEvaluation = true;
     } else {
       requireThat(entry.trigger === 'EVENT' && entry.placement === 'AFTER_COMMIT' && entry.consumer.kind === 'EVENT_REPORT', p);
     }
-    if (Object.hasOwn(entry, 'effectGrant')) integer(entry.effectGrant, decision ? 0 : 1, p, 0);
-    effectGrants[id] = entry.effectGrant ?? (decision ? 0 : 1);
+    if (Object.hasOwn(entry, 'effectGrant')) integer(entry.effectGrant, readOnly ? 0 : 1, p, 0);
+    effectGrants[id] = entry.effectGrant ?? (readOnly ? 0 : 1);
     policies[id] = narrowPolicy(dcm, entry.capabilityPolicy, Object.fromEntries(Object.keys(dcm.capabilities).map(cap => [cap, LIMITS.calls])), p);
   }
-  return { scalar, valueType, policies, effectGrants };
+  return { scalar, valueType, policies, effectGrants, hasEvaluation };
 }
 
 function checkValue(dcm, typeName, value, path, numbers) {
@@ -217,7 +223,8 @@ export function validateEnvelope(artifact, bound) {
   requireThat(['keir-artifact/2', 'keir-artifact/3', 'keir-artifact/4'].includes(artifact.format), '/artifact/format');
   const legacy = artifact.format === 'keir-artifact/2';
   const modern = artifact.format === 'keir-artifact/4';
-  requireThat(modern ? artifact.compiler === 'keir-compiler-java/0.5.0' : legacy ? artifact.compiler === 'keir-compiler-java/0.2.0' : ['keir-compiler-java/0.3.0', 'keir-compiler-java/0.3.1', 'keir-compiler-java/0.4.0'].includes(artifact.compiler), '/artifact/compiler', 'PIN_MISMATCH');
+  const modernProducer = bound.model.hasEvaluation ? 'keir-compiler-java/0.6.0' : 'keir-compiler-java/0.5.0';
+  requireThat(modern ? artifact.compiler === modernProducer : legacy ? artifact.compiler === 'keir-compiler-java/0.2.0' : ['keir-compiler-java/0.3.0', 'keir-compiler-java/0.3.1', 'keir-compiler-java/0.4.0'].includes(artifact.compiler), '/artifact/compiler', 'PIN_MISMATCH');
   requireThat(modern ? ['keir-dcm/3', 'keir-dcm/4'].includes(bound.dcm.format) : bound.dcm.format === (legacy ? 'keir-dcm/2' : 'keir-dcm/3'), '/artifact/modelRef', 'PIN_MISMATCH');
   if (modern) requireThat(artifact.modelRef.descriptorRecipe === bound.modelRef.descriptorRecipe, '/artifact/modelRef', 'PIN_MISMATCH');
   requireThat(canonicalBytes(artifact.modelRef).equals(canonicalBytes(bound.modelRef)), '/artifact/modelRef');
@@ -232,7 +239,7 @@ export function validatePlan(artifact, { dcm, model }) {
   requireThat(Array.isArray(artifact.steps) && artifact.steps.length > 0 && artifact.steps.length <= LIMITS.steps, '/artifact/steps', 'BUDGET_EXCEEDED');
   const expressionNames = keys(artifact.expressions, '/artifact/expressions', LIMITS.totalAstNodes);
   const variables = Object.fromEntries([['input', entrypoint.input]]);
-  const guardedResultDataflow = ['keir-compiler-java/0.4.0', 'keir-compiler-java/0.5.0'].includes(artifact.compiler);
+  const guardedResultDataflow = ['keir-compiler-java/0.4.0', 'keir-compiler-java/0.5.0', 'keir-compiler-java/0.6.0'].includes(artifact.compiler);
   const guardedResults = Object.create(null);
   const contexts = new Map();
   let nextExpression = 0, callCount = 0, writeCount = 0;

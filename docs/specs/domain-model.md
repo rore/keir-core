@@ -95,14 +95,16 @@ The native key label is separate from the business type namespace, even when the
 | Field | Meaning |
 | --- | --- |
 | `input`, `output` | Required record type names. The first defines the business data made available as `input`. The second defines the root return and any handler result. |
-| `trigger`, `placement` | Required. `EVENT`/`AFTER_COMMIT` reports after the native operation commits. `REQUEST`/`BEFORE_COMMIT` evaluates permission before a proposed native operation. |
-| `consumer` | Required. Exactly `{id, version, kind}` with a [consumer ID](#identifiers) and nonempty version string. Kind is `EVENT_REPORT` for EVENT/AFTER_COMMIT, or `DECISION` for REQUEST/BEFORE_COMMIT. No mixed combinations are valid. |
+| `trigger`, `placement` | Required. `EVENT`/`AFTER_COMMIT` reports after commit. `REQUEST`/`BEFORE_COMMIT` evaluates permission before an operation. In `/4` only, `REQUEST`/`ON_READ` evaluates authorized input for a read. |
+| `consumer` | Required. Exactly `{id, version, kind}` with a [consumer ID](#identifiers) and nonempty version string. Kind is `EVENT_REPORT` for EVENT/AFTER_COMMIT, `DECISION` for REQUEST/BEFORE_COMMIT, or `EVALUATION` for REQUEST/ON_READ in `/4`. No mixed combinations are valid. |
 | `event` | Required for both lifecycles. Exactly `{idType, sourceType}`, resolving to declared nominal String types. The host supplies corresponding `{id,source}` invocation values outside source-visible input. For REQUEST these identify the operation attempt and host-defined scope, not a committed event or an existing output entity. |
 | `capabilityPolicy`, `effectGrant` | Optional [call and write limits](#call-and-write-policy). |
 
 EVENT/AFTER_COMMIT/EVENT_REPORT semantics are unchanged: an extension's result cannot veto or roll back the operation that fired the event. The host owns the relation between event provenance, projected business data, and returned native entities. For example, a task ID carried as input and a task ID carried as event source have the same nominal type in the sample model. The host decides whether they identify the same task for that hook.
 
 A DECISION output is a host-named closed record with required `decision` referring to a named enum with exactly two distinct values, `ALLOW` and `DENY`, in either order. Reordering still changes the model digest. Additional host-declared bounded scalar fields may be required or optional, such as `message:String`. There is no built-in business decision type. Only `decision` controls continuation; a message is plain data, not markup or native authority.
+
+An EVALUATION output is an ordinary closed model record with no reserved decision field. It is not operation permission or evidence of a committed effect.
 
 The host consumes only a fully validated COMPLETED decision with empty effects. DENY blocks the native attempt. ALLOW permits fresh native authorization, selection, consistency and deadline checks before the host commits through its existing path. Handled business rejection, failure, uncertainty, malformed output, expiry or cancellation block continuation. Verified absence of an active binding may follow the ordinary native path; a selected but unavailable or incompatible binding must block. See [decision consumption and host obligations](pre-operation-decisions.md#consumption-and-failure-policy) for the complete failure and consistency boundary.
 
@@ -118,7 +120,7 @@ The default capability selection is the published catalog. The hard ceilings are
 
 All IDs must exist in the catalog. Lists contain unique IDs. Each list or quota map has at most eight entries. An absent policy or `{}` leaves the catalog limits in place. Quotas count possible calls at compilation and preparation and reached calls during execution. They do not increase aggregate limits.
 
-`effectGrant` is the number of allowed possible writes. EVENT defaults to 1 and accepts 0 or 1; an event hook with grant 0 can run read-only extensions. DECISION defaults to 0, accepts explicit 0 and rejects 1. Its lifecycle prohibits every potential WRITE, including one behind a false or mutually exclusive guard. Compiler and model binding validate the decision shape and grant; preparation independently rejects such a WRITE with `ENTRY_GRANT_DENIED` before dispatch, and dispatch retains the zero-write check. The catalog may still contain WRITEs for other entrypoints. A second possible write exceeds the global hard ceiling. These restrictions do not grant native permission or sandbox host adapter code.
+`effectGrant` is the number of allowed possible writes. EVENT defaults to 1 and accepts 0 or 1. DECISION and EVALUATION default to 0, accept explicit 0 and reject 1. They prohibit every potential WRITE, including one behind a false or mutually exclusive guard. The compiler and preparation reject such a WRITE with `ENTRY_GRANT_DENIED`, and dispatch enforces the ceiling independently. The catalog may still contain WRITEs for other entrypoints. A second possible write exceeds the global hard ceiling. These restrictions do not grant native permission or sandbox host adapter code.
 
 ## Complete example
 

@@ -1,0 +1,20 @@
+{
+  "cases": [
+    {"id": "visible", "reply": {"kind": "SUCCESS", "value": {"show": true}}, "calls": 1,
+     "classification": "COMPLETED", "result": {"show": true}},
+    {"id": "hidden", "reply": {"kind": "SUCCESS", "value": {"show": false}}, "calls": 1,
+     "classification": "COMPLETED", "result": {"show": false}},
+    {"id": "denied", "reply": {"kind": "BUSINESS_REJECTION", "code": "ACCESS_DENIED"}, "calls": 1,
+     "classification": "BUSINESS_REJECTION", "error": {"code": "ACCESS_DENIED", "path": "/steps/0"}},
+    {"id": "malformed-result", "reply": {"kind": "SUCCESS", "value": {"show": false, "extra": true}}, "calls": 1,
+     "classification": "FAILED", "error": {"code": "ADAPTER_INVALID", "path": "/steps/0"}},
+    {"id": "missing-actor", "calls": 0,
+     "classification": "FAILED", "error": {"code": "HOST_BINDING_INVALID", "path": "/hostBindings"}},
+    {"id": "invalid-event-source", "calls": 0,
+     "classification": "FAILED", "error": {"code": "HOST_CONTEXT_INVALID", "path": ""}},
+    {"id": "invalid-input", "calls": 0,
+     "classification": "FAILED", "error": {"code": "INPUT_INVALID", "path": "/input"}},
+    {"id": "expired", "calls": 0,
+     "classification": "LIMIT_EXCEEDED", "error": {"code": "BUDGET_EXCEEDED", "path": ""}}
+  ]
+}

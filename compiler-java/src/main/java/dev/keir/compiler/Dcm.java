@@ -232,6 +232,9 @@ final class Dcm {
             text(consumer.get("version"),child(child(path,"consumer"),"version"));
             boolean decision = "REQUEST".equals(ep.get("trigger"))
                     && "BEFORE_COMMIT".equals(ep.get("placement")) && "DECISION".equals(consumer.get("kind"));
+            boolean evaluation = numeric && "REQUEST".equals(ep.get("trigger"))
+                    && "ON_READ".equals(ep.get("placement")) && "EVALUATION".equals(consumer.get("kind"));
+            boolean readOnly = decision || evaluation;
             if (decision) {
                 var result = types.get(output);
                 String decisionName = result.fields.get("decision");
@@ -241,16 +244,16 @@ final class Dcm {
                         || !decisionType.values.containsAll(List.of("ALLOW","DENY"))) throw invalid(child(path,"output"));
                 if (result.fields.values().stream().anyMatch(type -> !scalarType(types,type,numeric)))
                     throw invalid(child(path,"output"));
-            } else {
+            } else if (!evaluation) {
                 if (!"EVENT".equals(ep.get("trigger"))) throw invalid(child(path,"trigger"));
                 if (!"AFTER_COMMIT".equals(ep.get("placement"))) throw invalid(child(path,"placement"));
                 if (!"EVENT_REPORT".equals(consumer.get("kind"))) throw invalid(child(child(path,"consumer"),"kind"));
             }
             String gp = child(path,"effectGrant");
-            Object n = ep.getOrDefault("effectGrant", decision ? 0L : 1L);
+            Object n = ep.getOrDefault("effectGrant", readOnly ? 0L : 1L);
             if (!(n instanceof Byte || n instanceof Short || n instanceof Integer || n instanceof Long || n instanceof BigInteger)) throw invalid(gp);
             var count = new BigInteger(n.toString());
-            if (count.signum() < 0 || count.compareTo(decision ? BigInteger.ZERO : BigInteger.ONE) > 0) throw invalid(gp);
+            if (count.signum() < 0 || count.compareTo(readOnly ? BigInteger.ZERO : BigInteger.ONE) > 0) throw invalid(gp);
             var event = shape(ep.get("event"),child(path,"event"),"idType","sourceType");
             for (String field : List.of("idType","sourceType")) {
                 String type = metadataText(event.get(field),child(child(path,"event"),field));
@@ -267,6 +270,9 @@ final class Dcm {
     Map<String,Type> types() { return types; }
     Map<String,Capability> capabilities() { return capabilities; }
     Map<String,Entrypoint> entrypoints() { return entrypoints; }
+    boolean hasEvaluation() {
+        return entrypoints.values().stream().anyMatch(entry -> "EVALUATION".equals(entry.consumer().get("kind")));
+    }
     Type type(String name) {
         return BUILTIN_TYPES.contains(name) || numeric(name) ? new Type("builtin",name,List.of()) : types.get(name);
     }

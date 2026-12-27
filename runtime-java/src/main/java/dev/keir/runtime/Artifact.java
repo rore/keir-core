@@ -19,7 +19,7 @@ final class Artifact {
     private Artifact() {}
 
     static boolean guardedResultDataflow(Map<String,Object> artifact) {
-        return Set.of("keir-compiler-java/0.4.0","keir-compiler-java/0.5.0").contains(artifact.get("compiler"));
+        return Set.of("keir-compiler-java/0.4.0","keir-compiler-java/0.5.0","keir-compiler-java/0.6.0").contains(artifact.get("compiler"));
     }
 
     record Plan(Map<String,Object> document, Map<String,Object> dcm, Map<String,Object> entrypoint,
@@ -156,13 +156,15 @@ final class Artifact {
             exact(entry.get("consumer"),p,"id","version","kind"); Map<String,Object> consumer = map(entry.get("consumer"),p);
             named(consumer.get("id"),p,true); text(consumer.get("version"),p,true,256);
             boolean decision="DECISION".equals(consumer.get("kind"));
-            require(decision ? Set.of("keir-dcm/3","keir-dcm/4").contains(dcm.get("format")) : "EVENT_REPORT".equals(consumer.get("kind")),path+"/consumer/kind","DCM_INVALID");
-            require((decision?"REQUEST":"EVENT").equals(entry.get("trigger")),path+"/trigger","DCM_INVALID");
-            require((decision?"BEFORE_COMMIT":"AFTER_COMMIT").equals(entry.get("placement")),path+"/placement","DCM_INVALID");
-            try { if (entry.containsKey("effectGrant")) number(entry.get("effectGrant"),0,1,path+"/effectGrant"); }
+            boolean evaluation="EVALUATION".equals(consumer.get("kind"));
+            require(decision ? Set.of("keir-dcm/3","keir-dcm/4").contains(dcm.get("format"))
+                    : evaluation ? numeric(dcm) : "EVENT_REPORT".equals(consumer.get("kind")),path+"/consumer/kind","DCM_INVALID");
+            require((decision || evaluation ? "REQUEST" : "EVENT").equals(entry.get("trigger")),path+"/trigger","DCM_INVALID");
+            String placement=decision ? "BEFORE_COMMIT" : evaluation ? "ON_READ" : "AFTER_COMMIT";
+            require(placement.equals(entry.get("placement")),path+"/placement","DCM_INVALID");
+            try { if (entry.containsKey("effectGrant")) number(entry.get("effectGrant"),0,decision || evaluation ? 0 : 1,path+"/effectGrant"); }
             catch (RuntimeFault failure) { throw new RuntimeFault("DCM_INVALID",path+"/effectGrant"); }
             if (decision) {
-                require(!entry.containsKey("effectGrant") || number(entry.get("effectGrant"),0,1,path+"/effectGrant")==0,path+"/effectGrant","DCM_INVALID");
                 Map<String,Object> output=map(definition(dcm,(String)entry.get("output")).get("fields"),path+"/output");
                 Object declaration=output.get("decision");
                 require(declaration instanceof String && "enum".equals(definition(dcm,(String)declaration).get("kind")),path+"/output","DCM_INVALID");
@@ -263,7 +265,11 @@ final class Artifact {
         require(Profile.ENVIRONMENT.equals(artifact.get("environment")),"/artifact/environment","PIN_MISMATCH");
         require(Set.of("keir-artifact/2","keir-artifact/3","keir-artifact/4").contains(artifact.get("format")),"/artifact/format");
         boolean modern="keir-artifact/4".equals(artifact.get("format")), current="keir-artifact/3".equals(artifact.get("format"));
-        require(modern ? "keir-compiler-java/0.5.0".equals(artifact.get("compiler")) : current
+        boolean evaluation = map(dcm.get("entrypoints"),MODEL).values().stream()
+                .map(entry -> map(entry,MODEL))
+                .anyMatch(entry -> "EVALUATION".equals(map(entry.get("consumer"),MODEL).get("kind")));
+        String modernProducer = evaluation ? "keir-compiler-java/0.6.0" : "keir-compiler-java/0.5.0";
+        require(modern ? modernProducer.equals(artifact.get("compiler")) : current
                 ? Set.of("keir-compiler-java/0.3.0", "keir-compiler-java/0.3.1", "keir-compiler-java/0.4.0").contains(artifact.get("compiler"))
                 : "keir-compiler-java/0.2.0".equals(artifact.get("compiler")),"/artifact/compiler","PIN_MISMATCH");
         require(modern ? Set.of("keir-dcm/3","keir-dcm/4").contains(dcm.get("format"))
