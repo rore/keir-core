@@ -26,11 +26,13 @@ function choiceTestBefore(source, end, expected) {
   if (from !== undefined && matchesChoiceTest(text, expected)) return { from, to: question, text };
 }
 
-function requireOrderedChoices(tree, path) {
+function requireOrderedChoices(tree, path, scope) {
+  const namedChoice = node => node?.name && resolve(node, scope).if;
   // Visibility may wrap the ordered choices with an empty result when hidden.
-  let choice = tree.no?.value === '' && tree.yes?.if ? tree.yes : tree;
+  let choice = tree.no?.value === '' && (tree.yes?.if || namedChoice(tree.yes)) ? tree.yes : tree;
   while (choice.if) {
-    need(!choice.yes.if, path, 'ordered choices: first ? "a" : second ? "b" : "c"');
+    need(!choice.yes.if && !namedChoice(choice.yes) && !namedChoice(choice.no),
+      path, 'ordered choices in one expression: first ? "a" : second ? "b" : "c"');
     choice = choice.no;
   }
 }
@@ -101,7 +103,7 @@ export function alteredEvaluationPrograms(programs, entries, semantics, names) {
       if (!binding.cel) return;
       const parts = [], ends = [];
       const tree = parse(binding.cel, parts, ends);
-      requireOrderedChoices(tree, path);
+      requireOrderedChoices(tree, path, scope);
       dependencies(tree);
       for (const { from, to, neutral, node } of parts)
         add(flat(words.describe(resolve(node, scope))), copy => put(copy, changedExpression(binding, from, to, neutral)));

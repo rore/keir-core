@@ -88,10 +88,15 @@ const provider = {
       negated: 'first ? "first" : !second ? "other" : "second"',
       'nested-first': '!input.first ? (input.second ? "second" : "other") : "first"',
       'nested-branch': 'first ? (third ? "third" : "first") : second ? "second" : "other"',
+      'split-yes': '!first ? inner : "first"',
+      'split-no': 'first ? "first" : inner',
+      'named-chain': 'inner',
     };
     const selection = selections[currentUserMessage.replace(/-no-overlap$/, '')]
       ?? (inline ? 'input.first == true ? ("first") : (!(!input.second) ? "second" : "other")'
         : 'first ? "first" : second ? "second" : ' + (four ? 'third ? "third" : "other"' : '"other"'));
+    const inner = currentUserMessage.startsWith('split-') ? 'second ? "second" : "other"'
+      : currentUserMessage.startsWith('named-chain') ? 'first ? "first" : second ? "second" : "other"' : null;
     // The four-section case covers the last pair. Omitting "Both" leaves
     // only the first pair untested, which the old check silently accepted.
     const examples = four ? [...suite,
@@ -106,7 +111,8 @@ const provider = {
     return { ...text(''), calls: [{ id: 'prepare', name: 'prepare_candidate', arguments: { candidate: {
       base, snapshot, view: four ? { ...view, sections: [...sections.slice(0, 2), { id: 'third', label: 'Third' }, sections[2]] } : view,
       agreement: { outcomes: ['Show each matching item once.'], exclusions: [] },
-      programs: [{ model: model.digest, entrypoint, domain, name: 'classify', steps,
+      programs: [{ model: model.digest, entrypoint, domain, name: 'classify',
+        steps: inner ? [...steps, { id: 'inner', let: { cel: inner } }] : steps,
         return: [{ name: 'visible', value: { cel: 'show' } }, { name: 'section', value: { cel: `show ? (${selection}) : ""` } }] }],
       cases: [{ id: 'Classification', initial: {}, actions }],
     } } }] };
@@ -148,7 +154,8 @@ async function command(action, text) {
   catch (error) { state = await authoring.read(session); throw error; }
 }
 for (const text of ['incomplete', 'reverse', 'no-overlap', 'inline-no-overlap', 'four-no-overlap',
-  'negated-no-overlap', 'nested-first-no-overlap', 'nested-branch-no-overlap']) {
+  'negated-no-overlap', 'nested-first-no-overlap', 'nested-branch-no-overlap', 'split-yes-no-overlap', 'split-no-no-overlap',
+  'named-chain-no-overlap']) {
   await command('send', text).catch(error => { assert.ok(error.code); });
   assert.equal(state.proposal, undefined);
 }
@@ -156,6 +163,8 @@ missingInvocation = true;
 await command('send', 'classify').catch(error => { assert.ok(error.code); });
 assert.equal(state.proposal, undefined);
 missingInvocation = false;
+await command('send', 'named-chain');
+assert.equal(state.proposal.source.view.sections.length, 3);
 await command('send', 'negated');
 assert.equal(state.proposal.source.view.sections.length, 3);
 await command('send', 'four');

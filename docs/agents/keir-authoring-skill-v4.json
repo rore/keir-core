@@ -4,8 +4,8 @@
   "retained": "sha256:31eb1773c3aeda291d7c7fa06eccb13336886fafc8edda3f3425b5c1ed831d7d",
   "instructions": {
     "entry": "docs/agents/keir-evaluation.md",
-    "bytes": 1461,
-    "sha256": "77bd95220faffdabe4e722c1b476bf20b1f027e69dfc7d4119a3a3ff8a32ff28"
+    "bytes": 1492,
+    "sha256": "d910cea3e7a5f86624e08831a44fcd918b58eccfb34c6e262dd370594c6a6ca4"
   },
   "tools": {
     "entry": "authoring/evaluation-packet.mjs",
@@ -14,8 +14,8 @@
   },
   "review": {
     "entry": "authoring/review-evaluation.mjs",
-    "bytes": 9218,
-    "sha256": "4ee14154be9216dd6807b0591eda80a120e92f6b1f62f26a86c8869286382ce2"
+    "bytes": 9407,
+    "sha256": "027eae8c278c8e7ddd92636406435d77b74836571d6382d7e10693e7c7132470"
   },
   "profile": {
     "language": "keir/3",
