@@ -10,9 +10,10 @@
 4. Consumers pin the release, asset name and SHA-256 digest. Daymark can keep a verified copy for offline setup. Run the consumer's checks when it adopts the release, and verify a reference host before claiming that it supports the release.
 5. When an authorized release also updates the running Daymark demo, [verify the rollout](#verify-the-daymark-rollout). An isolated consumer install does not update that demo.
 
-## Release only the authoring SDK
+<a id="release-only-the-authoring-sdk"></a>
+## Release the authoring SDK separately
 
-When only `@keir/authoring` changes, publish a separate `authoring-sdk-v<version>` GitHub release with the SDK tarball and its `SHA256SUMS`. Keep the existing Core tag and assets intact. State the exact compatible Core release in the SDK release notes.
+Publish `@keir/authoring` under `authoring-sdk-v<version>` with its own tarball and `SHA256SUMS`, even when Core also changes. Keep Core as GitHub's latest release. Link the compatible releases from both sets of notes and update the [installation table](installation.md#choose-a-release). Preserve existing tags, downloads and checksums. Core 0.5.2 includes the original SDK archive for pinned installs.
 
 Use the verified Core release's compiler, batch launcher, notices and matching runtime. Build Studio and the packet with `authoring-sdk/build.mjs` and pack the SDK. Before publishing, compare the tarball's source files to the tagged source, verify the embedded inputs against the prior release, and smoke-test the installed SDK with the matching runtime. Verify both the draft download and a fresh download after publication against the staged checksum.
 
