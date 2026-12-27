@@ -148,7 +148,7 @@ jobs:
           import hashlib, json, os, sys
           from pathlib import Path
           sys.path.insert(0, 'scripts')
-           from release_profile import authoring_asset, evaluation_compiler_version
+          from release_profile import authoring_asset, evaluation_compiler_version
           root = Path(os.environ['QUALIFICATION_ROOT'])
           assets = root / 'candidate'
           version = os.environ['PACKAGE_VERSION']
@@ -159,10 +159,10 @@ jobs:
           assert {path.name for path in assets.iterdir()} == expected
           assert all(path.is_file() and not path.is_symlink() for path in assets.iterdir())
           assert sum(path.stat().st_size for path in assets.iterdir()) <= 64 * 1024 * 1024
-           outcomes = 132 if evaluation_compiler_version(version) else 130
-           assert f'matched {outcomes} complete outcomes per runtime.' in (root / 'logs/packages.log').read_text(encoding='utf-8')
+          outcomes = 132 if evaluation_compiler_version(version) else 130
+          assert f'matched {outcomes} complete outcomes per runtime.' in (root / 'logs/packages.log').read_text(encoding='utf-8')
           report = {'revision': os.environ['PACKAGE_REVISION'], 'workflowRevision': os.environ['GITHUB_SHA'], 'version': version, 'published': False,
-                     'seconds': int(os.environ['PACKAGE_SECONDS']), 'outcomesPerRuntime': outcomes,
+                    'seconds': int(os.environ['PACKAGE_SECONDS']), 'outcomesPerRuntime': outcomes,
                     'assets': [{'name': path.name, 'bytes': path.stat().st_size, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
                                for path in sorted(assets.iterdir())]}
           (root / 'logs/packages.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
