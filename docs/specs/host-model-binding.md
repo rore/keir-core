@@ -110,9 +110,11 @@ Implementations can call local code or remote services. The host owns service ro
 
 A REQUEST/BEFORE_COMMIT/DECISION hook uses these same methods and context fields. Its `event.id` identifies an operation attempt and `event.source` its host-defined scope, without claiming a prior commit. Its plan has no possible writes; binding still requires registrations for the full catalog. No-call plans legitimately need no protected actor binding, so the host must authenticate and authorize native continuation independently.
 
-A `/4` REQUEST/ON_READ/EVALUATION hook also uses these methods. Use a fresh per-item `event.id`, the authorized record identity as `event.source` and an opaque host `requestKey`. The host owns access to the input and disclosure of the output. Binding still covers the full catalog, while this prepared handle admits only bounded reads and no writes. It does not authorize a native operation.
-
 The host distinguishes authoritative absence from a selected artifact that is unavailable or incompatible. Absence takes the ordinary native path; unavailable selection blocks. Only a valid completed ALLOW with empty effects is eligible to continue. Recheck approval, selection, permissions, proposed input and read facts at native commit. Reserve part of the enclosing deadline for those checks and commit, and discard late results after cancellation. See the [walkthrough](../quickstart.md#try-a-pre-operation-decision) and [complete decision obligations](pre-operation-decisions.md#host-invocation-and-consistency-obligations).
+
+## Read-only evaluation
+
+A `/4` REQUEST/ON_READ/EVALUATION hook uses these same methods. Use a fresh per-item `event.id`, the authorized record identity as `event.source` and an opaque host `requestKey`. Binding covers the full catalog; the prepared evaluation admits only bounded reads and no writes. The host authorizes access to the input and disclosure of the output, even when the program makes no calls. Use only a validated, on-time COMPLETED result with empty effects. A failed, rejected, expired or cancelled invocation supplies no usable evaluation.
 
 ## Exact reference artifact
 
