@@ -35,7 +35,7 @@
 
 **Approvals:** Not required at this risk level.
 
-**State:** Blocked or returned to planning
+**State:** Ready for review
 <!-- agent-workflow:end -->
 
 The [saved-review record](saved-personal-review.md#local-demo-and-live-acceptance) owns the live Daymark gate and the three evaluation regressions. This record owns the decision rule and capability descriptions shared across hosts.
@@ -50,4 +50,4 @@ The installed SDK evaluation smoke passed both enum polarities, unchanged exact 
 
 [Daymark `2ca469a`](https://github.com/rore/keir-demo-app/commit/2ca469a9d67a0ff0f23b1d4ded07da7dfbd4be2f) passed a clean install, installed archive verification, the build, 43 focused Node checks and 12 browser checks. The inventory fixture was skipped because its Java assets were not staged. Independent combined review and live qualification remain open.
 
-The independent result review reproduced an incomplete repair hint when a named section choice was returned only for open records. The hint named the tag combination but omitted the open-record condition. The checker correctly rejected the hidden witness. The correction carries the conditions for reaching named choices into the hint, keeping alternative uses separate. The focused rerun and result review remain open.
+The independent result review reproduced an incomplete repair hint when a named section choice was returned only for open records. The checker correctly rejected the hidden witness. The correction in `0b0011a` carries the conditions for reaching named choices into the hint, keeping alternative uses separate. The installed smoke passed the one append-only repair and the previous Live readback. Independent review cleared the delta. [Daymark `e36d61f`](https://github.com/rore/keir-demo-app/commit/e36d61fd0cd216f007d95bc047a8ac509141b129) passed the archive checks and two-account browser run and is now serving the usual demo. A verified backup is available and all 37 tables retained their rows. The bounded independent live sequence is pending.
