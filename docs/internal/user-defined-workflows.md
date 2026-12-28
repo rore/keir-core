@@ -58,6 +58,8 @@ Extend the reviewed view definition with fixed or dynamic groups, stable IDs, mi
 
 Compare final membership after limits. Explain filtered out versus below the cutoff. Show position 11 entering at 10 and the displaced row. Use a Super Productivity-shaped fixture for planned dates and accessible archives. Keep those distinct from Daymark due dates and completed tasks.
 
+**What should I do next?** In Daymark, author one list of open Personal tasks ordered by High, Normal, then Low priority. Within each priority, use the earliest due date first, with undated tasks last and stable ties. Show priority and due date on each row. Verify an overdue task, same-priority tasks whose titles would give the opposite order, a lower-priority task with an earlier date, an undated task, and a completed task excluded. Use the authorized due date, not completion time or a has-date flag. An incomplete scan must not claim a definitive next task.
+
 ## 4. Match text predictably
 
 **Demo:** Rank whole-word matches for renewal or proposal first in each section, ignoring case. Send proposal moves ahead of Buy supplies. Review proposals stays regular. Add contract without AI. Sign contract gains client rank. Add a second Ready task to prove the order change. Switch to substring matching and verify the plural now matches.
