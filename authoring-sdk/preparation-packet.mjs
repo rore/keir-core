@@ -4,6 +4,8 @@ import { join } from 'node:path';
 
 export const PACKET_PIN = 'sha256:31eb1773c3aeda291d7c7fa06eccb13336886fafc8edda3f3425b5c1ed831d7d';
 export const EVALUATION_PACKET_PIN = 'sha256:97e0d470b9d1367a490c17b983efb9be7f94eb3d4f2e069c6c78da38ae5ab964';
+export const CURRENT_EVALUATION_PACKET_PIN = 'sha256:bb55c6c3b1a51f0963c994f452532338c5d6f066b85cc82054906179f39751ef';
+export const CONVERSATION_GUIDE_PIN = 'sha256:032a386d3aac1bca45bef7cf10f0450be1c6aceef2fc8f85e231b2a4b3a6bdce';
 const profile = { language: 'keir/3', model: 'keir-dcm/4', producer: 'keir-compiler-java/0.5.0', bundle: 'keir-mini-app/1' };
 const evaluationProfile = { ...profile, producer: 'keir-compiler-java/0.6.0' };
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -18,17 +20,26 @@ const entries = {
   reviewBytes: 'authoring/review.mjs',
 };
 const evaluationEntries = {
+  evaluationManifest: 'docs/agents/keir-authoring-skill-v4.json',
   evaluationInstructions: 'docs/agents/keir-evaluation.md',
   evaluationTools: 'authoring/evaluation-packet.mjs',
   evaluationReview: 'authoring/review-evaluation.mjs',
 };
+const currentEvaluationEntries = {
+  currentEvaluationManifest: 'docs/agents/keir-authoring-skill-v6.json',
+  currentEvaluationInstructions: 'docs/agents/keir-evaluation-v6.md',
+  currentEvaluationReview: 'authoring/review-evaluation-v6.mjs',
+};
 const evaluationPackets = new WeakSet();
+const currentPackets = new WeakSet();
 export const declaresEvaluation = model => Object.values(model?.entrypoints ?? {}).some(hook => hook.consumer?.kind === 'EVALUATION');
 export const supportsEvaluation = packet => evaluationPackets.has(packet);
+export const isCurrentPreparation = packet => currentPackets.has(packet);
+export const isEvaluationPreparationPin = pin => pin === EVALUATION_PACKET_PIN || pin === CURRENT_EVALUATION_PACKET_PIN;
 
-async function readPacket(pathFor, evaluation) {
+async function readPacket(pathFor, { evaluation = false, current = false } = {}) {
   const read = async (key, entry) => {
-    const limit = key === 'manifestBytes' ? 4096 : 65536;
+    const limit = key === 'manifestBytes' || key.endsWith('Manifest') ? 4096 : 65536;
     const file = await open(pathFor(key, entry), 'r');
     try {
       const stat = await file.stat();
@@ -45,29 +56,49 @@ async function readPacket(pathFor, evaluation) {
     } finally { await file.close(); }
   };
   try {
-    const files = evaluation ? { ...entries, ...evaluationEntries, evaluationManifest: 'docs/agents/keir-authoring-skill-v4.json' } : entries;
+    const files = { ...entries, ...(evaluation && evaluationEntries),
+      ...(current && { conversationInstructions: 'docs/agents/keir-authoring-conversation-v1.md' }),
+      ...(current && evaluation && currentEvaluationEntries) };
     const bytes = await Promise.all(Object.entries(files).map(async ([key, entry]) => [key, await read(key, entry)]));
     return { ...Object.fromEntries(bytes), manifestDigest: PACKET_PIN };
   } catch { return null; }
 }
 
-export const readPreparationPacket = (directory, { evaluation = false } = {}) =>
-  directory ? readPacket((_, entry) => join(directory, entry), evaluation) : null;
-export const readPackagedPreparationPacket = ({ evaluation = false } = {}) =>
-  readPacket(key => new URL(`./dist/${key}`, import.meta.url), evaluation);
+export const readPreparationPacket = (directory, options) =>
+  directory ? readPacket((_, entry) => join(directory, entry), options) : null;
+export const readPackagedPreparationPacket = options =>
+  readPacket(key => new URL(`./dist/${key}`, import.meta.url), options);
+
+function currentTool(legacy, evaluation) {
+  return (...args) => {
+    const tool = legacy(...args), candidate = tool.parameters.properties.candidate.properties;
+    tool.description = 'Prepare a supported request with its material constraints, declared programs and independent examples. This does not save anything.';
+    if (!candidate) return tool;
+    candidate.agreement.properties.outcomes.items.description = 'One intended outcome in plain language.';
+    candidate.agreement.properties.exclusions.items.description = 'One exclusion or limit the person requested or accepted, in plain language.';
+    if (evaluation && args[1]?.some(declaresEvaluation)) {
+      candidate.programs.items.properties.steps.description =
+        'One to eight ordered steps. For a constant evaluation, bind a Boolean literal true and use it for a Boolean result.';
+    }
+    return tool;
+  };
+}
 
 // The trusted manifest digest is selected by the host, outside the packet.
 export async function loadPreparationPacket({
   manifestBytes, manifestDigest, skillBytes, referenceBytes, toolBytes, semanticsBytes, reviewBytes,
   evaluationManifest, evaluationInstructions, evaluationTools, evaluationReview,
-}) {
+  conversationInstructions, currentEvaluationManifest, currentEvaluationInstructions, currentEvaluationReview,
+}, { current = false } = {}) {
   try {
     if (!(manifestBytes instanceof Uint8Array) || manifestBytes.length > 4096 || digest(manifestBytes) !== manifestDigest) return null;
     const manifest = JSON.parse(utf8.decode(manifestBytes));
     if (manifest.edition !== 3 || manifest.protocol !== 'keir-authoring-preparation/1' || json(manifest.profile) !== json(profile)
         || !matches(skillBytes, manifest) || !matches(referenceBytes, manifest.reference) || !matches(toolBytes, manifest.tools)
         || !matches(semanticsBytes, manifest.semantics) || !matches(reviewBytes, manifest.review)) return null;
-    const instructions = `${utf8.decode(skillBytes)}\n\n${utf8.decode(referenceBytes)}`;
+    if (current && (!(conversationInstructions instanceof Uint8Array) || conversationInstructions.length > 65536
+        || digest(conversationInstructions) !== CONVERSATION_GUIDE_PIN)) return null;
+    const instructions = `${utf8.decode(current ? conversationInstructions : skillBytes)}\n\n${utf8.decode(referenceBytes)}`;
     const load = bytes => import(`data:text/javascript;base64,${Buffer.from(bytes).toString('base64')}`);
     const { correctsOnly, replacesOnly, prepareCandidateTool, readCandidate } = await load(toolBytes);
     const { compareSemantics, readHostSemantics, undescribedUse } = await load(semanticsBytes);
@@ -77,7 +108,12 @@ export async function loadPreparationPacket({
         || typeof alteredPrograms !== 'function' || typeof changedExamples !== 'function' || typeof replacesOnly !== 'function' || typeof reviewPrograms !== 'function' || typeof verifyExamples !== 'function') return null;
     const packet = { instructions, correctsOnly, replacesOnly, changedExamples, prepareCandidateTool, readCandidate, compareSemantics,
       readHostSemantics, undescribedUse, reviewPrograms, alteredPrograms, verifyExamples, manifestDigest };
-    if (evaluationManifest === undefined) return packet;
+    if (evaluationManifest === undefined) {
+      if (!current) return packet;
+      const guide = Object.freeze({ ...packet, prepareCandidateTool: currentTool(prepareCandidateTool, false) });
+      currentPackets.add(guide);
+      return guide;
+    }
     if (manifestDigest !== PACKET_PIN || !(evaluationManifest instanceof Uint8Array) || evaluationManifest.length > 4096
       || digest(evaluationManifest) !== EVALUATION_PACKET_PIN) return null;
     const evaluation = JSON.parse(utf8.decode(evaluationManifest));
@@ -86,13 +122,25 @@ export async function loadPreparationPacket({
       || !matches(evaluationInstructions, evaluation.instructions) || !matches(evaluationTools, evaluation.tools)
       || !matches(evaluationReview, evaluation.review)) return null;
     const { evaluationTool, evaluationCandidate, evaluationSemantics, validView } = await load(evaluationTools);
-    const review = await load(Buffer.concat([reviewBytes, Buffer.from('\n'), evaluationReview]));
-    const upgraded = Object.freeze({ ...packet, manifestDigest: EVALUATION_PACKET_PIN,
-      instructions: `${utf8.decode(evaluationInstructions)}\n\n${instructions}`,
-      prepareCandidateTool: evaluationTool(prepareCandidateTool), readCandidate: evaluationCandidate(readCandidate),
-      readHostSemantics: evaluationSemantics(readHostSemantics), validView, alteredPrograms: review.alteredEvaluationPrograms,
+    if (current) {
+      if (!(currentEvaluationManifest instanceof Uint8Array) || currentEvaluationManifest.length > 4096
+          || digest(currentEvaluationManifest) !== CURRENT_EVALUATION_PACKET_PIN) return null;
+      const newest = JSON.parse(utf8.decode(currentEvaluationManifest));
+      if (newest.edition !== 6 || newest.protocol !== manifest.protocol || newest.retained !== EVALUATION_PACKET_PIN
+          || json(newest.profile) !== json(evaluationProfile) || !matches(currentEvaluationInstructions, newest.instructions)
+          || !matches(currentEvaluationReview, newest.review)) return null;
+    }
+    const review = await load(Buffer.concat([reviewBytes, Buffer.from('\n'), evaluationReview,
+      ...(current ? [Buffer.from('\n'), currentEvaluationReview] : [])]));
+    const tool = evaluationTool(prepareCandidateTool);
+    const upgraded = Object.freeze({ ...packet, manifestDigest: current ? CURRENT_EVALUATION_PACKET_PIN : EVALUATION_PACKET_PIN,
+      instructions: `${utf8.decode(current ? currentEvaluationInstructions : evaluationInstructions)}\n\n${instructions}`,
+      prepareCandidateTool: current ? currentTool(tool, true) : tool, readCandidate: evaluationCandidate(readCandidate),
+      readHostSemantics: evaluationSemantics(readHostSemantics), validView,
+      alteredPrograms: current ? review.alteredEvaluationProgramsV6 : review.alteredEvaluationPrograms,
       reviewPrograms: review.reviewEvaluationPrograms, verifyExamples: review.verifyEvaluationExamples });
     evaluationPackets.add(upgraded);
+    if (current) currentPackets.add(upgraded);
     return upgraded;
   } catch { return null; }
 }

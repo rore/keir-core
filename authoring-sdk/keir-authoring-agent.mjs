@@ -26,7 +26,13 @@ const correctionUnavailable = new Set(['DISPATCH_DENIED', 'AI_BUSY', 'PROVIDER_U
 const string = Object.freeze({ type: 'string' });
 const tool = (name, description, properties) => Object.freeze({ name, description,
   parameters: Object.freeze({ type: 'object', properties: Object.freeze(properties), required: Object.freeze(Object.keys(properties)), additionalProperties: false }) });
-export const clarificationTool = tool('ask_clarification', 'Ask one bounded question and pause until the person replies.', { question: string });
+export const clarificationTool = tool('ask_clarification', 'After checking feasibility, ask one question about an unresolved business choice that changes the outcome and has no declared default. Then pause.', { question: string });
+
+export function describedCatalog(published, { entries, semantics, undescribed }) {
+  const status = published.status === 'COMPLETE' && (undescribed.events.length || undescribed.operations.length)
+    ? 'PARTIAL' : published.status;
+  return { ...published, entries, semantics, status };
+}
 
 export function createAuthoringState({ ownerId, sessionId, conversationId, runId }, now = Date.now()) {
   if (![ownerId, sessionId, conversationId, runId].every(token) || !integer(now)) fail('CONTEXT_INVALID');

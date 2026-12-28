@@ -2,7 +2,7 @@ import { compareMiniApp, prepareMiniApp } from '@keir/runtime-node/mini-app';
 import Ajv from 'ajv';
 import { admissionModel, canonicalSourceDigest, digest, json } from './identity.mjs';
 import { isCompilerDiagnosticCode, sourceLiteralRepair } from './compiler.mjs';
-import { declaresEvaluation, EVALUATION_PACKET_PIN, supportsEvaluation } from './preparation-packet.mjs';
+import { declaresEvaluation, supportsEvaluation } from './preparation-packet.mjs';
 
 export class PreparationError extends Error {
   constructor(code, path) {
@@ -114,7 +114,7 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
     if (result.status !== 'INCONCLUSIVE') throw new PreparationError('CASE_EXPECTATIONS_INVALID', `/cases/${index}/expected`);
   }
   check(candidate);
-  return { bundleDigest: bundle.bundleDigest, artifacts, cases, ...(evaluation && { preparation: EVALUATION_PACKET_PIN }) };
+  return { bundleDigest: bundle.bundleDigest, artifacts, cases, ...(evaluation && { preparation: packet.manifestDigest }) };
 }
 
 function validateEvaluationCases(programs, cases, models, view, isolation) {

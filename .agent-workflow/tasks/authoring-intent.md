@@ -31,11 +31,19 @@
 
 **Verification plan:** Test both SDK request paths against exact packaged inputs and verify earlier packet and revision readback. Reproduce the program-and-examples misreading offline and verify honest review labels. Independently fix expected outcomes before real authoring: a Daymark view, a write rule, the same inventory request with and without its host relationship, a mixed request followed by explicit acceptance of an alternative, and a revision preserving untouched constraints. Grade the first response separately from recovery. Verify authorized provider-visible facts against the native host behavior and a counterexample. Reuse the authorized Daymark live gate; no new paid sweep.
 
-**Plan review:** Pending independent technical review of version selection and acceptance on both host paths.
+**Plan review:** Agent technical review: accepted the plan on `0aa85e3` and Daymark `0154837`. Keep common conversation guidance independently pinned. Use a distinct checker pin for new evaluations and preserve editions 3 and 4; edition 5 remains reserved for settings. Mark a filtered catalog partial on both authoring paths and keep the original snapshot identity. Test older selections, stale offers, mixed catalogs and configured checks. Live stays paused until the combined result is qualified.
 
 **Approvals:** Not required at this risk level.
 
-**State:** Blocked or returned to planning
+**State:** Ready to implement
 <!-- agent-workflow:end -->
 
 The [saved-review record](saved-personal-review.md#local-demo-and-live-acceptance) owns the live Daymark gate and the three evaluation regressions. This record owns the decision rule and capability descriptions shared across hosts.
+
+## Implementation
+
+Both SDK paths use the same verified conversation guide and report filtered catalogs as partial without changing the original snapshot. Daymark puts its actual date and ordering limits in host semantics. Resolved project references stay scoped to the current request, and example facts describe only the example. Studio labels the assistant's interpretation separately from program-derived behavior and checked examples.
+
+New unconfigured evaluations use edition 6. A comparison of one required enum field can eliminate only the impossible precedence witness. Other comparisons keep both checks. The one repair names the needed combination and appends an example without altering existing expectations. A constant evaluation uses one Boolean step. Existing edition-4 selections keep their original proof; an old unsaved offer cannot authorize a new confirmation. Edition 5 remains reserved for configured authoring and will incorporate the same correction before integration.
+
+The installed SDK evaluation smoke passed both enum polarities, unchanged exact results, an appended overlap repair, constant evaluation and preservation of an older Live selection while rejecting its stale offer. The focused Daymark host checks and two-account desktop and phone browser journey passed on the source candidate with an installed local SDK archive. The inventory live comparison, exact vendored readback and independent combined review remain open.

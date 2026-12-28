@@ -3,14 +3,15 @@ import { randomUUID } from 'node:crypto';
 import { AuthoringError } from './authoring-provider.mjs';
 import { admitPublishedMiniApp, compileBatchInTurn, PreparationError } from './mini-app-preparation.mjs';
 import { digest, json } from './identity.mjs';
-import { declaresEvaluation, EVALUATION_PACKET_PIN, supportsEvaluation } from './preparation-packet.mjs';
+import { declaresEvaluation, isEvaluationPreparationPin, supportsEvaluation } from './preparation-packet.mjs';
 
 export function verifyProposal(packet, prepared, altered, { compiler, resolveDefinition, hostId, check, signal, run }) {
-  if (!supportsEvaluation(packet) && prepared.programs.some(({ model, entrypoint }) =>
-    declaresEvaluation(JSON.parse(resolveDefinition(model, entrypoint).dcmBytes))))
+  const evaluation = prepared.programs.some(({ model, entrypoint }) =>
+    declaresEvaluation(JSON.parse(resolveDefinition(model, entrypoint).dcmBytes)));
+  if (evaluation && (!supportsEvaluation(packet) || prepared.preparation !== packet.manifestDigest))
     throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
   return packet.verifyExamples(prepared, altered, {
-    run,
+    run: input => run({ ...input, preparation: prepared.preparation }),
     async compile(copies, deadline) {
       const definitions = prepared.programs.map(({ model, entrypoint }) => resolveDefinition(model, entrypoint));
       const compiled = await compileBatchInTurn(compiler, copies.map(({ index, program }) => ({ source: Buffer.from(program.source), definition: definitions[index] })),
@@ -27,7 +28,8 @@ export function verifyProposal(packet, prepared, altered, { compiler, resolveDef
 export function readBundle({ programs, artifacts, preparation }, resolveDefinition) {
   const bytes = Object.fromEntries(Object.entries(artifacts).map(([hook, value]) => [hook, Buffer.from(value)]));
   const bundle = admitPublishedMiniApp(programs, bytes, resolveDefinition, true);
-  if (preparation !== EVALUATION_PACKET_PIN && Object.values(bundle.bindings).some(({ host }) => declaresEvaluation(JSON.parse(host.dcmBytes))))
+  const evaluation = Object.values(bundle.bindings).some(({ host }) => declaresEvaluation(JSON.parse(host.dcmBytes)));
+  if (evaluation ? !isEvaluationPreparationPin(preparation) : preparation !== undefined)
     throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
   return bundle;
 }

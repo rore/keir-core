@@ -1,18 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { digest, json, semanticsIdentity } from './identity.mjs';
 import { createCompiler } from './compiler.mjs';
-import { clarificationTool, createAuthoringState, offerContext, retainsOffer, runAuthoringTurn } from './keir-authoring-agent.mjs';
+import { clarificationTool, createAuthoringState, describedCatalog, offerContext, retainsOffer, runAuthoringTurn } from './keir-authoring-agent.mjs';
 import { AuthoringError } from './authoring-provider.mjs';
 import { authoringTranscript } from './authoring-transcript.mjs';
 import { miniAppAuthoringHandler, readAuthoringCatalog, resolvePublishedDefinition } from './mini-app-authoring.mjs';
 import { validateScopedOperations } from './mini-app-preparation.mjs';
-import { declaresEvaluation, loadPreparationPacket, readPackagedPreparationPacket, supportsEvaluation } from './preparation-packet.mjs';
+import { CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, isCurrentPreparation,
+  loadPreparationPacket, readPackagedPreparationPacket, supportsEvaluation } from './preparation-packet.mjs';
 import { checkReceipt, observe, readBundle, savedReceipt, verifyProposal } from './verification.mjs';
 
 export { sqliteStore } from './sqlite.mjs';
 
-async function packagedPacket(evaluation) {
-  const packet = await loadPreparationPacket(await readPackagedPreparationPacket({ evaluation }) ?? {});
+async function packagedPacket(evaluation, current) {
+  const packet = await loadPreparationPacket(await readPackagedPreparationPacket({ evaluation, current }) ?? {}, { current });
   if (!packet) throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
   return packet;
 }
@@ -33,10 +34,11 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
   // The catalog is static for this store. Live session checks surround every command and dispatch.
   const scope = { target: host.id, authorize() { requireState(host.id === scope.target); } };
   const catalog = () => JSON.parse(readAuthoringCatalog(host, scope));
-  async function guideFor(entries) {
+  async function guideFor(entries, current = false) {
     const evaluation = entries.some(declaresEvaluation);
-    const guide = packet ?? await packagedPacket(evaluation);
-    if (evaluation && !supportsEvaluation(guide)) throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
+    const guide = packet ?? await packagedPacket(evaluation, current);
+    if ((current && !isCurrentPreparation(guide)) || (evaluation && !supportsEvaluation(guide)))
+      throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
     return guide;
   }
   const inputs = () => ({ host: scope.target, catalog: catalog(), isolation: host.isolation(), semantics: host.semantics() });
@@ -90,6 +92,7 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
     const proposal = state.proposal;
     if (!proposal?.authority || proposal.authority.actor !== actor || proposal.authority.sessionId !== sessionId
         || proposal.authority.baseline !== decisionBaseline(state)) return;
+    if (proposal.source?.preparation !== undefined && proposal.source.preparation !== CURRENT_EVALUATION_PACKET_PIN) return;
     try {
       admitted(proposal, context ?? inputs());
       return proposal;
@@ -114,12 +117,15 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
     const { actor, sessionId, signal } = session;
     const context = inputs();
     const { catalog: published, isolation, semantics } = context;
-    const guide = await guideFor(published.entries);
+    // Choose the fresh checker only after projecting the authorized hooks.
+    const semanticsReader = await guideFor(published.entries);
     const snapshot = identity(context), resolveDefinition = resolveWith(context);
     let prior;
     try { if (state.draft) { admitted(state.draft, context); prior = state.draft.source; } } catch { /* Historical draft source is not provider context. */ }
-    const described = guide.readHostSemantics(semantics, published.entries);
+    const described = semanticsReader.readHostSemantics(semantics, published.entries);
     if (described.problem) throw new AuthoringError('HOST_RESULT_INVALID');
+    const offeredModels = new Set(described.entries.map(entry => entry.model.digest));
+    const guide = await guideFor(published.entries.filter(entry => offeredModels.has(entry.model.digest)), true);
     let unsavedProposal;
     const pending = pendingOffer(state, session, context);
     if (pending) {
@@ -143,7 +149,7 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
       },
       examine: (prepared, altered, { signal }) => verifyProposal(guide, prepared, altered, {
         hostId: host.id, compiler, resolveDefinition, check, signal,
-        run: ({ programs, artifacts, scenario }) => observe(readBundle({ programs, artifacts, preparation: guide.manifestDigest }, resolveDefinition), scenario,
+        run: ({ programs, artifacts, scenario, preparation }) => observe(readBundle({ programs, artifacts, preparation }, resolveDefinition), scenario,
           { host, isolation, actor, target: host.id, signal }),
       }),
     });
@@ -156,7 +162,7 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
     const draftState = state.draft && { revisionId: state.draft.revisionId, current: !!prior,
       checked: !!state.draft.evidence, passed: state.draft.evidence?.passed, approved: !!state.draft.approval };
     const selectionFacts = { status: selected.status, ...(live && { revisionId: live.revisionId }) };
-    const facts = { ...published, entries: described.entries, base, isolation, prior, semantics: described.semantics,
+    const facts = { ...describedCatalog(published, described), base, isolation, prior,
       selection: selectionFacts, draft: draftState };
     const liveSource = live && live.sourceDigest !== state.draft?.sourceDigest ? live.source.review.rules : undefined;
     const optional = { unsavedProposal, liveRules: liveSource };
