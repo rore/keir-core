@@ -7,26 +7,28 @@
 
 The compiler checks a [Keir source document](language.md) against a trusted [domain capability model (DCM)](domain-model.md). It emits one canonical artifact that Java and Node can execute.
 
-Compiler identity, document formats and package versions are independent. Core 0.5.0 to 0.5.2 ship producer `keir-compiler-java/0.5.0`. The current source compiler retains it for models without evaluation. It accepts two source and model pairs:
+Compiler identity, document formats and package versions are independent. Core 0.5.0 to 0.5.2 ship producer `keir-compiler-java/0.5.0`. The current compiler retains it for unconfigured models without evaluation. It accepts these source and model pairs:
 
 | Source | DCM | Artifact | Scenario | Descriptor recipe | Use |
 | --- | --- | --- | --- | --- | --- |
+| [`keir/4`](../../schemas/source-4/source.schema.json) | [`keir-dcm/5`](../../schemas/dcm-5/dcm.schema.json) | [`keir-artifact/5`](../../schemas/artifact-5/artifact.schema.json) | [`keir-scenario/5`](../../schemas/scenario-5/scenario.schema.json) | `keir-record-descriptors/3` | [Configured settings](configured-settings.md) |
 | [`keir/3`](../../schemas/source-3/source.schema.json) | [`keir-dcm/4`](../../schemas/dcm-4/dcm.schema.json) | [`keir-artifact/4`](../../schemas/artifact-4/artifact.schema.json) | [`keir-scenario/4`](../../schemas/scenario-4/scenario.schema.json) | `keir-record-descriptors/3` | New work, with exact numbers |
 | [`keir/2`](../../schemas/source-2/source.schema.json) | [`keir-dcm/3`](../../schemas/dcm-3/dcm.schema.json) | [`keir-artifact/4`](../../schemas/artifact-4/artifact.schema.json) | [`keir-scenario/4`](../../schemas/scenario-4/scenario.schema.json) | `keir-record-descriptors/2` | Hosts that keep a `/3` model. No numeric types or size |
 
 The compiler rejects crossed pairs. A schema describes structure only; the semantic and cross-document checks still apply. Under model `/3`, nominal String types named Integer or Decimal keep that meaning.
 
-The current runtimes run both pairs. They also run approved artifacts from earlier compilers, so upgrading never forces a recompile:
+The current runtimes run these pairs and approved artifacts from earlier compilers:
 
 | Artifact | Bound model | Producer | Descriptor recipe |
 | --- | --- | --- | --- |
+| `keir-artifact/5` | `keir-dcm/5` | `keir-compiler-java/0.7.0` | `keir-record-descriptors/3` |
 | `keir-artifact/4` | `keir-dcm/4` without evaluation | `keir-compiler-java/0.5.0` | `keir-record-descriptors/3` |
 | `keir-artifact/4` | `keir-dcm/4` with evaluation | `keir-compiler-java/0.6.0` | `keir-record-descriptors/3` |
 | `keir-artifact/4` | `keir-dcm/3` | `keir-compiler-java/0.5.0` | `keir-record-descriptors/2` |
 | `keir-artifact/3` | `keir-dcm/3` | `keir-compiler-java/0.3.0`, `0.3.1` or `0.4.0` | `keir-record-descriptors/2` |
 | `keir-artifact/2` | `keir-dcm/2` | `keir-compiler-java/0.2.0` | `keir-record-descriptors/2` |
 
-Every other combination is rejected, including mixed rows and producers that aren't listed. A `/4` model declaring any evaluation entrypoint requires producer `0.6.0` on every artifact bound to it, including artifacts targeting non-evaluation siblings. All other models retain their exact existing producer tuples and bytes. Match full identities, never semver ordering. Only producers 0.4.0, 0.5.0 and 0.6.0 allow values from conditional calls. Only model `/4` allows numbers.
+Every other combination is rejected, including mixed rows and producers that aren't listed. A `/4` model declaring any evaluation entrypoint requires producer `0.6.0` on every artifact bound to it, including artifacts targeting non-evaluation siblings. DCM `/5` requires producer `0.7.0` for every hook. Retained models keep their exact producer tuples and bytes. Match full identities, never semver ordering. Producers `0.4.0`, `0.5.0`, `0.6.0` and `0.7.0` allow values from conditional calls. Models `/4` and `/5` allow numeric business values.
 
 Upgrading the runtime doesn't recompile, approve or deactivate anything. An existing artifact keeps its exact model, bytes and approval. New or edited source compiles to new bytes that need their own approval. Relabeling old bytes grants nothing.
 
@@ -70,6 +72,8 @@ See [source diagnostics](language.md#diagnostics-and-conformance) for examples o
 
 Artifact `/3` and development `/4` keep the envelope `{format,compiler,environment,sourceDigest,modelRef,entrypoint,expressions,steps,return}` and the lowered step shapes below. Their exact producer/model/recipe tuple selects semantics. The selected entrypoint names the DCM entrypoint and `sourceDigest` identifies the canonical decoded source. The `environment` object contains exactly `celJava`, `celNode`, `protobufJava` and `protobufNode` with the values in [Descriptor/type bridge](#descriptortype-bridge).
 
+Artifact `/5` adds the required [settings declaration](configured-settings.md#declare-and-compile). Its checked declarations include the `params` root from the beginning of every expression environment.
+
 ### Model reference
 
 `modelRef` is exactly `{domainId,domainVersion,format,digest,descriptorRecipe}`. The domain ID, version and format match the bound DCM. The digest covers the complete canonical DCM. The descriptor recipe identifies how to derive record descriptors from that DCM. The artifact carries neither the model bytes nor their descriptors.
@@ -82,13 +86,13 @@ Artifact `/3` and development `/4` keep the envelope `{format,compiler,environme
 | Binding step | `{op:"BIND",id,value,resultType}`, where `value` is the lowered binding. |
 | Call step | `{op:"CALL",id,capability,version,args,resultType,when?,onError?}`. Arguments contain only source-supplied parameters. `when` names the earlier Boolean BIND. `onError` maps declared codes to lowered return records. |
 | Return record | `{type,fields}`, where `type` is the entrypoint's output type and `fields` maps required and supplied optional output fields to lowered bindings. Omitted optional fields remain absent. This shape is used for both the root return and each handler. |
-| Checked expression | `{checked,variables,resultType}`. `checked` contains standard base64 of the protobuf `CheckedExpr`. For producers 0.4.0, 0.5.0 and 0.6.0, `variables` is the complete prior declaration/type environment, including unused guarded CALL results. Earlier producers include only definitely available names and omit guarded results. A declaration is not permission to read its value. |
+| Checked expression | `{checked,variables,resultType}`. `checked` contains standard base64 of the protobuf `CheckedExpr`. For the guard-capable producers listed above, `variables` contains the complete prior declaration/type environment, including unused guarded CALL results. Earlier producers include only definitely available names and omit guarded results. A declaration is not permission to read its value. |
 
 Assign expression IDs `e0`, `e1` and so on while visiting steps in source order. Visit call arguments by name, handler codes by code and handler fields by name, all in ASCII order. Visit root return fields last, also in ASCII order. A literal consumes no expression ID. Omitted optional arguments remain absent from `args`. The runtimes recompute availability and check the expression IDs and metadata during [preparation](host-model-binding.md#prepare-an-artifact), including same-expression optional presence proofs, exact list element types and timestamp operations. See the [Keir 2 checked forms](workflow-expressions.md#checked-expressions-and-descriptor-identity).
 
-For guard-capable tuples, compiler and preparation independently reconstruct prior Boolean BINDs and guarded-result provenance from validated ordered steps. Arguments and handlers use pre-CALL snapshots. Preparation requires the exact declaration map and independently validates every checked AST node, reference/type map, overload and semantic overlay. In a scalar conditional, only its exact Boolean guard identifier adds result-existence proof to the true arm; false arms and later expressions gain none. Optional-field proof remains separate. No serialized proof, opcode or field grants this authority. At most nine names are declared: input plus eight preceding steps. [Sparse activation](runtime.md#guarded-result-activation) controls which declarations have invocation values.
+For guard-capable tuples, compiler and preparation independently reconstruct prior Boolean BINDs and guarded-result provenance from validated ordered steps. Arguments and handlers use pre-CALL snapshots. Preparation requires the exact declaration map and independently validates every checked AST node, reference/type map, overload and semantic overlay. In a scalar conditional, only its exact Boolean guard identifier adds result-existence proof to the true arm; false arms and later expressions gain none. Optional-field proof remains separate. No serialized proof, opcode or field grants this authority. The declaration bound is input plus eight steps, and one additional root for configured settings. [Sparse activation](runtime.md#guarded-result-activation) controls which declarations have invocation values.
 
-The artifact carries no special decision opcode or native-commit callback. Its selected `/3` or `/4` model entrypoint determines REQUEST/BEFORE_COMMIT/DECISION semantics and the zero-write ceiling. Preparation independently rejects every possible WRITE, including a false-guarded call, before adapter dispatch. A valid decision result does not establish a native commit; the host applies the [consumption and consistency contract](pre-operation-decisions.md#consumption-and-failure-policy).
+The artifact carries no special decision opcode or native-commit callback. Its selected model entrypoint determines REQUEST/BEFORE_COMMIT/DECISION semantics and the zero-write ceiling. Preparation independently rejects every possible WRITE, including a false-guarded call, before adapter dispatch. A valid decision result does not establish a native commit; the host applies the [consumption and consistency contract](pre-operation-decisions.md#consumption-and-failure-policy).
 
 The host selects approved artifact bytes and verifies their stored-byte integrity before preparation. The compiler-produced digest identifies the bytes. It does not establish who approved them or authenticate them on its own. Execution uses the prepared artifact and bound model without a compiler or source parser.
 

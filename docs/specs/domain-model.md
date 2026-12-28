@@ -3,22 +3,23 @@
 
 The domain capability model (DCM) is the host's contract for an extension: hooks, data and approved operations. The compiler and runtimes check decoded structure, references, byte limits and field relationships. Use the [profile matrix](compiler-artifact.md#source-and-artifact-identity) to select a supported source/model pair.
 
-New models use [`keir-dcm/4`](../../schemas/dcm-4/dcm.schema.json). [`keir-dcm/3`](../../schemas/dcm-3/dcm.schema.json) is still supported, without numeric types. The [version rules](compiler-artifact.md#source-and-artifact-identity) show what each one works with.
+Use [`keir-dcm/5`](../../schemas/dcm-5/dcm.schema.json) for [configured settings](configured-settings.md) and [`keir-dcm/4`](../../schemas/dcm-4/dcm.schema.json) for unconfigured rules with numeric types or evaluation. [`keir-dcm/3`](../../schemas/dcm-3/dcm.schema.json) remains supported. See the [version rules](compiler-artifact.md#source-and-artifact-identity).
 
 The model doesn't say what an event or operation means, or how one affects another. A host that offers AI authoring adds that in a separate [semantics document](host-semantics.md), which never changes the model or its fingerprint.
 
 ## Model fields and identity
 
-Every top-level field below is required. Objects are closed, with unique keys and no extra fields. Optional fields described below must be omitted or valid. A null value is invalid.
+Objects are closed, with unique keys and no extra fields. A null value is invalid. Each top-level field below is required where specified.
 
 | Field | Meaning |
 | --- | --- |
-| `format` | `keir-dcm/3`, or development numeric `keir-dcm/4`. |
+| `format` | `keir-dcm/3`, `keir-dcm/4` or `keir-dcm/5`. |
 | `domain` | Exactly `{id, version}`. Both are nonempty strings. Together with the model's canonical digest they identify the snapshot used to compile and run an extension. |
-| `types` | One to 16 named business types, plus built-in `String`, `Boolean`, `Timestamp` and, only in `/4`, `Integer` and `Decimal`. |
+| `types` | One to 16 named business types, plus built-in `String`, `Boolean`, `Timestamp` and, in `/4` and `/5`, `Integer` and `Decimal`. |
 | `capabilities` | Zero to eight named host operations. An empty catalog supports extensions that use only their input and local bindings. |
 | `entrypoints` | One to four named hooks that can run an extension. |
 | `hostKey` | Exactly `{source, type}`. The source is `requestKey`. The type is a nonempty label for the host's native key contract. |
+| `params` | Required in `/5` and forbidden in earlier formats. Names the [settings record](configured-settings.md#declare-and-compile) shared by every entrypoint. |
 
 The [source document](language.md#source-document) names the domain ID, version and canonical digest. The [compiled artifact](compiler-artifact.md) references the exact model, including its format and descriptor recipe. The digest covers the complete DCM, including unused types and operations. Changing a model field changes the digest. To adopt the new model, recompile and select the new artifact. Existing artifacts continue to require the model they reference.
 
@@ -45,7 +46,7 @@ These are the required `bindModel` results with matching host registrations and 
 | Nominal String | `{kind: "nominal", base: "String"}`. Distinguishes identifiers such as `TaskId` and `ProjectId` even though both are carried as strings. |
 | Enum | `{kind: "enum", values: [...]}`. One to 16 unique nonempty string values. Each has a 256 UTF-8 byte limit. |
 | Timestamp | Built-in scalar with exact UTC wire form `YYYY-MM-DDTHH:mm:ss.SSSZ`, valid Gregorian dates in years 0001 through 9999, and seconds 00 through 59. |
-| Integer and Decimal | Built-in scalars only in `/4`. Both use strict canonical String business values; see [numeric values](#numeric-values). |
+| Integer and Decimal | Built-in scalars in `/4` and `/5`. Both use strict canonical String business values; see [numeric values](#numeric-values). |
 | Bounded list | `{kind: "list", element: TypeName, maxItems: N}`. `N` is an integer from 0 through 16. Elements are Boolean, String, nominal String or enum; no Timestamp, records or nested lists. Ordered JSON arrays preserve duplicates. |
 | Record | `{kind: "record", fields: {fieldName: TypeName, ...}}`. One to 16 fields, each a scalar or named bounded list. An optional scalar field uses `{type: TypeName, optional: true}` instead of the type name. |
 
@@ -53,7 +54,7 @@ Records are closed and cannot contain nested records. They are used for entrypoi
 
 ### Numeric values
 
-These rules apply only to DCM `/4`. Numeric scalars work in inputs, host/agent parameters, capability results, BINDs and handler/root output fields, including decision outputs. Required and optional numeric fields follow the existing declaration forms. Zero is present, never absent. Numeric list elements and nominal numeric bases are not supported.
+These rules apply to DCM `/4` and `/5`. Numeric scalars work in inputs, host/agent parameters, capability results, BINDs and handler/root output fields, including decision outputs. Required and optional numeric fields follow the existing declaration forms. Zero is present, never absent. Numeric list elements, nominal numeric bases and numeric settings fields are unsupported.
 
 | Type | Exact value and canonical String |
 | --- | --- |
@@ -72,7 +73,7 @@ Type names, record field names and parameter names match `[A-Za-z][A-Za-z0-9]{0,
 
 These identifiers exclude the reserved words `as`, `break`, `const`, `continue`, `else`, `false`, `for`, `function`, `if`, `import`, `in`, `let`, `loop`, `namespace`, `null`, `package`, `return`, `true`, `var`, `void` and `while`. Type names also exclude `Boolean`, `String`, `Timestamp`, `Duration`, `bool`, `bytes`, `double`, `dyn`, `int`, `list`, `map`, `null_type`, `string`, `type`, `uint` and `input`.
 
-Only `/4` also reserves `Integer` and `Decimal`. Retained `/3` types with those names keep their declared nominal String meaning and descriptor encoding. Adopting `/4` requires a deliberately changed model and new artifact approval, not an in-place relabeling.
+DCM `/4` and `/5` also reserve `Integer` and `Decimal`. Only `/5` reserves `params` as a type name. Retained `/3` types named `Integer` or `Decimal` keep their declared nominal String meaning and descriptor encoding. Adopting a new format requires a new artifact approval.
 
 Names are case-sensitive and unique within their defining maps. A capability and an entrypoint can use the same ID, and different capabilities can reuse a parameter name. When an extension uses the same protected parameter name in multiple calls, the host supplies one value under that name. The runtime validates it against every required declaration, including those on guarded calls.
 
@@ -95,8 +96,8 @@ The native key label is separate from the business type namespace, even when the
 | Field | Meaning |
 | --- | --- |
 | `input`, `output` | Required record type names. The first defines the business data made available as `input`. The second defines the root return and any handler result. |
-| `trigger`, `placement` | Required. `EVENT`/`AFTER_COMMIT` reports after commit. `REQUEST`/`BEFORE_COMMIT` evaluates permission before an operation. In `/4` only, `REQUEST`/`ON_READ` evaluates authorized input for a read. |
-| `consumer` | Required. Exactly `{id, version, kind}` with a [consumer ID](#identifiers) and nonempty version string. Kind is `EVENT_REPORT` for EVENT/AFTER_COMMIT, `DECISION` for REQUEST/BEFORE_COMMIT, or `EVALUATION` for REQUEST/ON_READ in `/4`. No mixed combinations are valid. |
+| `trigger`, `placement` | Required. `EVENT`/`AFTER_COMMIT` reports after commit. `REQUEST`/`BEFORE_COMMIT` evaluates permission before an operation. In `/4` and `/5`, `REQUEST`/`ON_READ` evaluates authorized input for a read. |
+| `consumer` | Required. Exactly `{id, version, kind}` with a [consumer ID](#identifiers) and nonempty version string. Kind is `EVENT_REPORT` for EVENT/AFTER_COMMIT, `DECISION` for REQUEST/BEFORE_COMMIT, or `EVALUATION` for REQUEST/ON_READ in `/4` and `/5`. No mixed combinations are valid. |
 | `event` | Required for every lifecycle. Exactly `{idType, sourceType}`, resolving to declared nominal String types. The host supplies corresponding `{id,source}` invocation values outside source-visible input. For REQUEST/BEFORE_COMMIT they identify the operation attempt and its host-defined scope. For REQUEST/ON_READ they identify the fresh per-item request and the authorized record being evaluated. |
 | `capabilityPolicy`, `effectGrant` | Optional [call and write limits](#call-and-write-policy). |
 

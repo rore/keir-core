@@ -4,7 +4,7 @@ import { isReflectMessage } from '@bufbuild/protobuf/reflect';
 import { BinaryReader } from '@bufbuild/protobuf/wire';
 import { CheckedExprSchema } from '@bufbuild/cel-spec/cel/expr/checked_pb.js';
 import { celEnv, celError, celFunc, objectType, listType, CelScalar, plan, isCelError, isCelList } from '@bufbuild/cel';
-import { Fault, fieldType, numericType, pointer, requireThat as ok, validateValue } from './validation.js';
+import { Fault, fieldType, numericModel, numericType, pointer, requireThat as ok, validateValue } from './validation.js';
 import * as numeric from './numeric.js';
 
 const pairs = {
@@ -140,7 +140,7 @@ function descriptorSet(dcm) {
     return { name, field, oneofDecl };
   });
   const dependency = file_google_protobuf_timestamp.proto;
-  const numbers = dcm.format === 'keir-dcm/4';
+  const numbers = numericModel(dcm);
   const decimal = { name: 'keir_numeric.proto', package: 'keir.numeric', syntax: 'proto3', messageType: [
     { name: 'Decimal', field: [{ name: 'value', jsonName: 'value', number: 1, label: 1, type: 9 }] },
   ] };
@@ -161,7 +161,7 @@ export function prepareModelTypes(dcm, path = '/binding/dcm/types') {
 export function prepareExpressions(contexts, { dcm, types: { registry } }) {
   const prepared = new Map();
   let totalNodes = 0;
-  const numbers = dcm.format === 'keir-dcm/4';
+  const numbers = numericModel(dcm);
   const functions = [checkedAddition, ...(numbers ? numericFunctions(registry) : [])];
   const scalar = type => type === 'Boolean' || type === 'String' || type === 'Timestamp' || numericType(dcm, type) || ['nominal', 'enum'].includes(dcm.types[type]?.kind);
   const list = type => dcm.types[type]?.kind === 'list';

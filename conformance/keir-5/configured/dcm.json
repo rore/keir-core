@@ -1,0 +1,28 @@
+{
+  "format": "keir-dcm/5",
+  "domain": {"id": "example.configured-review", "version": "1"},
+  "hostKey": {"source": "requestKey", "type": "example.Request"},
+  "params": "Settings",
+  "types": {
+    "ItemId": {"kind": "nominal", "base": "String"},
+    "ProjectId": {"kind": "nominal", "base": "String"},
+    "ProjectIds": {"kind": "list", "element": "ProjectId", "maxItems": 8},
+    "Mode": {"kind": "enum", "values": ["include", "exclude"]},
+    "Settings": {"kind": "record", "fields": {"excluded": "ProjectIds", "enabled": "Boolean", "mode": "Mode", "note": "String"}},
+    "Input": {"kind": "record", "fields": {"project": "ProjectId"}},
+    "Output": {"kind": "record", "fields": {"shown": "Boolean"}}
+  },
+  "capabilities": {},
+  "entrypoints": {
+    "Review": {
+      "trigger": "REQUEST", "placement": "ON_READ", "input": "Input", "output": "Output", "effectGrant": 0,
+      "consumer": {"id": "example.review", "version": "1", "kind": "EVALUATION"},
+      "event": {"idType": "ItemId", "sourceType": "ItemId"}
+    },
+    "Summary": {
+      "trigger": "REQUEST", "placement": "ON_READ", "input": "Input", "output": "Output", "effectGrant": 0,
+      "consumer": {"id": "example.summary", "version": "1", "kind": "EVALUATION"},
+      "event": {"idType": "ItemId", "sourceType": "ItemId"}
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:keir:schema:scenario:5",
+  "title": "Keir configured scenario structure",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "id", "given", "stubs", "expect"],
+  "properties": {
+    "format": {"const": "keir-scenario/5"},
+    "id": {"$ref": "urn:keir:schema:scenario:3#/properties/id"},
+    "given": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input", "fixture", "params"],
+      "properties": {
+        "input": {"$ref": "urn:keir:schema:scenario:3#/$defs/record"},
+        "fixture": {"$ref": "urn:keir:schema:scenario:3#/$defs/id"},
+        "params": {"$ref": "urn:keir:schema:source:4#/$defs/settings"}
+      }
+    },
+    "stubs": {"$ref": "urn:keir:schema:scenario:3#/properties/stubs"},
+    "expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "calls", "consumption"],
+      "properties": {
+        "outcome": {
+          "$ref": "urn:keir:schema:scenario:3#/$defs/outcomePayload",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["classification", "effects", "trace", "configDigest"],
+          "properties": {
+            "classification": {"$ref": "urn:keir:schema:scenario:3#/$defs/classification"},
+            "effects": {"type": "array", "maxItems": 1, "items": {"$ref": "urn:keir:schema:scenario:3#/$defs/effect"}},
+            "trace": {"type": "array", "minItems": 2, "maxItems": 64, "items": {"$ref": "urn:keir:schema:scenario:3#/$defs/traceEvent"}},
+            "result": {"$ref": "urn:keir:schema:scenario:3#/$defs/record"},
+            "error": {"$ref": "urn:keir:schema:scenario:3#/$defs/error"},
+            "configDigest": {"$ref": "urn:keir:schema:artifact:3#/$defs/digest"}
+          }
+        },
+        "calls": {"$ref": "urn:keir:schema:scenario:3#/properties/expect/properties/calls"},
+        "consumption": {"$ref": "urn:keir:schema:scenario:3#/$defs/consumption"}
+      }
+    }
+  }
+}

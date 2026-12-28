@@ -12,6 +12,7 @@ import java.util.TreeMap;
 public final class KeirCompiler {
     public static final String IDENTITY = "keir-compiler-java/0.5.0";
     private static final String EVALUATION_PRODUCER = "keir-compiler-java/0.6.0";
+    private static final String CONFIGURED_PRODUCER = "keir-compiler-java/0.7.0";
     private static final Map<String, String> PACKAGES = Map.of("celJava", "0.14.0", "celNode", "0.6.1",
             "protobufJava", "4.35.1", "protobufNode", "2.6.2");
     private static final Set<String> RESERVED = Set.of("input", "as", "break", "const", "continue", "else",
@@ -41,7 +42,8 @@ public final class KeirCompiler {
             Object parsedDcm = StrictData.parse(trustedDcmBytes, "/dcm");
             Map<String, Object> source = sourceShape(parsedSource);
             Dcm dcm = Dcm.parse(parsedDcm);
-            if (!(dcm.numeric() ? "keir/3" : "keir/2").equals(source.get("language")))
+            boolean configured = dcm.params() != null;
+            if (!(configured ? "keir/4" : dcm.numeric() ? "keir/3" : "keir/2").equals(source.get("language")))
                 fail("PROFILE_UNSUPPORTED", "/source/language");
             if (StrictData.canonical(dcm.root()).length > StrictData.MAX_BYTES) fail("BUDGET_EXCEEDED", "/dcm");
             if (environment == null || !IDENTITY.equals(environment.compiler()) || !PACKAGES.equals(environment.packages()))
@@ -58,6 +60,10 @@ public final class KeirCompiler {
             preflight(source, dcm, entry);
             var variables = new TreeMap<String, String>();
             variables.put("input", entry.input());
+            if (configured) {
+                validateDefaults(source.get("params"), dcm);
+                variables.put("params", dcm.params());
+            }
             var guardedResults = new TreeMap<String, String>();
             var expressions = new TreeMap<String, Object>();
             var steps = new ArrayList<Map<String, Object>>();
@@ -110,8 +116,9 @@ public final class KeirCompiler {
             if (nodes[0] > 512) fail("BUDGET_EXCEEDED", "/source/steps");
             if (dcm.descriptors().getSerializedSize() > 65_536) fail("BUDGET_EXCEEDED", "/dcm/types");
             var artifact = new TreeMap<String, Object>();
-            artifact.put("format", "keir-artifact/4");
-            artifact.put("compiler", dcm.hasEvaluation() ? EVALUATION_PRODUCER : environment.compiler());
+            artifact.put("format", configured ? "keir-artifact/5" : "keir-artifact/4");
+            artifact.put("compiler", configured ? CONFIGURED_PRODUCER : dcm.hasEvaluation() ? EVALUATION_PRODUCER : environment.compiler());
+            if (configured) artifact.put("params", source.get("params"));
             artifact.put("environment", environment.packages());
             artifact.put("sourceDigest", StrictData.digest(source)); artifact.put("entrypoint", entryId);
             artifact.put("modelRef", Map.of("domainId", modelDomain.get("id"), "domainVersion", modelDomain.get("version"),
@@ -156,9 +163,40 @@ public final class KeirCompiler {
         return lowered;
     }
 
+    private static void validateDefaults(Object raw, Dcm dcm) {
+        String path = "/source/params";
+        var params = object(raw, path);
+        shape(params, Set.of("type", "defaults"), path);
+        if (!dcm.params().equals(params.get("type"))) fail("TYPE_MISMATCH", path + "/type");
+        path += "/defaults";
+        var defaults = object(params.get("defaults"), path);
+        var fields = dcm.record(dcm.params()).fields();
+        shape(defaults, fields.keySet(), path);
+        for (var field : fields.entrySet()) {
+            String fieldPath = pointer(path, field.getKey());
+            Object value = defaults.get(field.getKey());
+            String type = field.getValue();
+            var definition = dcm.type(type);
+            if (definition.list()) {
+                if (!(value instanceof List<?>)) fail("TYPE_MISMATCH", fieldPath);
+                var items = (List<?>) value;
+                if (items.size() > definition.maxItems()) fail("BUDGET_EXCEEDED", fieldPath);
+                for (int i = 0; i < items.size(); i++)
+                    validateSetting(items.get(i), definition.element(), dcm, fieldPath + "/" + i);
+            } else validateSetting(value, type, dcm, fieldPath);
+        }
+        if (StrictData.canonical(defaults).length > 8192) fail("BUDGET_EXCEEDED", path);
+    }
+
+    private static void validateSetting(Object value, String type, Dcm dcm, String path) {
+        if (dcm.type(type).kind().equals("nominal")) Expressions.nominalLiteral(value, type, type, dcm, path);
+        else Expressions.literal(value, type, dcm, path);
+    }
+
     private static void preflight(
             Map<String, Object> source, Dcm dcm, Dcm.Entrypoint entry) {
         var names = new HashSet<String>(); names.add("input");
+        if (dcm.params() != null) names.add("params");
         var binds = new HashSet<String>();
         var calls = new HashMap<String, Integer>();
         int totalCalls = 0, writes = 0;
@@ -235,8 +273,10 @@ public final class KeirCompiler {
 
     private static Map<String, Object> sourceShape(Object parsed) {
         var source = object(parsed, "/source");
-        shape(source, Set.of("language", "domain", "entrypoint", "name", "steps", "return"), "/source");
-        if (!Set.of("keir/2", "keir/3").contains(source.get("language"))) fail("PROFILE_UNSUPPORTED", "/source/language");
+        boolean configured = "keir/4".equals(source.get("language"));
+        shape(source, configured ? Set.of("language", "domain", "entrypoint", "name", "steps", "return", "params")
+                : Set.of("language", "domain", "entrypoint", "name", "steps", "return"), "/source");
+        if (!configured && !Set.of("keir/2", "keir/3").contains(source.get("language"))) fail("PROFILE_UNSUPPORTED", "/source/language");
         var domain = object(source.get("domain"), "/source/domain");
         shape(domain, Set.of("id", "version", "fingerprint"), "/source/domain");
         domain.forEach((key, value) -> text(value, pointer("/source/domain", key), 256));

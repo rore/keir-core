@@ -1,6 +1,6 @@
 import { parseCanonical } from './canonical.js';
 import { prepareExpressions, evaluateBinding, createActivation } from './cel.js';
-import { ENVIRONMENT, LIMITS, ARTIFACT_FIELDS, Fault, requireThat as ok, keys, shape, freeze, pointer, validateEnvelope, validatePlan, validateValue } from './validation.js';
+import { ENVIRONMENT, LIMITS, ARTIFACT_FIELDS, Fault, requireThat as ok, keys, shape, freeze, pointer, configuredModel, prepareSettings, validateEnvelope, validatePlan, validateValue } from './validation.js';
 import { modelFor } from './model.js';
 
 export { ENVIRONMENT };
@@ -9,17 +9,24 @@ export { bindModel } from './model.js';
 const handles = new WeakMap();
 const diagnostic = (code, path) => Object.freeze({ code, path, message: 'The selected artifact or host configuration is invalid.' });
 
-export function prepareProgram(artifactBytes, boundModel) {
+export function prepareProgram(artifactBytes, boundModel, params) {
   let path = '/binding', code = 'ADMISSION_INVALID';
   try {
     const bound = modelFor(boundModel); ok(bound, path, code);
     path = '/admission';
-    ok(arguments.length === 2, path, code);
+    const configured = configuredModel(bound.dcm);
+    ok(arguments.length === (configured ? 3 : 2), path, code);
     path = '/artifact'; code = 'ARTIFACT_INVALID';
     ok(artifactBytes instanceof Uint8Array, path, code);
     ok(artifactBytes.byteLength <= LIMITS.artifactBytes, path, 'BUDGET_EXCEEDED');
-    const artifact = parseCanonical(Buffer.from(artifactBytes), LIMITS.artifactBytes, ARTIFACT_FIELDS.length);
+    const artifact = parseCanonical(Buffer.from(artifactBytes), LIMITS.artifactBytes, ARTIFACT_FIELDS.length + Number(configured));
     validateEnvelope(artifact, bound);
+    let settings;
+    if (configured) {
+      path = '/admission/params'; code = 'ADMISSION_INVALID';
+      settings = prepareSettings(bound.dcm, artifact.params, params);
+      path = '/artifact'; code = 'ARTIFACT_INVALID';
+    }
     const { contexts, calls, entrypoint, policy, effectGrant, guardedResultDataflow } = validatePlan(artifact, bound);
     const cel = prepareExpressions(contexts, bound);
     ok(cel.totalNodes <= LIMITS.totalAstNodes, '/artifact/expressions', 'BUDGET_EXCEEDED');
@@ -30,8 +37,8 @@ export function prepareProgram(artifactBytes, boundModel) {
     }
     const prepared = Object.freeze(Object.create(null));
     handles.set(prepared, { artifact: freeze(artifact), dcm: bound.dcm, entrypoint, grants: freeze(policy), cel,
-      adapters: bound.adapters, hostFields, effectGrant, guardedResultDataflow });
-    return Object.freeze({ prepared, diagnostic: null });
+       adapters: bound.adapters, hostFields, effectGrant, guardedResultDataflow, settings });
+    return Object.freeze({ prepared, diagnostic: null, ...(settings && { configDigest: settings.configDigest }) });
   } catch (error) {
     const fault = error instanceof Fault;
     const selectedCode = fault && ['PIN_MISMATCH', 'BUDGET_EXCEEDED', 'ENTRY_GRANT_DENIED', 'CAPABILITY_UNKNOWN'].includes(error.code) ? error.code : code;
@@ -119,7 +126,7 @@ export async function invokeProgram(prepared, businessInput, trustedInvocation) 
     if (effects.some(effect => effect.state === 'UNKNOWN')) { classification = 'UNCERTAIN'; result = undefined; }
     trace.push({ sequence: trace.length, event: 'TERMINATED', ...(error ? { code: error.code } : {}) });
     return freeze({ classification, ...(error ? { error, ...(plan && result !== undefined ? { result } : {}) } : { result }),
-      ...(plan ? { effects } : {}), trace });
+       ...(plan ? { effects } : {}), ...(plan?.settings && { configDigest: plan.settings.configDigest }), trace });
   }
   emit('INVOCATION_START');
   try {
@@ -139,6 +146,7 @@ export async function invokeProgram(prepared, businessInput, trustedInvocation) 
     const { artifact, entrypoint, adapters, hostFields, dcm, grants, effectGrant } = plan;
     const activation = createActivation(dcm, plan.cel);
     const state = Object.fromEntries([['input', activation.accept('input', entrypoint.input, businessInput, '/input', 'INPUT_INVALID')]]);
+    if (plan.settings) state.params = plan.settings.values;
     const bindings = Object.create(null);
     try {
       shape(trustedInvocation.bindings, Object.keys(hostFields), '/hostBindings');

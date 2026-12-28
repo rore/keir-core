@@ -114,8 +114,11 @@ final class Dcm {
     }
 
     static Dcm parse(Object value) {
-        var root = shape(value,"/dcm","format","domain","types","capabilities","entrypoints","hostKey");
-        boolean numeric = "keir-dcm/4".equals(root.get("format"));
+        var root = object(value,"/dcm");
+        boolean configured = "keir-dcm/5".equals(root.get("format"));
+        if (configured) shape(value,"/dcm","format","domain","types","capabilities","entrypoints","hostKey","params");
+        else shape(value,"/dcm","format","domain","types","capabilities","entrypoints","hostKey");
+        boolean numeric = configured || "keir-dcm/4".equals(root.get("format"));
         if (!numeric) supported(root.get("format"),"keir-dcm/3","/dcm/format");
         var key = shape(root.get("hostKey"),"/dcm/hostKey","source","type");
         if (!"requestKey".equals(key.get("source"))) throw invalid("/dcm/hostKey/source");
@@ -127,7 +130,8 @@ final class Dcm {
         for (var entry : boundedMap(root.get("types"),"/dcm/types",16).entrySet()) {
             String path = child("/dcm/types",entry.getKey());
             identifier(entry.getKey(),path,false);
-            if (BUILTIN_NAMES.contains(entry.getKey()) || numeric && Set.of("Integer", "Decimal").contains(entry.getKey())) throw invalid(path);
+            if (BUILTIN_NAMES.contains(entry.getKey()) || numeric && Set.of("Integer", "Decimal").contains(entry.getKey())
+                    || configured && "params".equals(entry.getKey())) throw invalid(path);
             var def = object(entry.getValue(),path);
             String kind = text(def.get("kind"),child(path,"kind"));
             Type type;
@@ -187,6 +191,14 @@ final class Dcm {
                 boolean optional = definition.optionalFields.contains(field.getKey());
                 requireValueType(types,field.getValue(),optional ? child(fp,"type") : fp,optional,numeric);
             }
+        }
+        if (configured) {
+            String name = reference(root.get("params"),"/dcm/params");
+            requireRecord(types,name,"/dcm/params");
+            var settings = types.get(name);
+            if (!settings.optionalFields.isEmpty() || settings.fields.values().stream()
+                    .anyMatch(type -> Set.of("Timestamp","Integer","Decimal").contains(type)))
+                throw invalid("/dcm/params");
         }
         var capabilities = new TreeMap<String,Capability>();
         for (var entry : boundedMap(root.get("capabilities"),"/dcm/capabilities",8).entrySet()) {
@@ -276,7 +288,8 @@ final class Dcm {
     Type type(String name) {
         return BUILTIN_TYPES.contains(name) || numeric(name) ? new Type("builtin",name,List.of()) : types.get(name);
     }
-    boolean numeric() { return "keir-dcm/4".equals(root.get("format")); }
+    String params() { return (String)root.get("params"); }
+    boolean numeric() { return params() != null || "keir-dcm/4".equals(root.get("format")); }
     boolean numeric(String name) { return numeric() && ("Integer".equals(name) || "Decimal".equals(name)); }
     String descriptorRecipe() { return numeric() ? "keir-record-descriptors/3" : "keir-record-descriptors/2"; }
     Type record(String name) { Type t = types.get(name); return t != null && t.record() ? t : null; }

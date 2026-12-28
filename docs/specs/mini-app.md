@@ -13,7 +13,7 @@ Use [the normal package installation](../installation.md) and pin a distribution
 | Java `dev.keir:keir-runtime-java` | `dev.keir.runtime.MiniApp` | `MiniApp.prepare(manifestBytes, artifacts, models)`, `MiniApp.compare(expected, observed)` |
 | Node `@keir/runtime-node` | `@keir/runtime-node/mini-app` | `prepareMiniApp(manifestBytes, artifacts, models)`, `compareMiniApp(expected, observed)` |
 
-The compiler, artifact and DCM formats are unchanged. Use the existing [runtime profile rules](compiler-artifact.md#source-and-artifact-identity).
+Use the exact [runtime profile rules](compiler-artifact.md#source-and-artifact-identity). The mini-app format remains `/1` for both configured and retained rules.
 
 ## Admit the exact bundle
 
@@ -22,6 +22,8 @@ The manifest contains only `format: "keir-mini-app/1"` and `hooks`. `hooks` is a
 Pass the artifact bytes and [bound model](host-model-binding.md) for each hook, keyed by the exact same hook set. Admission checks the bytes, entrypoint and existing artifact/model preparation rules for every hook. Invalid admission throws; it returns no partial bundle. On success it returns the manifest byte digest (`bundleDigest`) and an immutable map (`hooks`) of the prepared program handles. Invoke only the handle selected for the host operation, using normal runtime APIs and fresh host-owned invocation context.
 
 When one hook relies on what another hook did, the host declares that link in its [semantics document](host-semantics.md). Admission does not check it.
+
+A configured bundle takes one additional argument with the [resolved settings](configured-settings.md#prepare-a-bundle-and-check-evidence). It returns a separate `configDigest`; the host checks each actual invocation's witness before comparing facts.
 
 The map does not define execution order. Admission does not grant permissions, activate a policy, dispatch a hook or validate a native effect. The host owns those decisions, native ordering and effect settlement.
 

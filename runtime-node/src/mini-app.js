@@ -11,7 +11,8 @@ const exact = (value, fields) => object(value) && Object.keys(value).length === 
   && fields.every(field => Object.hasOwn(value, field));
 
 // Admission prepares every hook, without invocation authority or a dispatch order.
-export function prepareMiniApp(manifestBytes, artifacts, models) {
+export function prepareMiniApp(manifestBytes, artifacts, models, params) {
+  if (arguments.length !== 3 && arguments.length !== 4) throw new Error('Invalid mini-app binding');
   if (!(manifestBytes instanceof Uint8Array) || manifestBytes.byteLength > 4096)
     throw new Error('Invalid mini-app manifest');
   const bytes = Buffer.from(manifestBytes);
@@ -24,6 +25,7 @@ export function prepareMiniApp(manifestBytes, artifacts, models) {
   shape(artifacts, hooks, '/miniApp/artifacts');
   shape(models, hooks, '/miniApp/models');
   const prepared = {};
+  let configDigest;
   for (const hook of hooks) {
     const artifact = artifacts[hook], expected = manifest.hooks[hook];
     if (!hookId.test(hook) || typeof expected !== 'string' || !pin.test(expected)
@@ -32,11 +34,14 @@ export function prepareMiniApp(manifestBytes, artifacts, models) {
     const snapshot = Buffer.from(artifact);
     if (digest(snapshot) !== expected || parseCanonical(snapshot, LIMITS.artifactBytes).entrypoint !== hook)
       throw new Error('Invalid mini-app binding');
-    const result = prepareProgram(snapshot, models[hook]);
-    if (!result.prepared) throw new Error('Invalid mini-app binding');
+    const result = arguments.length === 4
+      ? prepareProgram(snapshot, models[hook], params) : prepareProgram(snapshot, models[hook]);
+    if (!result.prepared || (configDigest !== undefined && result.configDigest !== configDigest))
+      throw new Error('Invalid mini-app binding');
+    configDigest = result.configDigest;
     Object.defineProperty(prepared, hook, { value: result.prepared, enumerable: true });
   }
-  return Object.freeze({ bundleDigest: digest(bytes), hooks: Object.freeze(prepared) });
+  return Object.freeze({ bundleDigest: digest(bytes), hooks: Object.freeze(prepared), ...(configDigest && { configDigest }) });
 }
 
 // Hosts provide closed, canonical facts; only explicitly known observations can pass.

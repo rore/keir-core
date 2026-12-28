@@ -1,5 +1,5 @@
 import { types as nodeTypes } from 'node:util';
-import { CanonicalLimitError, canonicalBytes } from './canonical.js';
+import { CanonicalLimitError, canonicalBytes, digest } from './canonical.js';
 import * as numeric from './numeric.js';
 
 export const ENVIRONMENT = Object.freeze({ celJava: '0.14.0', celNode: '0.6.1', protobufJava: '4.35.1', protobufNode: '2.6.2' });
@@ -10,7 +10,9 @@ const idPattern = /^[A-Za-z][A-Za-z0-9.]{0,99}$/;
 const reserved = new Set(['true', 'false', 'null', 'in', 'as', 'break', 'const', 'continue', 'else', 'for', 'function', 'if', 'import', 'let', 'loop', 'package', 'namespace', 'return', 'var', 'void', 'while']);
 const builtinTypes = new Set(['Boolean', 'String', 'Timestamp', 'Duration', 'bool', 'bytes', 'double', 'dyn', 'int', 'list', 'map', 'null_type', 'string', 'type', 'uint', 'input']);
 const timestampPattern = /^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/;
-export const numericType = (dcm, type) => dcm.format === 'keir-dcm/4' && (type === 'Integer' || type === 'Decimal');
+export const configuredModel = dcm => dcm.format === 'keir-dcm/5';
+export const numericModel = dcm => dcm.format === 'keir-dcm/4' || configuredModel(dcm);
+export const numericType = (dcm, type) => numericModel(dcm) && (type === 'Integer' || type === 'Decimal');
 
 export class Fault extends Error {
   constructor(code, path) { super(code); this.code = code; this.path = path; }
@@ -73,15 +75,16 @@ export function narrowPolicy(dcm, policy, previous, path) {
 }
 
 export function validateModel(dcm, p) {
-  shape(dcm, ['format', 'domain', 'types', 'capabilities', 'entrypoints', 'hostKey'], p);
-  requireThat(['keir-dcm/2', 'keir-dcm/3', 'keir-dcm/4'].includes(dcm.format), p);
+  const configured = configuredModel(dcm);
+  shape(dcm, ['format', 'domain', 'types', 'capabilities', 'entrypoints', 'hostKey', ...(configured ? ['params'] : [])], p);
+  requireThat(configured || ['keir-dcm/2', 'keir-dcm/3', 'keir-dcm/4'].includes(dcm.format), p);
   requireThat(canonicalBytes(dcm).length <= LIMITS.dcmBytes, p, 'BUDGET_EXCEEDED');
   shape(dcm.domain, ['id', 'version'], p + '/domain');
   text(dcm.domain.id, p, true); text(dcm.domain.version, p, true);
   const types = keys(dcm.types, p + '/types', 16);
   requireThat(types.length > 0, p);
   for (const name of types) {
-    named(name, p); requireThat(!builtinTypes.has(name) && !numericType(dcm, name), p);
+    named(name, p); requireThat(!builtinTypes.has(name) && !numericType(dcm, name) && !(configured && name === 'params'), p);
     const type = dcm.types[name];
     if (type?.kind === 'nominal') { shape(type, ['kind', 'base'], p); requireThat(type.base === 'String', p); }
     else if (type?.kind === 'enum') {
@@ -114,6 +117,11 @@ export function validateModel(dcm, p) {
         requireThat(declaration.optional === true && scalar(declaration.type), p);
       }
     }
+  }
+  if (configured) {
+    requireThat(record(dcm.params), p + '/params');
+    requireThat(Object.values(dcm.types[dcm.params].fields).every(type => listElement(type)
+      || typeof type === 'string' && dcm.types[type]?.kind === 'list'), p + '/params');
   }
   for (const id of keys(dcm.capabilities, p + '/capabilities', 8)) {
     named(id, p, true);
@@ -148,7 +156,7 @@ export function validateModel(dcm, p) {
     const evaluation = entry.consumer.kind === 'EVALUATION';
     const readOnly = decision || evaluation;
     if (decision) {
-      requireThat(['keir-dcm/3', 'keir-dcm/4'].includes(dcm.format) && entry.trigger === 'REQUEST' && entry.placement === 'BEFORE_COMMIT', p);
+      requireThat(dcm.format !== 'keir-dcm/2' && entry.trigger === 'REQUEST' && entry.placement === 'BEFORE_COMMIT', p);
       const field = dcm.types[entry.output].fields.decision;
       const type = typeof field === 'string' ? dcm.types[field] : undefined;
       requireThat(type?.kind === 'enum' && type.values.length === 2 &&
@@ -156,7 +164,7 @@ export function validateModel(dcm, p) {
       requireThat(Object.values(dcm.types[entry.output].fields)
         .every(declaration => scalar(fieldType(declaration))), p);
     } else if (evaluation) {
-      requireThat(dcm.format === 'keir-dcm/4' && entry.trigger === 'REQUEST' && entry.placement === 'ON_READ', p);
+      requireThat(numericModel(dcm) && entry.trigger === 'REQUEST' && entry.placement === 'ON_READ', p);
       hasEvaluation = true;
     } else {
       requireThat(entry.trigger === 'EVENT' && entry.placement === 'AFTER_COMMIT' && entry.consumer.kind === 'EVENT_REPORT', p);
@@ -214,21 +222,40 @@ export function validateValue(dcm, typeName, value, path, code, numbers) {
 }
 
 export function validateEnvelope(artifact, bound) {
-  shape(artifact, ARTIFACT_FIELDS, '/artifact');
+  const configured = artifact.format === 'keir-artifact/5';
+  shape(artifact, configured ? [...ARTIFACT_FIELDS, 'params'] : ARTIFACT_FIELDS, '/artifact');
   shape(artifact.environment, Object.keys(ENVIRONMENT), '/artifact/environment');
   shape(artifact.modelRef, ['domainId', 'domainVersion', 'format', 'digest', 'descriptorRecipe'], '/artifact/modelRef');
   text(artifact.compiler, '/artifact/compiler', true);
   requireThat(typeof artifact.entrypoint === 'string' && Object.hasOwn(bound.dcm.entrypoints, artifact.entrypoint), '/artifact/entrypoint');
   requireThat(Object.keys(ENVIRONMENT).every(k => artifact.environment[k] === ENVIRONMENT[k]), '/artifact/environment', 'PIN_MISMATCH');
-  requireThat(['keir-artifact/2', 'keir-artifact/3', 'keir-artifact/4'].includes(artifact.format), '/artifact/format');
+  requireThat(configured || ['keir-artifact/2', 'keir-artifact/3', 'keir-artifact/4'].includes(artifact.format), '/artifact/format');
   const legacy = artifact.format === 'keir-artifact/2';
   const modern = artifact.format === 'keir-artifact/4';
   const modernProducer = bound.model.hasEvaluation ? 'keir-compiler-java/0.6.0' : 'keir-compiler-java/0.5.0';
-  requireThat(modern ? artifact.compiler === modernProducer : legacy ? artifact.compiler === 'keir-compiler-java/0.2.0' : ['keir-compiler-java/0.3.0', 'keir-compiler-java/0.3.1', 'keir-compiler-java/0.4.0'].includes(artifact.compiler), '/artifact/compiler', 'PIN_MISMATCH');
-  requireThat(modern ? ['keir-dcm/3', 'keir-dcm/4'].includes(bound.dcm.format) : bound.dcm.format === (legacy ? 'keir-dcm/2' : 'keir-dcm/3'), '/artifact/modelRef', 'PIN_MISMATCH');
-  if (modern) requireThat(artifact.modelRef.descriptorRecipe === bound.modelRef.descriptorRecipe, '/artifact/modelRef', 'PIN_MISMATCH');
+  requireThat(configured ? artifact.compiler === 'keir-compiler-java/0.7.0' : modern ? artifact.compiler === modernProducer : legacy ? artifact.compiler === 'keir-compiler-java/0.2.0' : ['keir-compiler-java/0.3.0', 'keir-compiler-java/0.3.1', 'keir-compiler-java/0.4.0'].includes(artifact.compiler), '/artifact/compiler', 'PIN_MISMATCH');
+  requireThat(configured ? configuredModel(bound.dcm) : modern ? ['keir-dcm/3', 'keir-dcm/4'].includes(bound.dcm.format) : bound.dcm.format === (legacy ? 'keir-dcm/2' : 'keir-dcm/3'), '/artifact/modelRef', 'PIN_MISMATCH');
+  if (modern || configured) requireThat(artifact.modelRef.descriptorRecipe === bound.modelRef.descriptorRecipe, '/artifact/modelRef', 'PIN_MISMATCH');
   requireThat(canonicalBytes(artifact.modelRef).equals(canonicalBytes(bound.modelRef)), '/artifact/modelRef');
   requireThat(typeof artifact.sourceDigest === 'string' && /^sha256:[0-9a-f]{64}$/.test(artifact.sourceDigest), '/artifact/sourceDigest');
+  if (configured) {
+    shape(artifact.params, ['type', 'defaults'], '/artifact/params');
+    requireThat(artifact.params.type === bound.dcm.params, '/artifact/params/type', 'PIN_MISMATCH');
+    validateValue(bound.dcm, bound.dcm.params, artifact.params.defaults, '/artifact/params/defaults', 'ARTIFACT_INVALID');
+  }
+}
+
+export function prepareSettings(dcm, params, supplied) {
+  const values = validateValue(dcm, dcm.params, supplied, '/admission/params', 'ADMISSION_INVALID');
+  const types = Object.create(null);
+  function collect(name) {
+    if (!Object.hasOwn(dcm.types, name) || Object.hasOwn(types, name)) return;
+    const type = types[name] = dcm.types[name];
+    if (type.kind === 'record') Object.values(type.fields).forEach(collect);
+    if (type.kind === 'list') collect(type.element);
+  }
+  collect(dcm.params);
+  return { values, configDigest: digest(canonicalBytes({ ...params, types, values })) };
 }
 
 export function validatePlan(artifact, { dcm, model }) {
@@ -239,13 +266,15 @@ export function validatePlan(artifact, { dcm, model }) {
   requireThat(Array.isArray(artifact.steps) && artifact.steps.length > 0 && artifact.steps.length <= LIMITS.steps, '/artifact/steps', 'BUDGET_EXCEEDED');
   const expressionNames = keys(artifact.expressions, '/artifact/expressions', LIMITS.totalAstNodes);
   const variables = Object.fromEntries([['input', entrypoint.input]]);
-  const guardedResultDataflow = ['keir-compiler-java/0.4.0', 'keir-compiler-java/0.5.0', 'keir-compiler-java/0.6.0'].includes(artifact.compiler);
+  if (configuredModel(dcm)) variables.params = dcm.params;
+  const guardedResultDataflow = ['keir-compiler-java/0.4.0', 'keir-compiler-java/0.5.0', 'keir-compiler-java/0.6.0', 'keir-compiler-java/0.7.0'].includes(artifact.compiler);
   const guardedResults = Object.create(null);
   const contexts = new Map();
   let nextExpression = 0, callCount = 0, writeCount = 0;
   const calls = Object.create(null);
   const names = new Set(['input', 'Boolean', 'String', 'Timestamp', 'Duration', ...Object.keys(dcm.types)]);
-  if (dcm.format === 'keir-dcm/4') { names.add('Integer'); names.add('Decimal'); }
+  if (numericModel(dcm)) { names.add('Integer'); names.add('Decimal'); }
+  if (configuredModel(dcm)) names.add('params');
   const booleanBinds = new Set();
   function binding(value, type, path) {
     const isLiteral = Object.hasOwn(value ?? {}, 'literal');
