@@ -2,7 +2,7 @@
 
 **Implementation brief for Core, the authoring SDK and Daymark.** The [feature](../../roadmap/features/response-projection-consumer.md) owns priority, progress and evidence. The [five-feature handoff, revision 2](design-baseline/public/keir-five-features-handoff.md) supplies the walkthroughs, examples and acceptance cases. All five capabilities are required. The interface names below are proposals until the [specifications](../specs/README.md) adopt them.
 
-Build a weekly review that a person can change without a developer. Show what a revision changes on their own tasks. Then let them authorize a one-time action on an exact selection. Each milestone ends in a working Daymark demo and repeatable tests. Advance on that evidence. No external users, adoption threshold or plugin installation are prerequisites.
+Build a weekly review that a person can change without a developer. Show what a revision changes on their own tasks. Then let them authorize a one-time action on an exact selection. Each milestone ends with repeatable tests, a verified update to the usual local Daymark demo, and an independent walkthrough using its configured live assistant. Advance on that evidence. No external users, adoption threshold or plugin installation are prerequisites.
 
 ## How to start
 
@@ -88,7 +88,7 @@ Hosts without conditional writes and safe recovery stay preview-only. No general
 
 ## Integration readiness
 
-For each milestone, capture the starting records, actions, expected results and observed outcomes. Exercise desktop and mobile, keyboard navigation and recovery after reload where applicable. Use scripted replies for deterministic coverage and separately verify both authored reviews with an authorized configured provider. Keep release, paid calls and changes to running installations within their approvals.
+For each milestone, capture the starting records, actions, expected results and observed outcomes. Exercise desktop and mobile, keyboard navigation and recovery after reload where applicable. Use scripted replies for deterministic coverage. Then rehearse migration on a copy, back up the usual local Daymark demo, update it and verify the served build and retained work. An independent reviewer uses synthetic tasks and the configured live assistant in normal Studio to author or revise a rule that exercises the milestone. They also verify that editing, previewing or applying an existing rule makes no provider call where the milestone promises that. Record the first blocker if the live journey fails. Local rollout and these bounded live checks are approved for all six milestones; package publication remains separate.
 
 Finish with a clean installation of the packaged compiler, runtimes and SDK. Run the same conformance fixtures through both SDK entry paths. Demonstrate the collection contract with the project fixture and settings, matching, preview, exact selection and interrupted-run recovery with the paper and annotation fixture. Verify runtime-only consumers still need neither authoring nor React.
 
