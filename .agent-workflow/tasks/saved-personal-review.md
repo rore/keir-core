@@ -108,3 +108,11 @@ Agent technical review: The architect cleared the Core contract, authorization, 
 Reviewed revision: Daymark `23a369b` reproduces the approved Customizations tree on top of `0099fd9`. It uses the installed SDK built from `4c18758` and Core compiler/runtime built from `41472f5`; the earlier retained and compatibility evidence applies to those same package inputs.
 
 Verification adequacy: The packaged compiler and both runtimes matched 132 complete shared outcomes; Daymark's separate compiler/runtime check matched 18 complete projections. The installed SDK checks exact observations and fail-closed precedence. Expanded Daymark browser checks cover the two-account read-only journey, original-ID retention, stale decisions, and current Live/Draft display on the final tree. Local verification used synthetic data and scripted replies. Hosted integration checks run after the push.
+
+## Local demo and live acceptance
+
+Daymark `23a369b` passed hosted integration, including 406 browser cases, and was installed on the usual local demo. A rehearsal and the actual migration preserved every row in all 37 existing tables; the previous build and a verified backup are available. The owner approved local rollout and bounded live checks for all six milestones.
+
+The first independent live authoring request stopped before compilation: the assistant asked the user for IDs for three new sections, so there was no proposal or draft. [Daymark `5835ffe`](https://github.com/rore/keir-demo-app/commit/5835ffebd9761adaeebeae5c141b7f6257e6769b) tells the assistant to choose IDs for new sections, keep IDs for sections carried over from a saved view, and ask only about unresolved project names. The build and two-account browser case passed with assertions against the actual provider request. Independent review and a live retry on the corrected build remain pending.
+
+The owner also reported that the feature is hard to find, understand and configure, and that “Personal review” is unclear. After this live review round, Claude will independently walk the feature as a first-time user. That review will guide changes to the entry point, visible name, setup, preview and editing. The working label to test is “Task views.” The final walkthrough must be understandable without knowing Studio, section IDs or the approval model in advance.
