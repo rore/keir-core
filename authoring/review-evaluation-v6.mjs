@@ -39,20 +39,30 @@ export function alteredEvaluationProgramsV6(programs, entries, semantics, names)
     const changedExpression = (binding, from, to, replacement) => ({
       cel: binding.cel.slice(0, from) + replacement + binding.cel.slice(to),
     });
-    const used = new Set();
-    const dependencies = node => {
-      if (node?.name) used.add(node.name);
-      for (const value of Object.values(node ?? {})) {
-        if (Array.isArray(value)) value.forEach(dependencies);
-        else if (record(value)) dependencies(value);
+    const uses = new Map();
+    function dependencies(node, gate) {
+      if (node.name) {
+        const paths = uses.get(node.name) ?? [];
+        if (!paths.some(path => same(path, gate))) paths.push(gate);
+        uses.set(node.name, paths);
+      } else if (node.if) {
+        dependencies(node.if, gate);
+        const test = resolve(node.if, scope);
+        dependencies(node.yes, all([gate, test]));
+        dependencies(node.no, all([gate, not(test)]));
+      } else {
+        for (const value of Object.values(node)) {
+          if (Array.isArray(value)) value.forEach(child => dependencies(child, gate));
+          else if (record(value)) dependencies(value, gate);
+        }
       }
-    };
-    const conditions = (binding, put, path) => {
+    }
+    const conditions = (binding, put, path, gate = { value: true }) => {
       if (!binding.cel) return;
       const parts = [], ends = [];
       const tree = parse(binding.cel, parts, ends);
       requireOrderedChoices(tree, path, scope);
-      dependencies(tree);
+      dependencies(tree, gate);
       for (const { from, to, neutral, node } of parts)
         add(flat(words.describe(resolve(node, scope))), copy => put(copy, changedExpression(binding, from, to, neutral)));
       for (let at = 0; at + 2 < ends.length; at++) {
@@ -70,6 +80,7 @@ export function alteredEvaluationProgramsV6(programs, entries, semantics, names)
         const earlier = resolve(first.path.at(-1), scope), later = resolve(second.path.at(-1), scope);
         const fixed = fixedLaterTest(earlier, later, scope);
         const gates = first.path.slice(0, -1).map(test => flat(words.describe(resolve(test, scope))));
+        if (gate.value !== true) gates.unshift(flat(words.describe(gate)));
         for (const laterHolds of [true, false]) {
           if (fixed !== undefined && fixed !== laterHolds) continue;
           const required = [...gates, flat(words.describe(earlier)), flat(words.describe(laterHolds ? later : not(later)))];
@@ -102,8 +113,8 @@ export function alteredEvaluationProgramsV6(programs, entries, semantics, names)
     }
     for (let at = original.steps.length - 1; at >= 0; at--) {
       const { id, let: binding } = original.steps[at];
-      if (binding && used.has(id)) conditions(binding, (copy, next) => { copy.steps[at].let = next; },
-        `/programs/${index}/source/steps/${at}/let`);
+      if (binding && uses.has(id)) conditions(binding, (copy, next) => { copy.steps[at].let = next; },
+        `/programs/${index}/source/steps/${at}/let`, any(uses.get(id)));
     }
     need(altered.some(copy => copy.index === index && copy.kind === 'evaluation'),
       `/programs/${index}/source/return`, 'an evaluation result that can be checked independently');
