@@ -38,7 +38,7 @@
 
 **Approvals:** Approved by user 2026-12-27: "don't ask me for approvals. i approved driving this feature set, meaning i approved everything concerning it"
 
-**State:** Ready for review
+**State:** Blocked or returned to planning
 <!-- agent-workflow:end -->
 
 ## Plan review
@@ -117,4 +117,14 @@ The first independent live authoring request stopped before compilation: the ass
 
 The owner also reported that the feature is hard to find, understand and configure, and that “Personal review” is unclear. After this live review round, Claude will independently walk the feature as a first-time user. That review will guide changes to the entry point, visible name, setup, preview and editing. The working label to test is “Task views.” The final walkthrough must be understandable without knowing Studio, section IDs or the approval model in advance.
 
-The live check used one provider dispatch, with an estimated cost of $0.025576. The owner’s request to see what to do next also exposed a separate limit: placing tasks in priority or due-date-presence sections cannot sort them by priority and actual due date. [Daymark `0154837`](https://github.com/rore/keir-demo-app/commit/01548370aa1d393e9ca8739c95e5fc009d091677) states the limit and asks before proposing a different view. The focused browser run covered this request with a scripted reply and verified no substitute proposal or saved draft. An independent reviewer cleared the section-ID change. The collection milestone covers the actual priority-then-due-date journey. The corrected build is now on the usual local demo, with a new verified backup and all 37 tables preserved. Independent live retry is pending.
+The live check used one provider dispatch, with an estimated cost of $0.025576. The owner’s request to see what to do next also exposed a separate limit: placing tasks in priority or due-date-presence sections cannot sort them by priority and actual due date. [Daymark `0154837`](https://github.com/rore/keir-demo-app/commit/01548370aa1d393e9ca8739c95e5fc009d091677) states the limit and asks before proposing a different view. The focused browser run covered this request with a scripted reply and verified no substitute proposal or saved draft. An independent reviewer cleared the section-ID change. The collection milestone covers the actual priority-then-due-date journey. The corrected build is now on the usual local demo, with a new verified backup and all 37 tables preserved.
+
+Live acceptance is on hold after exploratory results on `23a369b`. The report estimates ten additional calls and $0.39; the exact prompts and transcript are unavailable here. An independent rerun used scripted candidates through `createAuthoring()` with the installed SDK 0.1.3, the `0154837` Daymark model, and the real compiler and Node runtime. It confirmed three distinct failures:
+
+| Supported request | Offline result | Correction to review |
+| --- | --- | --- |
+| Three sections for High, Normal and Low priority | All six priority and status combinations still return `EXAMPLES_INCOMPLETE`. One item cannot be both High and Normal. | Skip only a witness proved impossible from the required scalar enum and exact predicates. Check the other polarity and every feasible distinction; unknown expressions still need evidence. |
+| Red first, then tasks without blue, then the rest | `[red]`, `[]` and `[blue]` are insufficient. Adding `[red, blue]` passes the exact check. | Name the missing truth combination in the one permitted repair. Include prior gates; keep existing examples and expected results fixed. |
+| Show all tasks in one section | `steps: []` fails at `/candidate/programs/0/steps`. One Boolean `let` bound to `true` and used for visibility passes with open and completed examples. | Show the valid one-step form where the tool describes the program. Keep the existing step bounds and exact result checks. |
+
+Before another live request, verify both impossible polarities in different enum rules, named and inline predicates, four ordered sections, and independent fields that still require overlap. Keep proof conservative when a constraint is not understood. Preserve older pinned review evidence and selections and test the changed packet through both SDK paths. The [shared authoring correction](authoring-intent.md) owns first-response behavior and host declarations. Claude's separate first-use review uses a fresh scripted fixture of the corrected build.
