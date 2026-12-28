@@ -80,6 +80,8 @@ Three reviews on 2026-12-23 reached the same conclusion. Two of them were indepe
 
 ## Follow-up
 
+- **Ground the first response in the request and the authorized host facts.** The assistant should prepare supported requests, ask only about an unresolved choice that changes the outcome, and distinguish a known limit from a missing guarantee. A weaker proposal requires the person's agreement. Distinguish an assistant's interpretation from what the program does and what the examples showed. The [work record](../../.agent-workflow/tasks/authoring-intent.md) owns the shared correction and independent checks across hosts.
+
 - **Live / Draft comparison stays available after confirmation.** Daymark `0705877` opens the checked draft while keeping the verified live version available in Personal and Team Studio. Independent review, both screen widths, hosted CI and the backed rollout passed. See the [delivery record](../../.agent-workflow/tasks/daymark-saved-version-switch.md#delivery).
 
 - **Proposal / Live switch delivered.** On `b18d826`, a text acknowledgment could obscure an unsaved rename and leave a misleading save claim in the conversation. The switch retains valid pending proposals after text replies, gives a newer saved draft its own view, and keeps historical proposals readable without a confirm action. The backed rollout to `1b2144f` preserved the active rule, saved work and settings. See the [delivery record](../../.agent-workflow/tasks/daymark-proposal-switch.md).

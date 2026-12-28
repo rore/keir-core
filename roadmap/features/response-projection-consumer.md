@@ -28,7 +28,7 @@ Arbitrary queries, layouts, maps, unbounded sorting or regex, changes to native 
 
 ## Done When
 
-Continue through all six checkpoints. Each needs working software, a repeatable demo, automated checks and updated documentation. Trials, usage data and external integrations are not prerequisites.
+Continue through all six checkpoints. Each needs automated checks, updated documentation, a verified update to the usual local Daymark demo, and independent live authoring through normal Studio and Tasks. Trials, usage data and external integrations are not prerequisites.
 
 | Checkpoint | Demo and acceptance |
 | --- | --- |
@@ -49,4 +49,4 @@ Continue through all six checkpoints. Each needs working software, a repeatable 
 
 **Design input:** [Response transformation, sections 6.5 and 13D](../../docs/internal/design-baseline/public/host-integration-and-hook-contracts-v0.5.md); [Focus-list example, section 4C](../../docs/internal/design-baseline/public/task-management-poc.md).
 
-Milestone 1 is verified for integration: [Daymark `23a369b`](https://github.com/rore/keir-demo-app/commit/23a369b0a6949e557aff8f507037806776e0903c) demonstrates two separately selected Personal reviews through Studio and Tasks on isolated data. The packages and reviews are recorded in the [Work Record](../../.agent-workflow/tasks/saved-personal-review.md). Live provider qualification, package publication and changes to the running demo have separate authorization.
+Milestone 1's [corrected Daymark build](https://github.com/rore/keir-demo-app/commit/01548370aa1d393e9ca8739c95e5fc009d091677) is on the usual local demo with a verified backup. Live acceptance is on hold on supported requests that did not reach a usable draft. The first-use review covers finding, understanding, creating, previewing and editing a task view, including a clear name. The [Work Record](../../.agent-workflow/tasks/saved-personal-review.md) owns this evidence. Package publication is separate.
