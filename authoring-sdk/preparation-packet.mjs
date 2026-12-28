@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 export const PACKET_PIN = 'sha256:31eb1773c3aeda291d7c7fa06eccb13336886fafc8edda3f3425b5c1ed831d7d';
 export const EVALUATION_PACKET_PIN = 'sha256:97e0d470b9d1367a490c17b983efb9be7f94eb3d4f2e069c6c78da38ae5ab964';
-export const CURRENT_EVALUATION_PACKET_PIN = 'sha256:bb55c6c3b1a51f0963c994f452532338c5d6f066b85cc82054906179f39751ef';
+export const CURRENT_EVALUATION_PACKET_PIN = 'sha256:b8385b0288a8847c16ffd2c65222c510b0f650d76d20377ce273f57526723290';
 export const CONVERSATION_GUIDE_PIN = 'sha256:032a386d3aac1bca45bef7cf10f0450be1c6aceef2fc8f85e231b2a4b3a6bdce';
 const profile = { language: 'keir/3', model: 'keir-dcm/4', producer: 'keir-compiler-java/0.5.0', bundle: 'keir-mini-app/1' };
 const evaluationProfile = { ...profile, producer: 'keir-compiler-java/0.6.0' };
@@ -76,6 +76,9 @@ function currentTool(legacy, evaluation) {
     if (!candidate) return tool;
     candidate.agreement.properties.outcomes.items.description = 'One intended outcome in plain language.';
     candidate.agreement.properties.exclusions.items.description = 'One exclusion or limit the person requested or accepted, in plain language.';
+    const action = candidate.cases.items.properties.actions.items;
+    for (const row of action.anyOf ?? [action])
+      row.properties.facts.description = 'Expected result for this example from the requested behavior.';
     if (evaluation && args[1]?.some(declaresEvaluation)) {
       candidate.programs.items.properties.steps.description =
         'One to eight ordered steps. For a constant evaluation, bind a Boolean literal true and use it for a Boolean result.';

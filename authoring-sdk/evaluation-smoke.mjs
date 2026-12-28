@@ -87,6 +87,11 @@ const provider = {
     if (request.toolResult && !repair) return text('The checks finished.');
     if (!repair) currentMessage = JSON.parse(request.input);
     const { currentContext: { base, snapshot }, currentUserMessage } = currentMessage;
+    if (currentUserMessage === 'repair-overlap') {
+      const tool = request.tools.find(({ name }) => name === 'prepare_candidate');
+      assert.match(JSON.stringify(tool), /Expected result for this example from the requested behavior/);
+      assert.doesNotMatch(JSON.stringify(tool), /What the person agreed should be observed/);
+    }
     if (repair) repairHint = JSON.stringify(request.toolResult);
     const inline = currentUserMessage.startsWith('inline');
     const four = currentUserMessage.startsWith('four');
@@ -101,6 +106,7 @@ const provider = {
       'split-yes': '!first ? inner : "first"',
       'split-no': 'first ? "first" : inner',
       'named-chain': 'inner',
+      'repair-overlap': 'inner',
       'priority-exclusive': 'high ? "first" : input.priority == "normal" ? "second" : "other"',
       'priority-negative': 'high ? "first" : !("normal" == input.priority) ? "second" : "other"',
     };
@@ -108,7 +114,8 @@ const provider = {
       ?? (inline ? 'input.first == true ? ("first") : (!(!input.second) ? "second" : "other")'
         : 'first ? "first" : second ? "second" : ' + (four ? 'third ? "third" : "other"' : '"other"'));
     const inner = currentUserMessage.startsWith('split-') ? 'second ? "second" : "other"'
-      : currentUserMessage.startsWith('named-chain') ? 'first ? "first" : second ? "second" : "other"' : null;
+      : currentUserMessage.startsWith('named-chain') || currentUserMessage === 'repair-overlap'
+        ? 'first ? "first" : second ? "second" : "other"' : null;
     // The four-section case covers the last pair. Omitting "Both" leaves
     // only the first pair untested, which the old check silently accepted.
     const examples = exclusive ? [
@@ -199,7 +206,7 @@ missingInvocation = false;
 const beforeRepair = providerCalls;
 await command('send', 'repair-overlap');
 assert.equal(providerCalls - beforeRepair, 2);
-assert.match(repairHint, /Show the earlier result.*first.*second/);
+assert.match(repairHint, /Show the earlier result.*available.*not excluded.*first.*second/);
 assert.equal(state.proposal.source.cases.at(-1).id, 'Both');
 for (const text of ['priority-exclusive', 'priority-negative', 'constant']) {
   await command('send', text);

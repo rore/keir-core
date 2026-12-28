@@ -35,7 +35,7 @@
 
 **Approvals:** Not required at this risk level.
 
-**State:** Ready for review
+**State:** Blocked or returned to planning
 <!-- agent-workflow:end -->
 
 The [saved-review record](saved-personal-review.md#local-demo-and-live-acceptance) owns the live Daymark gate and the three evaluation regressions. This record owns the decision rule and capability descriptions shared across hosts.
@@ -49,3 +49,5 @@ New unconfigured evaluations use edition 6. A comparison of one required enum fi
 The installed SDK evaluation smoke passed both enum polarities, unchanged exact results, an appended overlap repair, constant evaluation and preservation of an older Live selection while rejecting its stale offer. The retained smoke passed with SDK 0.1.1 readback. All ten retained packet files and both compiler JARs match byte-for-byte.
 
 [Daymark `2ca469a`](https://github.com/rore/keir-demo-app/commit/2ca469a9d67a0ff0f23b1d4ded07da7dfbd4be2f) passed a clean install, installed archive verification, the build, 43 focused Node checks and 12 browser checks. The inventory fixture was skipped because its Java assets were not staged. Independent combined review and live qualification remain open.
+
+The independent result review reproduced an incomplete repair hint when a named section choice was returned only for open records. The hint named the tag combination but omitted the open-record condition. The checker correctly rejected the hidden witness. The correction carries the conditions for reaching named choices into the hint, keeping alternative uses separate. The focused rerun and result review remain open.
