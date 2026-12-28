@@ -2,10 +2,11 @@
   "edition": 5,
   "protocol": "keir-authoring-preparation/1",
   "retained": "sha256:97e0d470b9d1367a490c17b983efb9be7f94eb3d4f2e069c6c78da38ae5ab964",
+  "evaluationChecker": "sha256:bb55c6c3b1a51f0963c994f452532338c5d6f066b85cc82054906179f39751ef",
   "instructions": {
     "entry": "docs/agents/keir-settings.md",
-    "bytes": 910,
-    "sha256": "8f1967fcbc699f3b3a2f26db1b02b565d7c4af9f72b881353d2c1f956e2f775d"
+    "bytes": 918,
+    "sha256": "0df1f1d9e0ac9cc262016ac1d9012dbeab0fba1e63d510105e86b584f7ddee08"
   },
   "tools": {
     "entry": "authoring/configured-packet.mjs",

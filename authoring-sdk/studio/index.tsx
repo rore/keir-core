@@ -70,8 +70,8 @@ function Source({ source, previous, previousId, evidence, inUse = false }: { sou
     {!!source.review.gaps.length && <section aria-label="Not tested by the examples"><h4>Example coverage</h4><ul>
       {source.review.gaps.map((gap, index) => <li key={index}>{gap.rule}: {gap.what}{!gap.checked && " (coverage could not be determined)"}</li>)}
     </ul></section>}
-    <h4>Agreed behavior</h4><Facts value={source.agreement} />
-    {evidence && <p role="status">Check {evidence.passed ? "passed" : evidence.status === "CHECK_INCONCLUSIVE" ? "inconclusive" : "failed"} · Evidence {evidence.id}</p>}
+    <h4>Assistant’s interpretation</h4><Facts value={source.agreement} />
+    {evidence && <p role="status">{evidence.passed ? "Examples passed" : evidence.status === "CHECK_INCONCLUSIVE" ? "Examples could not be verified" : "Examples failed"} · Evidence {evidence.id}</p>}
     {evidence?.passed && evidence.eligible === false && <p>Approval requires examples that run every hook.</p>}
     <Examples cases={source.cases} evidence={evidence} view={after.length === 1 ? source.view : undefined} />
     {!!source.review.examples?.length && <details><summary>Changed example details</summary><Exact value={source.review.examples} /></details>}

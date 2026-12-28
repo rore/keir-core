@@ -3,22 +3,27 @@ import { randomUUID } from 'node:crypto';
 import { AuthoringError } from './authoring-provider.mjs';
 import { admitPublishedMiniApp, compileBatchInTurn, PreparationError } from './mini-app-preparation.mjs';
 import { digest, json } from './identity.mjs';
-import { declaresEvaluation, declaresSettings, EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN, supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
+import { CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, declaresSettings, EVALUATION_PACKET_PIN, isCurrentPreparation,
+  isEvaluationPreparationPin, SETTINGS_PACKET_PIN, supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
 
 export function verifyProposal(packet, prepared, altered, { compiler, resolveDefinition, hostId, isolation, check, signal, run }) {
   const models = prepared.programs.map(({ model, entrypoint }) => JSON.parse(resolveDefinition(model, entrypoint).dcmBytes));
   const configured = models.some(declaresSettings);
-  if (configured && !supportsSettings(packet)) throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
-  if (!supportsEvaluation(packet) && models.some(declaresEvaluation))
+  if (configured && (!supportsSettings(packet) || prepared.preparation !== SETTINGS_PACKET_PIN))
+    throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
+  const evaluationPin = isCurrentPreparation(packet) ? CURRENT_EVALUATION_PACKET_PIN : EVALUATION_PACKET_PIN;
+  if (!configured && models.some(declaresEvaluation) && (!supportsEvaluation(packet) || prepared.preparation !== evaluationPin))
     throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
   return packet.verifyExamples(prepared, altered, {
-    run: configured ? async input => {
-      const bundle = readBundle({ ...input, preparation: SETTINGS_PACKET_PIN, params: prepared.params }, resolveDefinition);
-      const observed = await run({ ...input, params: structuredClone(bundle.params), preparation: SETTINGS_PACKET_PIN });
+    async run(input) {
+      const context = { ...input, preparation: prepared.preparation };
+      if (!configured) return run(context);
+      const bundle = readBundle({ ...context, params: prepared.params }, resolveDefinition);
+      const observed = await run({ ...context, params: structuredClone(bundle.params) });
       if (!validInvocations(bundle, input.scenario.actions, observed?.invocations, isolation))
         throw new PreparationError('INVALID_INVOCATION_EVIDENCE', '/cases');
       return observed;
-    } : run,
+    },
     async compile(copies, deadline) {
       const definitions = prepared.programs.map(({ model, entrypoint }) => resolveDefinition(model, entrypoint));
       const compiled = await compileBatchInTurn(compiler, copies.map(({ index, program }) => ({ source: Buffer.from(program.source), definition: definitions[index] })),
@@ -37,8 +42,11 @@ export function readBundle({ programs, artifacts, preparation, params }, resolve
   const bundle = admitPublishedMiniApp(programs, bytes, resolveDefinition, true, undefined, params);
   if (bundle.configDigest !== undefined) {
     if (preparation !== SETTINGS_PACKET_PIN) throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
-  } else if (preparation !== EVALUATION_PACKET_PIN && Object.values(bundle.bindings).some(({ host }) => declaresEvaluation(JSON.parse(host.dcmBytes))))
-    throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
+  } else {
+    const evaluation = Object.values(bundle.bindings).some(({ host }) => declaresEvaluation(JSON.parse(host.dcmBytes)));
+    if (evaluation ? !isEvaluationPreparationPin(preparation) : preparation !== undefined)
+      throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
+  }
   return bundle;
 }
 

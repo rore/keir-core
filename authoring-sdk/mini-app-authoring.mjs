@@ -69,7 +69,7 @@ function failureHint(failures) {
 const missing = { never: 'nothing shows this happening', always: 'nothing shows this not happening', condition: 'nothing shows what happens when only this is not met',
   value: 'nothing shows this value', handler: 'nothing shows this rejection', evaluation: 'no example distinguishes this changed result' };
 const gapHint = gaps => `The examples pass, but they do not show every part of the programs:\n${gaps.slice(0, 16)
-  .map(({ kind, rule, what }) => `- ${rule}. ${what}: ${missing[kind]}.`).join('\n')}\nAdd examples after the existing ones to show these parts. Keep the existing examples, the programs and everything else unchanged. Leave out a part that the declared actions and facts cannot show.`;
+  .map(({ kind, rule, what }) => `- ${rule}. ${what}: ${missing[kind]}.`).join('\n')}\nAdd examples after the existing ones to show these parts. Keep the existing examples, the programs and everything else unchanged. If you cannot provide an example for a required part, explain that instead of removing it.`;
 
 export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefinition, validatePlan, target, base, snapshot, isolation, isolationDigest, hostId, described, examine, names, saved, admit, kind = 'keir.prepared-mini-app/1' }) {
   // One follow-up for each message: a correction of the reported place, added examples, or replaced saved examples.

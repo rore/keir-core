@@ -76,15 +76,16 @@ async function lifecycle(storage, db) {
   const record = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
   let catalogVersion = 'initial', semanticsVersion = 1, compatibleWith = [], incompatibleWith = [];
   let label = 'Before a request', isolationDescription = 'Try a request without saving.';
+  let omitEvent = false, catalogStatus = 'COMPLETE';
   let allowDispatch = false, changeOnComplete = false, flipObservation = false, providerUnavailable = false, calls = 0, interruptAt;
   const bound = bindModel(bytes, {});
   assert.ok(bound.boundModel, JSON.stringify(bound.diagnostic));
   const host = {
     id: 'example.request',
-    discover: () => ({ snapshot: catalogVersion, status: 'COMPLETE', entries: [{ model, format, domain, capabilities, entrypoints, types }] }),
+    discover: () => ({ snapshot: catalogVersion, status: catalogStatus, entries: [{ model, format, domain, capabilities, entrypoints, types }] }),
     semantics: () => ({
       format: 'keir-host-semantics/1', version: semanticsVersion, compatibleWith, incompatibleWith, domains: [domain],
-      events: { [hook]: { label, when: 'Before saving.', startedBy: 'A request.',
+      events: omitEvent ? {} : { [hook]: { label, when: 'Before saving.', startedBy: 'A request.',
         input: 'Whether the request is restricted.', result: 'DENY blocks creation.', failure: 'Creation stops.' } },
       operations: {}, fields: { [`${hook}.restricted`]: { label: 'restricted request', values: { true: 'restricted', false: 'unrestricted' } } },
       relationships: [], limits: [],
@@ -119,6 +120,15 @@ async function lifecycle(storage, db) {
     if (request.toolResult) return text('The first checked offer is available.');
     const { currentContext, currentUserMessage } = JSON.parse(request.input);
     const { base, snapshot, unsavedProposal } = currentContext;
+    if (currentUserMessage === 'Can you refuse restricted requests?') {
+      assert.match(request.instructions, /A question asking you to set up behavior is a request/);
+      assert.match(request.instructions, /An undeclared guarantee is unknown/);
+      assert.doesNotMatch(request.instructions, /A question gets an answer without a proposal/);
+      assert.equal(currentContext.status, 'PARTIAL');
+      assert.deepEqual(currentContext.entries, []);
+      assert.equal(snapshot, catalogVersion);
+      return text('This setup does not say whether I can refuse a request.');
+    }
     if (currentUserMessage === 'Explain the offer') {
       assert.equal(unsavedProposal.cases[0].id, 'Restricted');
       assert.equal(unsavedProposal.programs[0].entrypoint, hook);
@@ -130,7 +140,10 @@ async function lifecycle(storage, db) {
       id, initial: {}, actions: [{ id: 'Submit', operation: 'request.submit', args: { restricted }, facts: { decision } }],
     }));
     return { ...text(''), calls: [{ id: 'prepare', name: 'prepare_candidate', arguments: { candidate: {
-      base, snapshot, agreement: { outcomes: ['Refuse restricted requests.'], exclusions: ['Do not save in a check.'] },
+      base, snapshot, agreement: {
+        outcomes: [currentUserMessage === 'Refuse ordinary requests instead' ? 'Refuse ordinary requests.' : 'Refuse restricted requests.'],
+        exclusions: ['Do not save in a check.'],
+      },
       programs: [{ model: model.digest, entrypoint: hook, domain, name: 'restricted-requests',
          steps: [{ id: 'restricted', let: { cel: 'input.restricted' } }],
          return: [{ name: 'decision', value: { cel: reject === 'restricted' ? 'restricted ? "DENY" : "ALLOW"' : 'restricted ? "ALLOW" : "DENY"' } }] }],
@@ -315,6 +328,7 @@ async function lifecycle(storage, db) {
   assert.equal(calls, callsAfterDispatch);
   await act('send', 'Refuse ordinary requests instead');
   assert.ok(state.proposal);
+  assert.deepEqual(state.proposal.source.agreement.outcomes, ['Refuse ordinary requests.']);
   flipObservation = true;
   await act('confirm');
   flipObservation = false;
@@ -333,6 +347,24 @@ async function lifecycle(storage, db) {
   assert.deepEqual((await authoring.command(session, disable)).replay, { status: 'COMPLETE' });
   catalogVersion = 'initial';
   assert.equal(await authoring.selected(), null);
+  state = await authoring.read(session);
+  omitEvent = true;
+  for (const status of ['COMPLETE', 'PARTIAL']) {
+    catalogStatus = status;
+    await act('send', 'Can you refuse restricted requests?');
+    assert.equal(state.proposal, undefined);
+  }
+  omitEvent = false;
+  catalogStatus = 'COMPLETE';
+  // The scripted provider deliberately misreads this request and supplies
+  // examples for the opposite rule. Passing examples cannot establish intent.
+  await act('send', 'Refuse ordinary requests and allow restricted requests.');
+  assert.deepEqual(state.proposal.source.agreement.outcomes, ['Refuse restricted requests.']);
+  assert.equal(state.proposal.source.review.rules[0].refuses.when, 'restricted');
+  await act('confirm');
+  assert.equal(state.draft.evidence.passed, true);
+  assert.equal(state.draft.approved, false);
+  assert.equal(state.active, null);
 
   if (storage === 'sqlite' && process.env.KEIR_PREVIOUS_SDK) {
     const previousSDK = await import(pathToFileURL(resolve(process.env.KEIR_PREVIOUS_SDK, 'index.mjs')).href);

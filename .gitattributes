@@ -39,3 +39,7 @@
 /docs/agents/keir-settings.md -text
 /authoring/configured-packet.mjs -text
 /authoring/review-configured.mjs -text
+/docs/agents/keir-authoring-conversation-v1.md -text
+/docs/agents/keir-authoring-skill-v6.json -text
+/docs/agents/keir-evaluation-v6.md -text
+/authoring/review-evaluation-v6.mjs -text

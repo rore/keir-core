@@ -55,6 +55,8 @@ Extract it without changing paths or line endings, and check each file against t
 | `operations` | For each action: its `id`, its `input` schema and the `observation` schema for what can be seen afterwards |
 | `facts` | Plain statements about how examples run, such as that a valid write always succeeds there. Facts about real use belong in the semantics document |
 
+For current authoring, use the [versioned conversation instructions](keir-authoring-conversation-v1.md) in place of the old edition-3 instructions. For new evaluations, also use the [edition-6 instructions](keir-evaluation-v6.md) in place of edition 4's prose. Keep the matching language reference and verified packet assets. The SDK's `loadPreparationPacket(bytes, { current: true })` verifies these inputs and assembles the instructions. Read the matching asset set with `{ current: true, evaluation: true }` for evaluation, or `{ current: true }` for older models. Keep editions 3 and 4 intact for existing work.
+
 Use closed object schemas, so the assistant gets a typed field for each value. A schema that the tool can't express becomes a JSON text field.
 
 If an observation is either absent or complete, such as the details of a task that may not have been created, declare it as `anyOf` with an empty closed object and the full object. The assistant then can't leave out one field.

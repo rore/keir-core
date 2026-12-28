@@ -6,6 +6,8 @@ For example, the inventory models declare `lot.mark` and a read `policy.get` tha
 
 The document explains. It does not grant access, change a model or affect a running program. Write facts only: no suggested workflows, instructions to the assistant or expected answers.
 
+Describe the distinctions that could change a person's request. For example, having a due date is different from knowing its value, and ordering groups is different from sorting within them. State what the host fixes, what an extension can choose, and what a missing value means. Take the meaning from the native service and the authorized catalog. If the host does not expose a needed value or guarantee, describe the actual limit when it is known. Keep sample inputs and expected results in the example contract.
+
 ## Format
 
 The host supplies one JSON object for the current scope, with every condition already resolved. All fields are required, and no others are allowed.
@@ -55,7 +57,7 @@ To tie a link to one argument, name it in `from`. For example, `tasks.create.par
 
 `readHostSemantics(document, entries)` in the [preparation packet](../agents/authoring-companion.md#stage-the-edition-3-preparation-packet) checks the document against the current catalog. It rejects unknown names and missing fields. It also returns the catalog an assistant may use, without the facts about anything it left out, and lists what nobody described. Show that list to the host's developers. `undescribedUse(programs, entries)` finds a program that uses something left out.
 
-The check cannot find a false statement or a missing relationship. Test each relationship against the real host, including its failure case.
+The check cannot find a false statement or a missing relationship. Test a declared behavior and a nearby case where it does not hold against the real host, including failure cases for relationships. Verify what reaches the assistant in the authorized catalog and semantics: a guarantee available elsewhere in the application may be absent for the current scope.
 
 An undeclared guarantee is unknown. Omit a relationship when either endpoint or either named event is unavailable. For a visibility link, specify `during` if several events offer the write and `readDuring` if several offer the read. The reader checks each end against the authorized catalog before filtering out undescribed events. For `match`, the review requires equal fixed values for every named pair. Computed arguments alone cannot establish a match.
 
