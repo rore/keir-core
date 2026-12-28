@@ -35,7 +35,7 @@
 
 **Approvals:** Not required at this risk level.
 
-**State:** Ready to implement
+**State:** Ready for review
 <!-- agent-workflow:end -->
 
 The [saved-review record](saved-personal-review.md#local-demo-and-live-acceptance) owns the live Daymark gate and the three evaluation regressions. This record owns the decision rule and capability descriptions shared across hosts.
@@ -46,4 +46,6 @@ Both SDK paths use the same verified conversation guide and report filtered cata
 
 New unconfigured evaluations use edition 6. A comparison of one required enum field can eliminate only the impossible precedence witness. Other comparisons keep both checks. The one repair names the needed combination and appends an example without altering existing expectations. A constant evaluation uses one Boolean step. Existing edition-4 selections keep their original proof; an old unsaved offer cannot authorize a new confirmation. Edition 5 remains reserved for configured authoring and will incorporate the same correction before integration.
 
-The installed SDK evaluation smoke passed both enum polarities, unchanged exact results, an appended overlap repair, constant evaluation and preservation of an older Live selection while rejecting its stale offer. The focused Daymark host checks and two-account desktop and phone browser journey passed on the source candidate with an installed local SDK archive. The inventory live comparison, exact vendored readback and independent combined review remain open.
+The installed SDK evaluation smoke passed both enum polarities, unchanged exact results, an appended overlap repair, constant evaluation and preservation of an older Live selection while rejecting its stale offer. The retained smoke passed with SDK 0.1.1 readback. All ten retained packet files and both compiler JARs match byte-for-byte.
+
+[Daymark `2ca469a`](https://github.com/rore/keir-demo-app/commit/2ca469a9d67a0ff0f23b1d4ded07da7dfbd4be2f) passed a clean install, installed archive verification, the build, 43 focused Node checks and 12 browser checks. The inventory fixture was skipped because its Java assets were not staged. Independent combined review and live qualification remain open.
