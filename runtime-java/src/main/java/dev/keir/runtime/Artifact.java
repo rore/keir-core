@@ -19,7 +19,8 @@ final class Artifact {
     private Artifact() {}
 
     static boolean guardedResultDataflow(Map<String,Object> artifact) {
-        return Set.of("keir-compiler-java/0.4.0","keir-compiler-java/0.5.0","keir-compiler-java/0.6.0").contains(artifact.get("compiler"));
+        return Set.of("keir-compiler-java/0.4.0","keir-compiler-java/0.5.0","keir-compiler-java/0.6.0",
+                "keir-compiler-java/0.7.0").contains(artifact.get("compiler"));
     }
 
     record Plan(Map<String,Object> document, Map<String,Object> dcm, Map<String,Object> entrypoint,
@@ -54,7 +55,8 @@ final class Artifact {
         Object kind = definition(dcm, type).get("kind");
         return SCALARS.contains(type) || numeric(dcm,type) || "nominal".equals(kind) || "enum".equals(kind);
     }
-    static boolean numeric(Map<String,Object> dcm) { return "keir-dcm/4".equals(dcm.get("format")); }
+    static boolean configured(Map<String,Object> dcm) { return "keir-dcm/5".equals(dcm.get("format")); }
+    static boolean numeric(Map<String,Object> dcm) { return "keir-dcm/4".equals(dcm.get("format")) || configured(dcm); }
     static boolean numeric(Map<String,Object> dcm,String type) {
         return numeric(dcm) && ("Integer".equals(type) || "Decimal".equals(type));
     }
@@ -81,8 +83,10 @@ final class Artifact {
 
     static void validateModel(Map<String,Object> dcm) {
         String p = MODEL;
-        exact(dcm, p, "format", "domain", "types", "capabilities", "entrypoints", "hostKey");
-        require(Set.of("keir-dcm/2","keir-dcm/3","keir-dcm/4").contains(dcm.get("format")), p);
+        boolean configured = configured(dcm);
+        if (configured) exact(dcm, p, "format", "domain", "types", "capabilities", "entrypoints", "hostKey", "params");
+        else exact(dcm, p, "format", "domain", "types", "capabilities", "entrypoints", "hostKey");
+        require(configured || Set.of("keir-dcm/2","keir-dcm/3","keir-dcm/4").contains(dcm.get("format")), p);
         require(canonical(dcm).length <= Profile.DCM_BYTES, p, "BUDGET_EXCEEDED");
         exact(dcm.get("hostKey"),p+"/hostKey","source","type");
         Map<String,Object> key = map(dcm.get("hostKey"),p+"/hostKey");
@@ -94,7 +98,8 @@ final class Artifact {
         Map<String,Object> types = bounded(dcm.get("types"), p + "/types", 16);
         require(!types.isEmpty(), p);
         for (var item : new TreeMap<>(types).entrySet()) {
-            named(item.getKey(), p, false); require(!BUILTINS.contains(item.getKey()) && !numeric(dcm,item.getKey()), p);
+            named(item.getKey(), p, false);
+            require(!BUILTINS.contains(item.getKey()) && !numeric(dcm,item.getKey()) && !(configured && "params".equals(item.getKey())), p);
             Map<String,Object> type = map(item.getValue(), p);
             Object kind = type.get("kind");
             if ("nominal".equals(kind)) { exact(type, p, "kind", "base"); require("String".equals(type.get("base")), p); }
@@ -123,6 +128,12 @@ final class Artifact {
                     } else require(valueType(dcm, field, false), p);
                 }
             }
+        }
+        if (configured) {
+            require(recordType(dcm,dcm.get("params")),p+"/params");
+            var fields = map(definition(dcm,(String)dcm.get("params")).get("fields"),p+"/params");
+            require(fields.values().stream().allMatch(field -> field instanceof String type
+                    && !Set.of("Timestamp","Integer","Decimal").contains(type)),p+"/params");
         }
         Map<String,Object> caps = bounded(dcm.get("capabilities"), p + "/capabilities", 8);
         for (var item : new TreeMap<>(caps).entrySet()) {
@@ -157,7 +168,7 @@ final class Artifact {
             named(consumer.get("id"),p,true); text(consumer.get("version"),p,true,256);
             boolean decision="DECISION".equals(consumer.get("kind"));
             boolean evaluation="EVALUATION".equals(consumer.get("kind"));
-            require(decision ? Set.of("keir-dcm/3","keir-dcm/4").contains(dcm.get("format"))
+            require(decision ? !"keir-dcm/2".equals(dcm.get("format"))
                     : evaluation ? numeric(dcm) : "EVENT_REPORT".equals(consumer.get("kind")),path+"/consumer/kind","DCM_INVALID");
             require((decision || evaluation ? "REQUEST" : "EVENT").equals(entry.get("trigger")),path+"/trigger","DCM_INVALID");
             String placement=decision ? "BEFORE_COMMIT" : evaluation ? "ON_READ" : "AFTER_COMMIT";
@@ -259,24 +270,52 @@ final class Artifact {
     }
 
     static void validateEnvelope(Map<String,Object> artifact, Map<String,Object> dcm) {
-        exact(artifact,"/artifact","format","compiler","environment","sourceDigest","modelRef","entrypoint","expressions","steps","return");
+        boolean configured = "keir-artifact/5".equals(artifact.get("format"));
+        if (configured) exact(artifact,"/artifact","format","compiler","environment","sourceDigest","modelRef","entrypoint","expressions","steps","return","params");
+        else exact(artifact,"/artifact","format","compiler","environment","sourceDigest","modelRef","entrypoint","expressions","steps","return");
         text(artifact.get("compiler"),"/artifact/compiler",true,256);
         require(map(dcm.get("entrypoints"),MODEL).containsKey(artifact.get("entrypoint")),"/artifact/entrypoint");
         require(Profile.ENVIRONMENT.equals(artifact.get("environment")),"/artifact/environment","PIN_MISMATCH");
-        require(Set.of("keir-artifact/2","keir-artifact/3","keir-artifact/4").contains(artifact.get("format")),"/artifact/format");
+        require(configured || Set.of("keir-artifact/2","keir-artifact/3","keir-artifact/4").contains(artifact.get("format")),"/artifact/format");
         boolean modern="keir-artifact/4".equals(artifact.get("format")), current="keir-artifact/3".equals(artifact.get("format"));
         boolean evaluation = map(dcm.get("entrypoints"),MODEL).values().stream()
                 .map(entry -> map(entry,MODEL))
                 .anyMatch(entry -> "EVALUATION".equals(map(entry.get("consumer"),MODEL).get("kind")));
         String modernProducer = evaluation ? "keir-compiler-java/0.6.0" : "keir-compiler-java/0.5.0";
-        require(modern ? modernProducer.equals(artifact.get("compiler")) : current
+        require(configured ? "keir-compiler-java/0.7.0".equals(artifact.get("compiler")) : modern ? modernProducer.equals(artifact.get("compiler")) : current
                 ? Set.of("keir-compiler-java/0.3.0", "keir-compiler-java/0.3.1", "keir-compiler-java/0.4.0").contains(artifact.get("compiler"))
                 : "keir-compiler-java/0.2.0".equals(artifact.get("compiler")),"/artifact/compiler","PIN_MISMATCH");
-        require(modern ? Set.of("keir-dcm/3","keir-dcm/4").contains(dcm.get("format"))
+        require(configured ? configured(dcm) : modern ? Set.of("keir-dcm/3","keir-dcm/4").contains(dcm.get("format"))
                 : (current?"keir-dcm/3":"keir-dcm/2").equals(dcm.get("format")),"/artifact/modelRef","PIN_MISMATCH");
-        if (modern) require(Objects.equals(modelRef(dcm).get("descriptorRecipe"),map(artifact.get("modelRef"),"/artifact/modelRef").get("descriptorRecipe")),"/artifact/modelRef","PIN_MISMATCH");
+        if (modern || configured) require(Objects.equals(modelRef(dcm).get("descriptorRecipe"),map(artifact.get("modelRef"),"/artifact/modelRef").get("descriptorRecipe")),"/artifact/modelRef","PIN_MISMATCH");
         require(modelRef(dcm).equals(artifact.get("modelRef")),"/artifact/modelRef");
         require(artifact.get("sourceDigest") instanceof String text && text.matches("sha256:[0-9a-f]{64}"),"/artifact/sourceDigest");
+        if (configured) {
+            var params = map(artifact.get("params"),"/artifact/params");
+            exact(params,"/artifact/params","type","defaults");
+            require(dcm.get("params").equals(params.get("type")),"/artifact/params/type","PIN_MISMATCH");
+            value(dcm,(String)dcm.get("params"),params.get("defaults"),"/artifact/params/defaults","ARTIFACT_INVALID");
+        }
+    }
+
+    record Settings(Object values, String digest) {}
+
+    static Settings prepareSettings(Map<String,Object> dcm, Object declaration, Object supplied) {
+        String name = (String)dcm.get("params");
+        var params = map(declaration,"/artifact/params");
+        Object values = value(dcm,name,supplied,"/admission/params","ADMISSION_INVALID");
+        Map<String,Object> types = new TreeMap<>();
+        collectSettingsTypes(dcm,name,types);
+        return new Settings(values,digest(canonical(Map.of("type",name,"defaults",params.get("defaults"),
+                "types",types,"values",values))));
+    }
+
+    private static void collectSettingsTypes(Map<String,Object> dcm, String name, Map<String,Object> types) {
+        var definition = definition(dcm,name);
+        if (definition.isEmpty() || types.putIfAbsent(name,definition) != null) return;
+        if ("record".equals(definition.get("kind")))
+            map(definition.get("fields"),MODEL).values().forEach(field -> collectSettingsTypes(dcm,(String)field,types));
+        if ("list".equals(definition.get("kind"))) collectSettingsTypes(dcm,(String)definition.get("element"),types);
     }
 
     static Plan validateProgram(Map<String,Object> artifact, Map<String,Object> dcm,
@@ -287,10 +326,11 @@ final class Artifact {
         List<Object> steps = list(artifact.get("steps"),"/artifact/steps");
         Map<String,Object> expressions = bounded(artifact.get("expressions"),"/artifact/expressions",Profile.TOTAL_AST_NODES);
         Map<String,Object> variables = new LinkedHashMap<>(); variables.put("input",entry.get("input"));
+        if (configured(dcm)) variables.put("params",dcm.get("params"));
         Map<String,Object> guardedResults = guardedResultDataflow(artifact) ? new LinkedHashMap<>() : null;
         LinkedHashMap<String,Map<String,Object>> contexts = new LinkedHashMap<>();
         Map<String,Integer> calls = new LinkedHashMap<>(); int callCount = 0, writeCount = 0;
-        Set<String> ids = new HashSet<>(), booleanBinds = new HashSet<>();
+        Set<String> ids = new HashSet<>(variables.keySet()), booleanBinds = new HashSet<>();
         for (int i=0; i<steps.size(); i++) {
             String p = "/artifact/steps/"+i; Map<String,Object> step = map(steps.get(i),p);
             named(step.get("id"),p,false); String id = (String)step.get("id");

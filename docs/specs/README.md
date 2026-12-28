@@ -18,6 +18,7 @@ Use these references when implementing or checking Keir behavior. For a runnable
 | What happens during execution, failure or timeout? | [Runtime contract](runtime.md) |
 | How can a rule check an operation before it is saved? | [Pre-operation decisions](pre-operation-decisions.md) |
 | How do several extensions work together as one mini-app? | [Mini-app contract](mini-app.md) |
+| How do hosts edit rule settings and check which values ran? | [Configured rule settings](configured-settings.md) |
 | How are independent simulation cases checked? | [Simulation protocol](single-effect.md#ordered-simulation-protocol-and-acceptance) |
 
 ## Compatibility

@@ -28,6 +28,7 @@ public final class KeirRuntime {
     public record Diagnostic(String code, String path, String message) {}
     public record Preparation(Prepared prepared, Diagnostic diagnostic) {
         public boolean succeeded() { return prepared != null; }
+        public String configDigest() { return prepared == null || prepared.settings == null ? null : prepared.settings.digest(); }
     }
 
     public record ModelBinding(BoundModel boundModel, Diagnostic diagnostic) {
@@ -53,9 +54,10 @@ public final class KeirRuntime {
         private final Map<String,List<String>> hostFields;
         private final long effectGrant;
         private final BoundModel boundModel;
+        private final Artifact.Settings settings;
 
         private Prepared(Artifact.Plan plan, CheckedCel.Bundle cel, Map<String,Long> grants,
-                         Map<String,List<String>> hostFields, long effectGrant, BoundModel boundModel) {
+                         Map<String,List<String>> hostFields, long effectGrant, BoundModel boundModel, Artifact.Settings settings) {
             this.plan=plan;
             this.cel=cel;
             this.grants=Map.copyOf(grants);
@@ -64,6 +66,7 @@ public final class KeirRuntime {
             this.hostFields=Collections.unmodifiableMap(fields);
             this.effectGrant=effectGrant;
             this.boundModel=boundModel;
+            this.settings=settings;
         }
     }
 
@@ -73,6 +76,7 @@ public final class KeirRuntime {
         public Map<String,Object> toMap() { return document; }
         public byte[] toJson() { return canonical(document); }
         public String classification() { return (String)document.get("classification"); }
+        public String configDigest() { return (String)document.get("configDigest"); }
         public Map<String,Object> result() { return document.containsKey("result") ? map(document.get("result"),"") : null; }
         public Map<String,Object> error() { return document.containsKey("error") ? map(document.get("error"),"") : null; }
         @SuppressWarnings("unchecked") public List<Map<String,Object>> trace() { return (List<Map<String,Object>>)document.get("trace"); }
@@ -128,12 +132,22 @@ public final class KeirRuntime {
     }
 
     public static Preparation prepareProgram(byte[] artifactBytes, BoundModel boundModel) {
+        return prepareProgram(artifactBytes,boundModel,null,false);
+    }
+
+    public static Preparation prepareProgram(byte[] artifactBytes, BoundModel boundModel, Object params) {
+        return prepareProgram(artifactBytes,boundModel,params,true);
+    }
+
+    private static Preparation prepareProgram(byte[] artifactBytes, BoundModel boundModel, Object params, boolean supplied) {
         try {
             require(boundModel!=null,"ADMISSION_INVALID","/binding");
+            require(Artifact.configured(boundModel.dcm)==supplied,"ADMISSION_INVALID","/admission");
             require(artifactBytes!=null,"ARTIFACT_INVALID","/artifact");
             require(artifactBytes.length<=Profile.ARTIFACT_BYTES,"BUDGET_EXCEEDED","/artifact");
             Map<String,Object> artifact=map(parseCanonical(artifactBytes.clone()),"/artifact");
             Artifact.validateEnvelope(artifact,boundModel.dcm);
+            var settings=supplied ? Artifact.prepareSettings(boundModel.dcm,artifact.get("params"),params) : null;
             Map<String,Object> entry=map(map(boundModel.dcm.get("entrypoints"),"").get(artifact.get("entrypoint")),"");
             CapabilityPolicy.State policy=CapabilityPolicy.narrow(CapabilityPolicy.catalog(boundModel.dcm),
                     entry.getOrDefault("capabilityPolicy",Map.of()),"/artifact/entrypoint/capabilityPolicy","ARTIFACT_INVALID");
@@ -147,7 +161,7 @@ public final class KeirRuntime {
                 Map<String,Object> definition=map(parameter.getValue(),"");
                 if ("host".equals(definition.get("binding"))) hostFields.computeIfAbsent(parameter.getKey(),ignored->new ArrayList<>()).add((String)definition.get("type"));
             }
-            return new Preparation(new Prepared(plan,cel,policy.ceilings(),hostFields,effectGrant,boundModel),null);
+            return new Preparation(new Prepared(plan,cel,policy.ceilings(),hostFields,effectGrant,boundModel,settings),null);
         } catch (RuntimeException failure) { return new Preparation(null,diagnostic(failure,"ARTIFACT_INVALID","/artifact")); }
     }
 
@@ -204,6 +218,7 @@ public final class KeirRuntime {
             if (error!=null) outcome.put("error",error);
             if (result!=null || error==null) outcome.put("result",result);
             outcome.put("effects",receipt==null?List.of():List.of(receipt));
+            if (prepared!=null && prepared.settings!=null) outcome.put("configDigest",prepared.settings.digest());
             outcome.put("trace",trace); return new Outcome(outcome);
         }
         private Outcome failed(Throwable failure) {
@@ -220,6 +235,7 @@ public final class KeirRuntime {
             clock=new InvocationClock(invocation.deadline().clock(),invocation.deadline().expiresAtMs());
             clock.remaining("");
             state.put("input",activation.accept("input",(String)prepared.plan.entrypoint().get("input"),input,"/input","INPUT_INVALID"));
+            if (prepared.settings!=null) state.put("params",prepared.settings.values());
             try {
                 shape(invocation.bindings(),prepared.hostFields.keySet(),"/hostBindings");
                 for (var field:prepared.hostFields.entrySet()) {

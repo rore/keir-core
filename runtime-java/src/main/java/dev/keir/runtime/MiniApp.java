@@ -14,13 +14,24 @@ public final class MiniApp {
 
     private MiniApp() {}
 
-    public record Bundle(String bundleDigest, Map<String, KeirRuntime.Prepared> hooks) {
+    public record Bundle(String bundleDigest, Map<String, KeirRuntime.Prepared> hooks, String configDigest) {
+        public Bundle(String bundleDigest, Map<String, KeirRuntime.Prepared> hooks) { this(bundleDigest,hooks,null); }
         public Bundle { hooks = Map.copyOf(hooks); }
     }
     public record Verdict(String status, Integer row) {}
 
     public static Bundle prepare(byte[] manifestBytes, Map<String, byte[]> artifacts,
                                  Map<String, KeirRuntime.BoundModel> models) {
+        return prepare(manifestBytes,artifacts,models,null,false);
+    }
+
+    public static Bundle prepare(byte[] manifestBytes, Map<String, byte[]> artifacts,
+                                 Map<String, KeirRuntime.BoundModel> models, Object params) {
+        return prepare(manifestBytes,artifacts,models,params,true);
+    }
+
+    private static Bundle prepare(byte[] manifestBytes, Map<String, byte[]> artifacts,
+                                  Map<String, KeirRuntime.BoundModel> models, Object params, boolean supplied) {
         if (manifestBytes == null || artifacts == null || models == null || manifestBytes.length > 4096)
             throw invalidBundle();
         var bytes = manifestBytes.clone();
@@ -31,6 +42,7 @@ public final class MiniApp {
         if (hooks.isEmpty() || hooks.size() > 8 || !hooks.keySet().equals(artifacts.keySet())
                 || !hooks.keySet().equals(models.keySet())) throw invalidBundle();
         var prepared = new LinkedHashMap<String, KeirRuntime.Prepared>();
+        String configDigest = null;
         for (var entry : hooks.entrySet()) {
             String hook = entry.getKey();
             byte[] artifact = artifacts.get(hook);
@@ -39,11 +51,13 @@ public final class MiniApp {
             byte[] snapshot = artifact.clone();
             if (!digest(snapshot).equals(entry.getValue()) || !hook.equals(map(parseCanonical(snapshot), "").get("entrypoint")))
                 throw invalidBundle();
-            var result = KeirRuntime.prepareProgram(snapshot, models.get(hook));
-            if (!result.succeeded()) throw invalidBundle();
+            var result = supplied ? KeirRuntime.prepareProgram(snapshot,models.get(hook),params)
+                    : KeirRuntime.prepareProgram(snapshot,models.get(hook));
+            if (!result.succeeded() || (configDigest != null && !configDigest.equals(result.configDigest()))) throw invalidBundle();
+            configDigest = result.configDigest();
             prepared.put(hook, result.prepared());
         }
-        return new Bundle(digest(bytes), prepared);
+        return new Bundle(digest(bytes), prepared, configDigest);
     }
 
     public static Verdict compare(Map<String, Object> expected, Map<String, Object> observed) {

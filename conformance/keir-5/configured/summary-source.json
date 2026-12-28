@@ -1,0 +1,9 @@
+{
+  "language": "keir/4",
+  "domain": {"id": "example.configured-review", "version": "1", "fingerprint": "sha256:fe5776f79089efa717963f5e29e0ff8ded60b941969eed743e2be666e624aa8a"},
+  "entrypoint": "Summary",
+  "name": "summary-configured",
+  "params": {"type": "Settings", "defaults": {"excluded": ["someday"], "enabled": true, "mode": "exclude", "note": ""}},
+  "steps": [{"id": "shown", "let": {"cel": "params.enabled && params.note == '' && !(input.project in params.excluded)"}}],
+  "return": {"record": {"shown": {"cel": "shown"}}}
+}
