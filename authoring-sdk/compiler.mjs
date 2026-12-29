@@ -9,6 +9,13 @@ import { compiler as COMPILER, batch as BATCH } from './dist/compiler-pins.mjs';
 
 const IDENTITY = 'keir-compiler-java/0.5.0';
 const EVALUATION_PRODUCER = 'keir-compiler-java/0.6.0';
+const SETTINGS_PRODUCER = 'keir-compiler-java/0.7.0';
+export function compilerForModel(model) {
+  if (model.format === 'keir-dcm/5') return SETTINGS_PRODUCER;
+  const evaluates = model.format === 'keir-dcm/4'
+    && Object.values(model.entrypoints).some(entry => entry.consumer.kind === 'EVALUATION');
+  return evaluates ? EVALUATION_PRODUCER : IDENTITY;
+}
 const SOURCE_LIMIT = 65_536, OUTPUT_LIMIT = 1_048_576, ERROR_LIMIT = 16_384;
 // The launcher has the same limits. All three count the framing around the documents.
 const BATCH_JOBS = 8_192, BATCH_INPUT = 48 * 1_048_576, BATCH_OUTPUT = 64 * 1_048_576;
@@ -41,9 +48,9 @@ export const isCompilerDiagnosticCode = code => Object.hasOwn(messages, code);
 export const compilerDiagnosticMessage = code => messages[code];
 const structural = new Set(('domain id version fingerprint entrypoint name language steps return record args call let cel literal type when onError '
   + 'capabilities parameters types fields consumer kind grants capabilityPolicy format effect input output errors values binding').split(' '));
-const sourceCollection = /^\/source(\/steps\/(0|[1-9][0-9]?)\/args|\/return\/record)(?:\/([A-Za-z][A-Za-z0-9_]{0,99})(?:\/(cel|literal|type))?)?$/;
+const sourceSlot = /^\/source\/(steps\/\d+\/(?:let|args\/[A-Za-z][A-Za-z0-9_]*|onError\/[A-Za-z][A-Za-z0-9_]*\/record\/[A-Za-z][A-Za-z0-9_]*)|return\/record\/[A-Za-z][A-Za-z0-9_]*)(?:\/(cel|literal|type))?$/;
 // Keep candidate compiler pointers out of the public diagnostic and persisted state.
-const collectionPointers = new WeakMap();
+const sourcePointers = new WeakMap();
 
 export class CompilerError extends Error {
   constructor(code) {
@@ -94,8 +101,8 @@ function publicDiagnostics(item) {
       path += '/' + part;
     }
     const safe = Object.freeze({ code: item.code, path, message: messages[item.code] });
-    const collection = sourceCollection.exec(item.path);
-    if (collection?.[3]) collectionPointers.set(safe, collection.slice(3));
+    const slot = sourceSlot.exec(item.path);
+    if (slot) sourcePointers.set(safe, slot.slice(1));
     return Object.freeze([safe]);
   } catch { throw failure('COMPILER_FAILED'); }
 }
@@ -109,21 +116,26 @@ function agentParameterType(model, entrypoint, capability, parameter) {
   return slot?.binding === 'agent' ? slot.type : null;
 }
 
-export function sourceLiteralRepair(item, source, definition) {
-  if (!['TYPE_MISMATCH', 'NOMINAL_MISMATCH'].includes(item.code)) return null;
-  const [name, leaf] = collectionPointers.get(item) ?? [];
-  if (!name || leaf && !['type', 'literal'].includes(leaf)) return null;
+export function sourceBindingRepair(item, source, definition) {
+  const [pointer, leaf] = sourcePointers.get(item) ?? [];
+  if (!pointer) return null;
+  const cel = leaf === 'cel';
+  if (!(cel ? ['SYNTAX_INVALID', 'TYPE_MISMATCH', 'NOMINAL_MISMATCH', 'ENUM_MISMATCH', 'DATAFLOW_UNAVAILABLE']
+    : ['TYPE_MISMATCH', 'NOMINAL_MISMATCH']).includes(item.code)) return null;
+  const path = pointer.split('/');
   const model = JSON.parse(definition.dcmBytes);
   const hook = model.entrypoints[definition.pins.hook];
-  const match = /^\/source\/steps\/(\d+)\/args(?:\/|$)/.exec(item.path);
-  const index = match && Number(match[1]);
-  const call = index === null ? null : source.steps?.[index]?.call;
-  const path = index === null ? ['return', 'record', name] : ['steps', index, 'args', name];
-  if (index === null && !item.path.startsWith('/source/return/record')) return null;
-  const expectedType = index === null && Object.hasOwn(model.types[hook.output]?.fields ?? {}, name)
-    ? model.types[hook.output].fields[name] : agentParameterType(model, definition.pins.hook, call, name);
+  const step = path[0] === 'steps' ? source.steps?.[path[1]] : undefined;
+  const field = path.at(-1);
+  const fields = model.types[hook.output]?.fields;
+  if (path[2] === 'onError' && !model.capabilities[step?.call]?.errors?.includes(path[3])) return null;
+  const expectedType = path[2] === 'args' ? agentParameterType(model, definition.pins.hook, step?.call, field)
+    : path[2] === 'let' ? undefined : Object.hasOwn(fields ?? {}, field) && fields[field];
+  if (!expectedType && path[2] !== 'let') return null;
   const value = path.reduce((value, key) => Object.hasOwn(value ?? {}, key) ? value[key] : null, source);
-  return expectedType && Object.hasOwn(value ?? {}, 'literal') ? { path, expectedType } : null;
+  if (cel && typeof value?.cel === 'string') return { path, field: 'cel', expectedType };
+  if (!cel && expectedType && Object.hasOwn(value ?? {}, 'literal')) return { path, field: 'type', expectedType };
+  return null;
 }
 
 function childEnvironment(directory) {
@@ -262,9 +274,7 @@ export function createCompiler({ modelBytes, javaExecutable } = {}, {
          || trusted.dcmBytes.length > SOURCE_LIMIT || definition.pins.compiler !== trusted.pins.compiler
          || trusted.pins.modelRef.digest !== 'sha256:' + hash(trusted.dcmBytes)) throw 0;
     const model = JSON.parse(utf8.decode(trusted.dcmBytes));
-    const evaluates = model.format === 'keir-dcm/4'
-      && Object.values(model.entrypoints).some(entry => entry.consumer.kind === 'EVALUATION');
-    if (trusted.pins.compiler !== (evaluates ? EVALUATION_PRODUCER : IDENTITY)) throw 0;
+    if (trusted.pins.compiler !== compilerForModel(model)) throw 0;
     return Buffer.from(trusted.dcmBytes);
   }
 

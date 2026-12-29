@@ -25,6 +25,12 @@ class ReleaseAssetTest(unittest.TestCase):
         evaluation = verifier["evaluation_compiler_version"]
         self.assertIsNone(evaluation("0.5.2"))
         self.assertEqual(evaluation("0.6.0"), "0.6.0")
+        configured = verifier["configured_compiler_version"]
+        self.assertIsNone(configured("0.5.2"))
+        self.assertEqual(configured("0.6.0"), "0.7.0")
+        asset = verifier["authoring_asset"]
+        self.assertEqual(asset("0.5.2"), "keir-authoring-0.1.0.tgz")
+        self.assertEqual(asset("0.6.0"), "keir-authoring-0.1.3.tgz")
 
     def test_numeric_package_selection_keeps_old_bytes_and_complete_oracles(self):
         from subprocess import CompletedProcess

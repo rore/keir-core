@@ -2,10 +2,10 @@ import { useState, type ReactNode } from "react";
 import StudioComposer from "./StudioComposer";
 import { DecisionButton, RuleChangeList, RuleSummary, RuleVersionSwitch, type RulePane } from "./rules";
 import { ruleChanges, type RuleFacts } from "./rule-changes";
-import type { EvaluationView, StudioAction, StudioSource, StudioState } from "./state";
+import type { EvaluationView, StudioAction, StudioSendOptions, StudioSource, StudioState } from "./state";
 
 export { StudioComposer };
-export type { StudioAction, StudioSource, StudioState } from "./state";
+export type { StudioAction, StudioSendOptions, StudioSource, StudioState } from "./state";
 
 function Exact({ value }: { value: unknown }) {
   return <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(value, null, 2)}</pre>;
@@ -64,6 +64,10 @@ function Source({ source, previous, previousId, evidence, inUse = false }: { sou
   return <>
     {changes && before && <RuleChangeList changes={changes} before={before} after={after} version={previousId ?? "saved"} inUse={inUse} />}
     <h4>What it does</h4><RuleSummary rules={after} />
+    {source.review.dependencies?.map(({ outcome, mode, links }) => <section key={outcome} aria-label={`Outcome ${outcome} dependencies`}>
+      {mode === "independent" ? <p>Outcome {outcome}: independent hooks</p> : <ul>{links.map(({ declaration, example }, index) =>
+        <li key={index}>{declaration.fact} {declaration.sameObject} {declaration.condition} {declaration.holds} {declaration.otherwise} Example: {example}.</li>)}</ul>}
+    </section>)}
     {source.view && <section aria-label="Section order"><h4>Section order</h4>
       <ol>{source.view.sections.map(({ id, label }) => <li key={id}>{label} ({id})</li>)}</ol>
     </section>}
@@ -79,11 +83,12 @@ function Source({ source, previous, previousId, evidence, inUse = false }: { sou
 }
 
 export function Studio({ state, pending, error, act, title = "Customization Studio", composerLabel = "Message to assistant", hint }: {
-  state: StudioState; pending: boolean; error?: string; act: (action: StudioAction, text?: string) => Promise<boolean>;
+  state: StudioState; pending: boolean; error?: string; act: (action: StudioAction, text?: string, options?: StudioSendOptions) => Promise<boolean>;
   title?: string; composerLabel?: string; hint?: ReactNode;
 }) {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<{ pane: RulePane; decisionKey: string }>();
+  const [mode, setMode] = useState<{ label: string; options: StudioSendOptions }>();
   const { proposal, draft, active } = state;
   const proposalKey = proposal && (proposal.id ?? JSON.stringify(proposal.source));
   const decisionKey = JSON.stringify([proposalKey, draft?.revisionId]);
@@ -94,6 +99,8 @@ export function Studio({ state, pending, error, act, title = "Customization Stud
   const pane = picked && picked.decisionKey === decisionKey && versions[picked.pane] ? picked.pane
     : proposal ? "proposal" : versions.draft ? "draft" : "live";
   const choose = (pane: RulePane) => setPicked({ pane, decisionKey });
+  const edit = (kind: RulePane, id: string) => setMode({ label: `Edit ${versions[kind]}`,
+    options: { edit: { kind, id, ...(kind !== "proposal" && proposal?.id && { replaceOfferId: proposal.id }) } } });
   return <section className="read-studio shared-completion-studio" aria-label="Customization Studio">
     <h1>{title}</h1>
     <p>Version {state.version}</p>
@@ -107,22 +114,28 @@ export function Studio({ state, pending, error, act, title = "Customization Stud
     <section aria-label="Conversation">
       {state.messages.map((message, index) => <p key={index}><strong>{message.role}:</strong> {message.text}</p>)}
       {hint}
+      <button type="button" disabled={pending} onClick={() => setMode({ label: "Explain only", options: { explainOnly: true } })}>Explain only</button>
+      {mode && <p>{mode.label} <button type="button" onClick={() => setMode(undefined)}>Clear choice</button></p>}
       <StudioComposer label={composerLabel} text={text} change={setText} canSend={!pending && !!text.trim()}
         submit={event => {
           event.preventDefault();
           if (!pending && text.trim()) {
             const sent = text;
-            void act("send", sent).then(ok => { if (ok) setText(current => current === sent ? "" : current); });
+            void act("send", sent, mode?.options).then(ok => {
+              if (ok) { setText(current => current === sent ? "" : current); setMode(current => current === mode ? undefined : current); }
+            });
           }
         }} />
     </section>
     <RuleVersionSwitch versions={versions} selected={pane} choose={choose} />
     {pane === "proposal" && proposal && <section aria-label="Current proposal"><h2>Proposed rule</h2><p>Not saved</p>
       <DecisionButton disabled={pending} onClick={() => act("confirm")}>Confirm</DecisionButton>
+      {proposal.id && <DecisionButton disabled={pending} onClick={() => edit("proposal", proposal.id!)}>Edit this proposal</DecisionButton>}
       <Source source={proposal.source} previous={draft?.source ?? active?.source} previousId={draft?.revisionId ?? active?.revisionId}
         inUse={!!active && (!draft || sameRevision)} />
     </section>}
     {pane === "draft" && draft && <section aria-label="Saved draft"><h2>Saved draft</h2><p>Revision {draft.revisionId} · {draft.approved ? "Approved" : "Not approved"}</p>
+      <DecisionButton disabled={pending || draft.current === false} onClick={() => edit("draft", draft.revisionId)}>Edit this draft</DecisionButton>
       {draft.current === false && <p>The host changed since this draft was prepared. Ask for a new review.</p>}
       <DecisionButton disabled={pending || draft.current === false} onClick={() => act("check")}>Check examples</DecisionButton>{" "}
       <DecisionButton disabled={pending || draft.current === false || !draft.evidence?.passed || draft.evidence.eligible === false || !!draft.approved} onClick={() => act("approve")}>Approve this draft</DecisionButton>{" "}
@@ -130,6 +143,7 @@ export function Studio({ state, pending, error, act, title = "Customization Stud
       <Source source={draft.source} previous={active?.revisionId !== draft.revisionId ? active?.source : undefined} previousId={active?.revisionId} evidence={draft.evidence} inUse />
     </section>}
     {pane === "live" && active && <section aria-label="Active rule"><h2>Active rule</h2><p>Revision {active.revisionId} · In use now</p>
+      <DecisionButton disabled={pending} onClick={() => edit("live", active.revisionId)}>Edit the live version</DecisionButton>
       <DecisionButton disabled={pending} onClick={() => act("disable")}>Disable</DecisionButton>{" "}
       {sameRevision && <DecisionButton disabled={pending || draft.current === false} onClick={() => act("check")}>Check examples</DecisionButton>}
       <Source source={active.source} evidence={active.evidence} />

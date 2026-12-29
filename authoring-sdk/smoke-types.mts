@@ -1,4 +1,4 @@
-import { createAuthoring, type Host, type Provider, type Store } from '@keir/authoring';
+import { createAuthoring, type FixedHost, type Host, type Provider, type Store } from '@keir/authoring';
 import { readAuthoringConfig } from '@keir/authoring/authoring-config';
 import { createAuthoringProvider } from '@keir/authoring/authoring-provider';
 
@@ -37,3 +37,11 @@ createAuthoring({
   provider,
   beforeDispatch({ actor, target, signal }) { return actor !== target && !signal?.aborted; },
 });
+const fixed: FixedHost = {
+  id: host.id,
+  models: [new Uint8Array()],
+  semantics: host.semantics(),
+  isolation: host.isolation(),
+  observeCase: host.observeCase,
+};
+createAuthoring({ host: fixed, provider, store });

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { AuthoringError, abortable, providerDispatchFailure, PROVIDER_REPLY_CODES } from './authoring-provider.mjs';
 
 export function retainsOffer(result) {
-  return !result?.proposal && !result?.diagnostics?.some(({ code }) => code === 'EXAMPLES_FAILED' || code === 'EXAMPLES_UNAVAILABLE');
+  return !result?.proposal;
 }
 
 export function offerContext(facts, optional, omitted = false) {
@@ -23,10 +23,39 @@ const size = value => Buffer.byteLength(JSON.stringify(value));
 const active = new Set();
 const correctionUnavailable = new Set(['DISPATCH_DENIED', 'AI_BUSY', 'PROVIDER_UNAVAILABLE', 'PROVIDER_TIMEOUT',
   'PROVIDER_RATE_LIMIT', 'PROVIDER_REDIRECT', 'CREDENTIALS_INVALID', ...PROVIDER_REPLY_CODES]);
+const rejectionMessages = Object.freeze({
+  EXAMPLES_FAILED: 'The isolated examples ran, but at least one result differed from what was expected. No draft was saved. Check which result you want before trying again.',
+  EXAMPLES_UNAVAILABLE: 'The isolated examples could not verify the result. No draft was saved. Ask what the app can check.',
+  EXAMPLES_INCOMPLETE: 'The examples did not show every required part of the rule. No draft was saved. Ask which case would demonstrate the missing behavior.',
+  LINK_UNAVAILABLE: 'The required relationship between the steps was not verified. No draft was saved. Ask which relationship the app declares and what an example can check.',
+  CAPABILITY_UNAVAILABLE: 'A step requires an operation outside this discussion’s available catalog. No draft was saved. Ask which operations are available.',
+  REVIEW_UNAVAILABLE: 'The rule could not be described from the app’s declarations. No draft was saved. Ask what the available declarations cover.',
+  REPAIR_CHANGED_CANDIDATE: 'The correction did not make only the permitted change. No draft was saved. Send a new request to try again.',
+  DATAFLOW_UNAVAILABLE: 'An expression referred to a value that was unavailable there. No draft was saved. Ask which values are available.',
+  TYPE_MISMATCH: 'A value did not match the type required by the app. No draft was saved. Ask which values the app accepts.',
+});
+const rejectedMessage = 'The request could not be prepared using the tools and declarations available for this turn. No draft was saved. Ask what is available or send a new request.';
 const string = Object.freeze({ type: 'string' });
 const tool = (name, description, properties) => Object.freeze({ name, description,
   parameters: Object.freeze({ type: 'object', properties: Object.freeze(properties), required: Object.freeze(Object.keys(properties)), additionalProperties: false }) });
-export const clarificationTool = tool('ask_clarification', 'After checking feasibility, ask one question about an unresolved business choice that changes the outcome and has no declared default. Then pause.', { question: string });
+export const clarificationTool = tool('ask_clarification', 'After checking feasibility, ask one question about an unresolved business choice that changes the outcome and has no declared default. Then pause. Before asking about a rejected operation or failed check, read the applicable event failure policy. If the host already decides the outcome, preserve it and prepare the supported request. An optional error handler is not a choice the person needs to make. A failed read is not a successful negative result.', { question: string });
+
+export function normalizeSendOptions({ explainOnly, edit }) {
+  if (!(explainOnly === undefined || typeof explainOnly === 'boolean')) fail('INVALID_COMMAND');
+  if (edit === undefined) return explainOnly ? { explainOnly } : {};
+  if (explainOnly || !object(edit) || !['live', 'draft', 'proposal'].includes(edit.kind)
+      || typeof edit.id !== 'string' || !edit.id.isWellFormed() || !edit.id.trim() || edit.id.length > 128
+      || Object.keys(edit).some(key => !['kind', 'id', 'replaceOfferId'].includes(key))
+      || Object.hasOwn(edit, 'replaceOfferId') && (edit.kind === 'proposal' || typeof edit.replaceOfferId !== 'string'
+        || !edit.replaceOfferId.isWellFormed() || !edit.replaceOfferId.trim() || edit.replaceOfferId.length > 128)) fail('INVALID_COMMAND');
+  return { edit: { kind: edit.kind, id: edit.id,
+    ...(Object.hasOwn(edit, 'replaceOfferId') && { replaceOfferId: edit.replaceOfferId }) } };
+}
+
+export function checkEditOffer(edit, pendingOfferId) {
+  if (edit && (edit.kind === 'proposal' ? !pendingOfferId || edit.id !== pendingOfferId
+    : edit.replaceOfferId !== pendingOfferId)) fail('STALE_CONTEXT');
+}
 
 export function describedCatalog(published, { entries, semantics, undescribed }) {
   const status = published.status === 'COMPLETE' && (undescribed.events.length || undescribed.operations.length)
@@ -79,7 +108,7 @@ function diagnostics(value) {
 
 // Await durable checkpoints and verify live ownership before dispatch.
 export async function runAuthoringTurn({ provider, host, context, state, input, transcript, signal,
-  instructions, tools, hostTools = {}, discoverBeforeReply = false,
+  instructions, tools, hostTools = {}, discoverBeforeReply = false, pendingOfferId,
   maxProviderCalls = Infinity, maxRepairs = 1, requireDiagnosedRepair = false }) {
   if (!instructions) return { status: 'BLOCKED', code: 'AUTHORING_GUIDE_UNAVAILABLE' };
   if (!object(context) || !object(state) || !integer(state.version) || !object(state.counts) || !object(state.usage)
@@ -92,7 +121,8 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
   const elapsed = () => Math.max(0, Math.ceil(performance.now() - start));
   let admitted = false, registered = false, journalOpen = false, checkpointFailed = false, recordedMs = 0;
   let renewals = 0, lastRenewal = '', lastTool = null;
-  let repairOffer = null, repairs = 0, dispatchedRequest;
+  let repairOffer = null, repairs = 0, dispatchedRequest, branchRepair;
+  let settledRejection;
   const settledFacts = new Map();
   const identity = Object.fromEntries(['ownerId', 'sessionId', 'conversationId', 'runId'].map(key => [key, state[key]]));
   const ownState = () => Object.entries(identity).every(([key, value]) => state[key] === value);
@@ -147,6 +177,13 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
     if (!admitted) return event;
     if (!ownState()) return { status: 'BLOCKED', code: 'STALE_CONTEXT' };
     if (!['BLOCKED', 'CANCELLED'].includes(event.status)) await checkNow();
+    if (settledRejection && !journalOpen && !checkpointFailed && event.status === 'BLOCKED'
+        && ['SHARED_OFFER_INVALID', 'INVALID_TOOL_ARGUMENTS'].includes(event.code)) {
+      const preparationCode = Object.hasOwn(rejectionMessages, settledRejection) ? settledRejection : undefined;
+      event = { ...event, message: preparationCode ? rejectionMessages[preparationCode] : rejectedMessage,
+        rejection: { runId: identity.runId, version: state.version, requestId: input.id, code: event.code,
+          ...(preparationCode && { preparationCode }) } };
+    }
     state.continuation = undefined; state.pending = undefined;
     state.status = event.status; state.lastResult = event;
     try { await checkpoint({ phase: 'TERMINAL' }); return event; }
@@ -198,6 +235,8 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
         || !object(provider) || typeof provider.complete !== 'function' || 'maxMicros' in provider || 'reserveMicros' in provider
         || 'budget' in context || typeof context.checkpoint !== 'function') fail('CONFIG_INVALID');
     if (!object(input) || !token(input.id) || input.expectedVersion !== state.version) fail('STALE_CONVERSATION');
+    const mode = normalizeSendOptions(input);
+    checkEditOffer(mode.edit, pendingOfferId);
     state.continuation = undefined; state.pending = undefined; delete state.contextFull;
     boundedText(input.text, 8192);
     if (state.inputIds.includes(input.id)) fail('DUPLICATE_INPUT');
@@ -207,19 +246,44 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
     await checkpoint({ phase: 'ADMIT' });
     admitted = true;
     await currentDraft();
+    let editIdentity, authorityIdentity;
     const discover = async () => {
       const facts = await wait(() => host.discover());
       await currentDraft();
       if (!object(facts) || size(facts) > 131072) fail('CONTEXT_LIMIT');
       if (facts.currentDraft && !same(handles(facts.currentDraft), state.handles)) fail('STALE_DRAFT');
+      const isolation = facts.isolation && { initial: facts.isolation.initial, operations: facts.isolation.operations };
+      const authority = JSON.stringify([facts.status, facts.snapshot, facts.base, facts.entries, facts.semantics, isolation]);
+      if (authorityIdentity !== undefined && authorityIdentity !== authority) fail('STALE_CONTEXT');
+      authorityIdentity = authority;
+      if (mode.edit) {
+        const source = facts.editSource;
+        if (!object(source) || source.kind !== mode.edit.kind || source.id !== mode.edit.id
+            || !Array.isArray(source.programs) || !source.programs.length || !Array.isArray(source.cases) || !source.cases.length
+            || !(source.view === null || object(source.view)) || !(source.params === null || object(source.params))) fail('STALE_CONTEXT');
+        const exact = createHash('sha256').update(JSON.stringify(source)).digest('hex');
+        if (editIdentity !== undefined && editIdentity !== exact) fail('STALE_CONTEXT');
+        editIdentity = exact;
+      }
       return facts;
     };
+    const preparation = tools.some(tool => tool.name === 'prepare_candidate');
+    let facts = discoverBeforeReply || preparation || mode.edit ? await discover() : null;
+    const reachable = facts?.isolation?.operations && new Set(facts.isolation.operations.flatMap(operation => operation.entrypoints));
+    const allowed = tools.filter(tool => tool.name !== 'prepare_candidate'
+      || !mode.explainOnly && (!pendingOfferId || mode.edit)
+        && facts?.entries?.some(entry => Object.keys(entry.entrypoints ?? {}).some(hook => !reachable || reachable.has(hook))));
+    if (preparation) {
+      maxProviderCalls = Math.min(maxProviderCalls, 2);
+      maxRepairs = Math.min(maxRepairs, 1);
+      requireDiagnosedRepair = true;
+    }
     const normalMessage = async renewedContext => {
-       const facts = discoverBeforeReply && !renewedContext ? await discover() : null;
-       const history = typeof transcript === 'function' ? transcript(facts ?? renewedContext?.currentContext) : transcript;
-       return history?.messages.length || history?.truncated || renewedContext || facts
+       const currentFacts = renewedContext ? null : facts;
+       const history = typeof transcript === 'function' ? transcript(currentFacts ?? renewedContext?.currentContext) : transcript;
+       return history?.messages.length || history?.truncated || renewedContext || currentFacts
          ? JSON.stringify({ ...(history && { transcript: history }),
-          ...(facts && { currentContext: facts }), currentUserMessage: input.text,
+          ...(currentFacts && { currentContext: currentFacts }), currentUserMessage: input.text,
           ...(renewedContext && { renewedContext }) }) : input.text;
     };
     const renew = async request => {
@@ -242,13 +306,17 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
       return fresh;
     };
     let message = await normalMessage();
+    const turnInstructions = mode.edit && facts?.editSource?.params
+      ? `${instructions}\n\nFor this edit, the selected programs' params.defaults are their declared defaults. editSource.params contains the resolved settings used to run the selected revision and check its examples. These can differ. Copy the declared defaults from each selected program unless the person explicitly asks to change the defaults. Never copy resolved settings into program defaults to make them match. For a wording-only edit change only the requested wording and the corresponding expected results. Describe the resolved settings separately from any default.`
+      : instructions;
     const callsBeforeSend = state.counts.calls;
     for (;;) {
       await checkNow();
       if (state.counts.calls - callsBeforeSend >= maxProviderCalls) fail('BUDGET_EXHAUSTED');
+      const permitted = repairOffer ? allowed.filter(item => item.name === repairOffer.name) : allowed;
       let request = { input: message, continuation: state.continuation, toolResult: state.pending,
-         tools: repairOffer ? tools.filter(item => item.name === repairOffer.name) : tools,
-         instructions, signal: combined };
+         tools: permitted,
+         instructions: turnInstructions, signal: combined };
       if (state.contextFull) request = await renew(request);
       else if (typeof provider.preflight === 'function') {
         try { provider.preflight(request); }
@@ -256,15 +324,25 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
           if (!(error instanceof AuthoringError) || error.code !== 'CONTEXT_LIMIT') throw error;
           // Optional host context must never block a request that fits without it.
           if (host.omitOptionalContext?.() && !request.continuation && !request.toolResult) {
+            facts = await discover();
             request = { ...request, input: message = await normalMessage() };
             provider.preflight(request);
           } else request = await renew(request);
         }
-      }
+       } else if (size({ input: request.input, tools: request.tools, instructions: request.instructions }) > 131072) fail('CONTEXT_LIMIT');
        await checkNow(); consume('calls');
        dispatchedRequest = request;
        await dispatch('provider');
-      const response = await wait(() => provider.complete(request));
+       let branchHintIncluded;
+       const response = await wait(() => {
+         if (branchRepair) {
+           const result = request.toolResult ? JSON.parse(request.toolResult.output)
+             : JSON.parse(request.input).renewedContext?.lastTool.result;
+           if (result?.remainingAttempts === 1 && result.next === branchRepair.next)
+             branchHintIncluded = branchRepair.ordinal;
+         }
+         return provider.complete(request);
+       });
       if (!object(response) || !Array.isArray(response.calls) || response.calls.length > 1 || typeof response.text !== 'string'
           || size(response) > 262144 || !object(response.usage) || !integer(response.usage.inputTokens) || !integer(response.usage.outputTokens)
           || response.usage.inputTokens > 135168 || response.usage.outputTokens > MAX_OUTPUT_TOKENS) fail('PROVIDER_RESPONSE_INVALID');
@@ -273,23 +351,30 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
        if (!integer(state.usage.inputTokens + inputTokens) || !integer(state.usage.outputTokens + outputTokens)) fail('TOKEN_LIMIT');
        state.usage.inputTokens += inputTokens; state.usage.outputTokens += outputTokens;
       state.continuation = response.continuation; state.pending = undefined; message = undefined;
-       await resultCheckpoint('SUCCESS', { usage: { inputTokens, outputTokens } });
-      if (repairOffer && response.calls[0]?.name !== repairOffer.name) {
+        await resultCheckpoint('SUCCESS', { usage: { inputTokens, outputTokens },
+          ...(branchHintIncluded !== undefined && { branchHintIncluded }) });
+       branchRepair = undefined;
+      if (repairOffer && !response.calls.length) {
         const { code, diagnostics, fallback } = repairOffer;
         return await terminal(fallback ?? { status: 'BLOCKED', code, ...(diagnostics && { diagnostics }) });
       }
-      if (!response.calls.length) return await terminal({ status: 'IDLE', message: response.text });
-      const call = response.calls[0];
-      await checkNow(); consume('tools');
-       if (!token(call?.id) || state.callIds.includes(call.id)) fail('PROVIDER_RESPONSE_INVALID');
-      state.callIds.push(call.id);
+       if (!response.calls.length) return await terminal({ status: 'IDLE', message: response.text });
+       const call = response.calls[0];
+       await checkNow();
+        if (!token(call?.id) || state.callIds.includes(call.id)) fail('PROVIDER_RESPONSE_INVALID');
+       if (!permitted.some(tool => tool.name === call.name)) {
+         settledRejection = 'INVALID_TOOL_ARGUMENTS';
+         return await terminal({ status: 'BLOCKED', code: 'INVALID_TOOL_ARGUMENTS' });
+       }
+       consume('tools');
+       state.callIds.push(call.id);
        if (call.name === 'ask_clarification') consume('clarifications');
       await dispatch('tool', call.id);
-      let output, event, outcome = 'SUCCESS';
+       let output, event, rejection, outcome = 'SUCCESS';
       try {
         await checkNow();
-        const hostTool = Object.hasOwn(hostTools, call.name) ? hostTools[call.name] : null;
-        const args = argumentsFor(call, tools);
+         const args = argumentsFor(call, permitted);
+         const hostTool = Object.hasOwn(hostTools, call.name) ? hostTools[call.name] : null;
         if (call.name === 'ask_clarification') {
           const question = boundedText(args.question, 2048);
           state.pending = { id: call.id, output: JSON.stringify({ status: 'AWAITING_USER' }) };
@@ -315,8 +400,15 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
          const next = typeof error.repairHint === 'string' && error.repairHint.isWellFormed()
            && Buffer.byteLength(error.repairHint) <= 4096 && error.repairHint;
          const remaining = offerCode && repairs < maxRepairs && !error.stopRepair && (!requireDiagnosedRepair || next) ? 1 : 0;
-         const issues = offerCode && diagnostics(error.diagnostics ?? [{ code: 'INVALID_TOOL_ARGUMENTS', path: '/arguments' }]);
-         if (offerCode) {
+          const issues = offerCode && diagnostics(error.diagnostics ?? [{ code: 'INVALID_TOOL_ARGUMENTS', path: '/arguments' }]);
+          if (offerCode) {
+           const facts = error.preparationRejection;
+           if (facts || call.name === 'prepare_candidate') {
+             const { expandedBranchHint, ...summary } = facts ?? { code: 'INVALID_TOOL_ARGUMENTS' };
+             const branchHintOffered = remaining === 1 && !!next && expandedBranchHint === true;
+             rejection = { ...summary, branchHintOffered };
+             if (branchHintOffered) branchRepair = { ordinal: state.inFlight.ordinal, next };
+           }
           const retained = offer.retainOfferDiagnostic ? { diagnostics: issues } : {};
           // A usable proposal stays available when the attempt to improve it comes to nothing, unless the tool withdraws it.
           const fallback = error.fallback ?? repairOffer?.fallback;
@@ -329,12 +421,13 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
               remainingAttempts: remaining, ...(remaining && { next: next || 'Correct only the reported format or field, keep the same agreed behavior, and call this tool once more.' }) }) }) };
         outcome = 'REJECTED';
       }
-      const settled = { name: call.name, ...(!(outcome === 'REJECTED' && repairOffer?.name === call.name) && { arguments: call.arguments }), outcome,
+      const settled = { name: call.name, ...(outcome === 'SUCCESS' && { arguments: call.arguments }), outcome,
         result: state.pending ? JSON.parse(state.pending.output) : event };
       if (size({ continuation: state.continuation, pending: state.pending }) > 262144) {
         state.continuation = undefined; state.pending = undefined; state.contextFull = true;
       }
-      await resultCheckpoint(outcome);
+       await resultCheckpoint(outcome, rejection && { preparationRejection: rejection });
+      if (outcome === 'REJECTED') settledRejection = rejection?.code ?? 'INVALID_TOOL_ARGUMENTS';
       const key = JSON.stringify(settled);
       lastTool = settledFacts.get(key) ?? settled;
       if (!event) settledFacts.set(key, lastTool);

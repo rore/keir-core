@@ -1,8 +1,9 @@
 import { compareMiniApp, prepareMiniApp } from '@keir/runtime-node/mini-app';
 import Ajv from 'ajv';
 import { admissionModel, canonicalSourceDigest, digest, json } from './identity.mjs';
-import { isCompilerDiagnosticCode, sourceLiteralRepair } from './compiler.mjs';
-import { declaresEvaluation, supportsEvaluation } from './preparation-packet.mjs';
+import { isCompilerDiagnosticCode, sourceBindingRepair } from './compiler.mjs';
+import { CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, declaresSettings, EVALUATION_PACKET_PIN,
+  isCurrentPreparation, SETTINGS_PACKET_PIN, supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
 
 export class PreparationError extends Error {
   constructor(code, path) {
@@ -23,12 +24,42 @@ export const compileInTurn = (compiler, source, options) => inTurn(compiler, () 
 export const compileBatchInTurn = (compiler, jobs, options) => inTurn(compiler, () => compiler.compileBatch(jobs, options));
 
 const schemas = new Ajv({ ownProperties: true, addUsedSchema: false });
-function compileScopedSchema(schema) {
+function compileScopedSchema(schema, path = '/cases') {
   if (typeof schema !== 'boolean' && (!schema || typeof schema !== 'object' || Array.isArray(schema)))
-    throw new PreparationError('INVALID_ISOLATION_DECLARATION', '/cases');
+    throw new PreparationError('INVALID_ISOLATION_DECLARATION', path);
   try { return schemas.compile(schema); }
-  catch { throw new PreparationError('INVALID_ISOLATION_DECLARATION', '/cases'); }
+  catch { throw new PreparationError('INVALID_ISOLATION_DECLARATION', path); }
   finally { if (typeof schema !== 'boolean') schemas.removeSchema(schema); }
+}
+
+export function validateFixedIsolation(isolation, hooks) {
+  function recordSchema(schema, path, needsFacts = false) {
+    const validate = compileScopedSchema(schema, path);
+    const choices = Object.hasOwn(schema, 'const') ? [schema.const] : schema.enum;
+    if (choices && !choices.some(value => value !== null && typeof value === 'object' && !Array.isArray(value)
+        && (!needsFacts || Object.keys(value).length > 0) && validate(value)))
+      throw new PreparationError('INVALID_ISOLATION_DECLARATION', path);
+    const types = [schema?.type].flat();
+    const closedEmpty = schema?.additionalProperties === false
+      && !Object.keys(schema.properties ?? {}).length && !Object.keys(schema.patternProperties ?? {}).length;
+    if (schema === false || (schema?.type !== undefined && !types.includes('object'))
+        || (needsFacts && (closedEmpty || schema?.maxProperties === 0)))
+      throw new PreparationError('INVALID_ISOLATION_DECLARATION', path);
+  }
+  if (!Array.isArray(isolation?.operations)) throw new PreparationError('INVALID_ISOLATION_DECLARATION', '/host/isolation/operations');
+  recordSchema(isolation.initial, '/host/isolation/initial');
+  const ids = new Set();
+  for (const [index, operation] of isolation.operations.entries()) {
+    const path = `/host/isolation/operations/${index}`;
+    if (typeof operation?.id !== 'string' || !/^[A-Za-z][A-Za-z0-9.]{0,99}(?![\s\S])/.test(operation.id) || ids.has(operation.id))
+      throw new PreparationError('INVALID_ISOLATION_DECLARATION', `${path}/id`);
+    ids.add(operation.id);
+    if (!Array.isArray(operation.entrypoints) || new Set(operation.entrypoints).size !== operation.entrypoints.length
+        || Array.from(operation.entrypoints).some(hook => !hooks.has(hook)))
+      throw new PreparationError('INVALID_ISOLATION_DECLARATION', `${path}/entrypoints`);
+    recordSchema(operation.input, `${path}/input`);
+    recordSchema(operation.observation, `${path}/observation`, true);
+  }
 }
 
 export function validateScopedOperations(cases, isolation, entries, { checkExpected = true } = {}) {
@@ -59,7 +90,7 @@ export function validateScopedOperations(cases, isolation, entries, { checkExpec
 
 // The caller parses the Core wire, owns the base/snapshot check and supplies
 // current published definitions and the native case validator.
-export async function preparePublishedMiniApp(candidate, { compiler, resolveDefinition, validatePlan, check, signal, useHostRegistry, admit, packet, isolation }) {
+export async function preparePublishedMiniApp(candidate, { compiler, resolveDefinition, validatePlan, check, signal, useHostRegistry, admit, packet, isolation, params: priorParams }) {
   check(candidate);
   // Freeze the independent expectations before compilation can return anything.
   const cases = candidate.cases.map(scenario => {
@@ -76,7 +107,9 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
     return definition;
   });
   const models = definitions.map(definition => JSON.parse(definition.dcmBytes));
-  const evaluation = models.some(declaresEvaluation);
+  const configured = models.some(declaresSettings), evaluation = models.some(declaresEvaluation);
+  if (configured && !supportsSettings(packet))
+    throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
   if (evaluation && !supportsEvaluation(packet))
     throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
   if (candidate.view !== undefined && !evaluation)
@@ -94,9 +127,9 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
       const code = isCompilerDiagnosticCode(diagnostic?.code) ? diagnostic.code : 'COMPILER_FAILED';
       const location = /^\/source(?:\/[A-Za-z0-9]+)*$/.test(diagnostic?.path) ? diagnostic.path.slice(7) : '';
       const error = new PreparationError(code, `/programs/${index}/source${location}`);
-      if (code === 'NOMINAL_MISMATCH' || code === 'TYPE_MISMATCH') {
+      if (diagnostic) {
         try {
-          const repair = sourceLiteralRepair(diagnostic, JSON.parse(source), definition);
+          const repair = sourceBindingRepair(diagnostic, JSON.parse(source), definition);
           if (repair) error.repair = { index, ...repair };
         } catch { /* An unreadable slot cannot be repaired automatically. */ }
       }
@@ -104,7 +137,10 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
     }
     artifacts[entrypoint] = result.artifact;
   }
-  const bundle = admitPublishedMiniApp(candidate.programs, artifacts, resolveDefinition, useHostRegistry, admit);
+  // Only a new proposal materializes defaults. Saved revisions must carry
+  // their complete values explicitly, including when they match the defaults.
+  const params = configured ? priorParams ?? JSON.parse(Buffer.from(artifacts[candidate.programs[0].entrypoint]).toString('utf8')).params?.defaults : undefined;
+  const bundle = admitPublishedMiniApp(candidate.programs, artifacts, resolveDefinition, useHostRegistry, admit, params);
   for (const [index, { digest: caseDigest, frozen }] of cases.entries()) {
     const { expected } = JSON.parse(frozen);
     const identity = { bundleDigest: bundle.bundleDigest, caseDigest };
@@ -114,7 +150,10 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
     if (result.status !== 'INCONCLUSIVE') throw new PreparationError('CASE_EXPECTATIONS_INVALID', `/cases/${index}/expected`);
   }
   check(candidate);
-  return { bundleDigest: bundle.bundleDigest, artifacts, cases, ...(evaluation && { preparation: packet.manifestDigest }) };
+  const evaluationPin = isCurrentPreparation(packet) ? CURRENT_EVALUATION_PACKET_PIN : EVALUATION_PACKET_PIN;
+  const preparation = packet?.reviewDependencies ? packet.manifestDigest : configured ? SETTINGS_PACKET_PIN : evaluation ? evaluationPin : undefined;
+  return { bundleDigest: bundle.bundleDigest, artifacts, cases, ...(preparation && { preparation }),
+    ...(configured && { params: bundle.params, configDigest: bundle.configDigest }) };
 }
 
 function validateEvaluationCases(programs, cases, models, view, isolation) {
@@ -153,8 +192,9 @@ function validateEvaluationCases(programs, cases, models, view, isolation) {
     throw new PreparationError('CASE_COVERAGE_UNAVAILABLE', '/view/sections');
 }
 
-export function admitPublishedMiniApp(programs, artifacts, resolveDefinition, useHostRegistry, admit = admissionModel) {
+export function admitPublishedMiniApp(programs, artifacts, resolveDefinition, useHostRegistry, admit = admissionModel, params) {
   const models = {}, hooks = {}, bindings = {};
+  let configured = false;
   if (Object.keys(artifacts).length !== programs.length) throw new PreparationError('ARTIFACT_MISMATCH', '/programs');
   for (const [index, { model, entrypoint, source }] of programs.entries()) {
     const host = resolveDefinition(model, entrypoint);
@@ -165,12 +205,19 @@ export function admitPublishedMiniApp(programs, artifacts, resolveDefinition, us
       useHostRegistry ? pins => resolveDefinition(pins.modelRef.digest, pins.hook) : undefined);
     if (artifact.sourceDigest !== canonicalSourceDigest(source))
       throw new PreparationError('ARTIFACT_MISMATCH', `/programs/${index}/source`);
+    configured ||= artifact.format === 'keir-artifact/5';
     const artifactDigest = digest(bytes);
     bindings[entrypoint] = { artifact: bytes, host, hook: entrypoint };
     models[entrypoint] = boundModel;
     hooks[entrypoint] = artifactDigest;
   }
+  if (configured !== (params !== undefined))
+    throw new PreparationError('SETTINGS_INVALID', '/params');
   const manifestBytes = Buffer.from(json({ format: 'keir-mini-app/1', hooks }));
-  const { bundleDigest } = prepareMiniApp(manifestBytes, artifacts, models);
-  return { bundleDigest, manifestBytes, hooks, bindings };
+  const settings = configured ? structuredClone(params) : undefined;
+  const prepared = configured ? prepareMiniApp(manifestBytes, artifacts, models, settings) : prepareMiniApp(manifestBytes, artifacts, models);
+  const { bundleDigest, configDigest } = prepared;
+  if (configured && (typeof configDigest !== 'string' || !/^sha256:[a-f0-9]{64}$/.test(configDigest)))
+    throw new PreparationError('SETTINGS_INVALID', '/params');
+  return { bundleDigest, manifestBytes, hooks, bindings, ...(configured && { configDigest, params: settings }) };
 }

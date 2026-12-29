@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { EvaluationView, StudioAction, StudioState } from './dist/studio/state.js';
+import type { EvaluationView, StudioAction, StudioSendOptions, StudioState } from './dist/studio/state.js';
 
 type Awaitable<T> = T | Promise<T>;
 type Authorize = () => Awaitable<void>;
@@ -18,7 +18,8 @@ export type Store = {
   append(next: Snapshot, authorize: Authorize): Awaitable<boolean>;
 };
 export function sqliteStore(db: DatabaseSync): Store;
-export type Command = { action: StudioAction; version: number; operationId: string; text?: string };
+export type Command = { version: number; operationId: string; text?: string } &
+  ({ action: 'send' } & StudioSendOptions | { action: Exclude<StudioAction, 'send'> });
 export type ProviderRequest = {
   input?: string;
   instructions: string;
@@ -36,8 +37,8 @@ export type Provider = {
     continuation?: unknown;
   }>;
 };
-type Bindings = { manifestBytes: Buffer; artifacts: Record<string, Buffer> };
-type Trace = { invocations: { step: string; entrypoint: string }[]; rows: object[] };
+type Bindings = { manifestBytes: Buffer; artifacts: Record<string, Buffer>; params?: Record<string, unknown> };
+type Trace = { invocations: { step: string; entrypoint: string; configDigest?: string }[]; rows: object[] };
 export type Host = {
   id: string;
   discover(): { snapshot: string; status: string; entries: object[] };
@@ -49,10 +50,17 @@ export type Host = {
     Promise<Trace & { caseDigest: string; bundleDigest: string }>;
   validateTrace?(trace: Trace & { actions: object[] }): void;
 };
-export function createAuthoring(options: { host: Host; store: Store; provider: Provider;
+export type FixedHost = Omit<Host, 'discover' | 'resolveDefinition' | 'semantics' | 'isolation'> & {
+  models: readonly Uint8Array[];
+  semantics: ReturnType<Host['semantics']>;
+  isolation: ReturnType<Host['isolation']>;
+  discover?: never;
+  resolveDefinition?: never;
+};
+export function createAuthoring(options: { host: Host | FixedHost; store: Store; provider: Provider;
   beforeDispatch?(input: { actor: string; target: string; operationId: string; ordinal: number; signal?: AbortSignal }): Awaitable<boolean | void>;
 }): {
   read(session: Session): Promise<StudioState>;
   command(session: Session, input: Command): Promise<StudioState>;
-  selected(): Promise<(Bindings & { revisionId: string; evidenceId: string; bundleDigest: string; view?: EvaluationView }) | null>;
+  selected(): Promise<(Bindings & { revisionId: string; evidenceId: string; bundleDigest: string; configDigest?: string; view?: EvaluationView }) | null>;
 };

@@ -1,6 +1,6 @@
 import { canonicalBytes, digest, parseModelJson } from './canonical.js';
 import { prepareModelTypes } from './cel.js';
-import { LIMITS, Fault, requireThat as ok, keys, shape, freeze, pointer, validateModel } from './validation.js';
+import { LIMITS, Fault, requireThat as ok, keys, shape, freeze, pointer, numericModel, validateModel } from './validation.js';
 
 const models = new WeakMap();
 export const modelFor = handle => models.get(handle);
@@ -15,7 +15,7 @@ export function bindModel(dcmBytes, implementations) {
     const raw = Buffer.from(dcmBytes), dcm = parseModelJson(raw), canonical = canonicalBytes(dcm);
     const model = validateModel(dcm, path);
     const modelRef = { domainId: dcm.domain.id, domainVersion: dcm.domain.version, format: dcm.format,
-      digest: digest(canonical), descriptorRecipe: dcm.format === 'keir-dcm/4' ? 'keir-record-descriptors/3' : 'keir-record-descriptors/2' };
+      digest: digest(canonical), descriptorRecipe: numericModel(dcm) ? 'keir-record-descriptors/3' : 'keir-record-descriptors/2' };
     path = '/binding/dcm/types';
     const types = prepareModelTypes(dcm, path);
     path = '/binding/implementations';

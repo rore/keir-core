@@ -1,19 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { digest, json, semanticsIdentity } from './identity.mjs';
 import { createCompiler } from './compiler.mjs';
-import { clarificationTool, createAuthoringState, describedCatalog, offerContext, retainsOffer, runAuthoringTurn } from './keir-authoring-agent.mjs';
+import { checkEditOffer, clarificationTool, createAuthoringState, describedCatalog, normalizeSendOptions, offerContext, runAuthoringTurn } from './keir-authoring-agent.mjs';
 import { AuthoringError } from './authoring-provider.mjs';
 import { authoringTranscript } from './authoring-transcript.mjs';
 import { miniAppAuthoringHandler, readAuthoringCatalog, resolvePublishedDefinition } from './mini-app-authoring.mjs';
 import { validateScopedOperations } from './mini-app-preparation.mjs';
-import { CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, isCurrentPreparation,
-  loadPreparationPacket, readPackagedPreparationPacket, supportsEvaluation } from './preparation-packet.mjs';
-import { checkReceipt, observe, readBundle, savedReceipt, verifyProposal } from './verification.mjs';
+import { CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN, isSharedPreparationPin, declaresEvaluation, declaresSettings, isCurrentPreparation,
+  isSettingsPreparationPin, loadPreparationPacket, readPackagedPreparationPacket, supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
+import { checkReceipt, observe, readBundle, savedReceipt, validInvocations, verifyProposal, witnessesLink } from './verification.mjs';
+import { fixedHost } from './fixed-host.mjs';
 
 export { sqliteStore } from './sqlite.mjs';
 
-async function packagedPacket(evaluation, current) {
-  const packet = await loadPreparationPacket(await readPackagedPreparationPacket({ evaluation, current }) ?? {}, { current });
+async function packagedPacket(options) {
+  const packet = await loadPreparationPacket(await readPackagedPreparationPacket(options) ?? {}, options);
   if (!packet) throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
   return packet;
 }
@@ -21,23 +22,34 @@ async function packagedPacket(evaluation, current) {
 const requireState = ok => { if (!ok) throw new AuthoringError('STALE_CONTEXT'); };
 const identity = value => digest(json(value));
 const initial = () => ({ version: 0, messages: [], active: null, selection: 'UNINITIALIZED' });
+const messagesFor = (messages, { actor, sessionId }) => messages.flatMap(({ role, text, owner }) =>
+  !owner || owner.actor === actor && owner.sessionId === sessionId ? [{ role, text }] : []);
 const summary = revision => ({ revisionId: revision.revisionId, source: revision.source,
   bundleDigest: revision.bundleDigest, evidence: revision.evidence, approved: !!revision.approval });
 const approvalDigest = revision => identity({ evidence: revision.evidence, source: revision.source,
   ...(revision.execution && { snapshot: revision.snapshot, execution: revision.execution }) });
+// Older configured evidence remains readable. The edition-5 current checker
+// has the same settings witnesses; the retired checker does not grant decisions.
+const currentDecision = ({ source: { preparation } }) =>
+  !isSettingsPreparationPin(preparation) || preparation === SETTINGS_PACKET_PIN;
+const observedLinks = (source, cases, isolation) => (source.review.dependencies ?? []).every(({ links }) =>
+  links.every(({ example, from, to }) => source.cases.some((item, index) =>
+    item.id === example && cases[index]?.outcome.status === 'PASS'
+      && witnessesLink({ from: from.hook, to: to.hook }, item, cases[index].invocations, isolation))));
 
 // One store represents one host-selected policy scope. The host authenticates
 // each request and atomically appends only if the previous version still matches.
-export function createAuthoring({ host, store, provider, beforeDispatch, packet, compiler = createCompiler() }) {
+export function createAuthoring({ host: suppliedHost, store, provider, beforeDispatch, packet, compiler = createCompiler() }) {
   if (provider && (Object.hasOwn(provider, 'maxMicros') || Object.hasOwn(provider, 'reserveMicros')))
     throw new AuthoringError('CONFIG_INVALID');
+  const host = fixedHost(suppliedHost);
   // The catalog is static for this store. Live session checks surround every command and dispatch.
   const scope = { target: host.id, authorize() { requireState(host.id === scope.target); } };
   const catalog = () => JSON.parse(readAuthoringCatalog(host, scope));
   async function guideFor(entries, current = false) {
-    const evaluation = entries.some(declaresEvaluation);
-    const guide = packet ?? await packagedPacket(evaluation, current);
-    if ((current && !isCurrentPreparation(guide)) || (evaluation && !supportsEvaluation(guide)))
+    const settings = entries.some(declaresSettings), evaluation = entries.some(declaresEvaluation);
+    const guide = packet ?? await packagedPacket({ settings, evaluation, current, shared: current });
+    if ((current && !isCurrentPreparation(guide)) || (evaluation && !supportsEvaluation(guide)) || (settings && !supportsSettings(guide)))
       throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
     return guide;
   }
@@ -60,9 +72,18 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
       && evidence.id === evidence.evidenceId && evidence.sourceDigest === revision.sourceDigest
       && evidence.cases.length === revision.source.cases.length
       && evidence.cases.every((item, i) => item.caseDigest === identity(revision.source.cases[i]) && item.outcome.status === 'PASS')
+      && observedLinks(revision.source, evidence.cases, context.isolation)
       && evidence.bundleDigest === bundleDigest && approval?.evidenceId === evidence.id
       && approval.revisionId === revisionId && approval.digest === approvalDigest(revision));
-    return admitted(revision, context, exact);
+    const bundle = admitted(revision, context, exact);
+    if (bundle.configDigest !== undefined) {
+      requireState(evidence.configDigest === bundle.configDigest);
+      requireState(evidence.cases.every(({ invocations }, index) =>
+        validInvocations(bundle, revision.source.cases[index].actions, invocations, context.isolation)));
+      requireState(Object.keys(bundle.bindings).every(hook =>
+        evidence.cases.some(({ invocations }) => invocations.some(({ entrypoint }) => entrypoint === hook))));
+    }
+    return bundle;
   }
   async function selection(state) {
     if (!state || state.selection === 'UNINITIALIZED' && state.active === null) return { status: 'NOT_SET_UP' };
@@ -92,7 +113,9 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
     const proposal = state.proposal;
     if (!proposal?.authority || proposal.authority.actor !== actor || proposal.authority.sessionId !== sessionId
         || proposal.authority.baseline !== decisionBaseline(state)) return;
-    if (proposal.source?.preparation !== undefined && proposal.source.preparation !== CURRENT_EVALUATION_PACKET_PIN) return;
+    if (proposal.source?.preparation !== undefined
+        && !isSharedPreparationPin(proposal.source.preparation)
+        && ![CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN].includes(proposal.source.preparation)) return;
     try {
       admitted(proposal, context ?? inputs());
       return proposal;
@@ -104,10 +127,10 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
     const proposal = pendingOffer(state, session);
     let draftCurrent = false;
     try {
-      if (draft) { admitted(draft); draftCurrent = true; }
+      if (draft && currentDecision(draft)) { admitted(draft); draftCurrent = true; }
     } catch { /* Keep the draft readable without new decision authority. */ }
     await session.authorize();
-    return { version, messages, proposal: proposal && { id: proposal.base, source: proposal.source },
+    return { version, messages: messagesFor(messages, session), proposal: proposal && { id: proposal.base, source: proposal.source },
       draft: draft && { ...summary(draft), current: draftCurrent },
       active: selected.revision ? summary(selected.revision) : null,
       selection: { status: selected.status, ...(selected.reason && { reason: selected.reason }),
@@ -115,6 +138,7 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
   }
   async function send(state, input, session, write, current) {
     const { actor, sessionId, signal } = session;
+    const owner = { actor, sessionId };
     const context = inputs();
     const { catalog: published, isolation, semantics } = context;
     // Choose the fresh checker only after projecting the authorized hooks.
@@ -122,56 +146,91 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
     const snapshot = identity(context), resolveDefinition = resolveWith(context);
     let prior;
     try { if (state.draft) { admitted(state.draft, context); prior = state.draft.source; } } catch { /* Historical draft source is not provider context. */ }
-    const described = semanticsReader.readHostSemantics(semantics, published.entries);
-    if (described.problem) throw new AuthoringError('HOST_RESULT_INVALID');
+    let described = semanticsReader.readHostSemantics(semantics, published.entries);
+    if (described.problem) throw host === suppliedHost ? new AuthoringError('HOST_RESULT_INVALID')
+      : Object.assign(new AuthoringError('HOST_RESULT_INVALID'), { path: `/host/semantics${described.problem.path}` });
+    const reachable = new Set(isolation.operations.flatMap(operation => operation.entrypoints));
+    // Validate before projecting the events that can actually be exercised.
+    if (Object.keys(semantics?.events ?? {}).some(hook => !reachable.has(hook))) {
+      const events = Object.fromEntries(Object.entries(semantics.events).filter(([hook]) => reachable.has(hook)));
+      described = semanticsReader.readHostSemantics({ ...semantics, events }, published.entries);
+    }
+    const offeredHooks = new Set(described.entries.flatMap(entry => Object.keys(entry.entrypoints)));
+    const operations = isolation.operations.flatMap(operation => {
+      const entrypoints = operation.entrypoints.filter(hook => offeredHooks.has(hook));
+      return entrypoints.length || (offeredHooks.size && !operation.entrypoints.length) ? [{ ...operation, entrypoints }] : [];
+    });
+    const caseIsolation = { ...isolation, operations };
     const offeredModels = new Set(described.entries.map(entry => entry.model.digest));
     const guide = await guideFor(published.entries.filter(entry => offeredModels.has(entry.model.digest)), true);
     let unsavedProposal;
     const pending = pendingOffer(state, session, context);
+    checkEditOffer(input.edit, pending?.base);
+    const selected = await selection(state);
+    const live = selected.revision;
+    let editSource, editRevision;
+    if (input.edit) {
+      const { kind, id } = input.edit;
+      editRevision = kind === 'proposal' ? pending : kind === 'live' ? live : state.draft;
+      requireState(editRevision && (kind === 'proposal' ? editRevision.base : editRevision.revisionId) === id);
+      if (kind === 'draft') admitted(editRevision, context);
+      const { programs, agreement, cases, view, params } = editRevision.source;
+      validateScopedOperations(cases, caseIsolation, described.entries);
+      requireState(!guide.undescribedUse(programs, described.entries));
+      editSource = { kind, id, programs, agreement, cases, view: view ?? null, params: params ?? null };
+      if (Buffer.byteLength(json(editSource)) > 98304) throw new AuthoringError('CONTEXT_LIMIT');
+    }
     if (pending) {
       try {
         const { agreement, cases, programs, view } = pending.source;
-        validateScopedOperations(cases, isolation, described.entries);
+        validateScopedOperations(cases, caseIsolation, described.entries);
         unsavedProposal = { agreement, cases, programs, ...(view && { view }) };
       } catch { /* Stale or invalid unsaved material is not provider context. */ }
     }
-    const base = identity({ actor, sessionId, version: state.version, snapshot });
+    const baseline = decisionBaseline(state);
+    const base = identity({ actor, sessionId, version: state.version, snapshot,
+      ...(editRevision && { edit: input.edit, source: editRevision.sourceDigest }) });
     const check = candidate => {
       if (signal?.aborted) throw new AuthoringError('CANCELLED');
-      requireState(snapshot === fingerprint() && (!candidate || candidate.base === base && candidate.snapshot === published.snapshot));
+      requireState(snapshot === fingerprint() && baseline === decisionBaseline(state)
+        && (!candidate || candidate.base === base && candidate.snapshot === published.snapshot));
     };
     const handler = miniAppAuthoringHandler(guide, {
-      compiler, check, hostId: host.id, target: scope.target, base, snapshot: () => snapshot, isolation,
-      isolationDigest: identity(isolation), described: () => described, saved: () => prior?.cases ?? [], resolveDefinition,
+      compiler, check, hostId: host.id, target: scope.target, base, snapshot: () => snapshot, isolation: caseIsolation,
+      isolationDigest: identity(isolation), described: () => described, resolveDefinition,
+      saved: () => editSource && editSource.kind !== 'proposal' ? editSource.cases : prior?.cases ?? [],
+      comparison: () => editSource?.cases ?? prior?.cases ?? [],
+      params: editSource?.params ?? undefined,
       validatePlan(programs, cases, view) {
-        validateScopedOperations(cases, isolation, published.entries);
+        validateScopedOperations(cases, caseIsolation, published.entries);
         host.validatePlan?.({ programs, cases, ...(view && { view }) });
       },
       examine: (prepared, altered, { signal }) => verifyProposal(guide, prepared, altered, {
-        hostId: host.id, compiler, resolveDefinition, check, signal,
-        run: ({ programs, artifacts, scenario, preparation }) => observe(readBundle({ programs, artifacts, preparation }, resolveDefinition), scenario,
+        hostId: host.id, compiler, resolveDefinition, isolation, check, signal,
+        run: ({ programs, artifacts, scenario, preparation, params }) => observe(readBundle({ programs, artifacts, preparation, params }, resolveDefinition), scenario,
           { host, isolation, actor, target: host.id, signal }),
       }),
     });
-    let withdrawOffer = false;
     const ids = { ownerId: actor, sessionId, conversationId: host.id.replaceAll('.', '_'), runId: input.operationId };
     const turn = createAuthoringState(ids);
+    turn.version = state.version;
     const draft = { revisionId: state.draft?.revisionId ?? null, draftVersion: state.version, suiteDigest: prior ? identity(prior.cases) : null };
-    const selected = await selection(state);
-    const live = selected.revision;
-    const draftState = state.draft && { revisionId: state.draft.revisionId, current: !!prior,
+    const draftState = state.draft && { revisionId: state.draft.revisionId, current: !!prior && currentDecision(state.draft),
       checked: !!state.draft.evidence, passed: state.draft.evidence?.passed, approved: !!state.draft.approval };
     const selectionFacts = { status: selected.status, ...(live && { revisionId: live.revisionId }) };
-    const facts = { ...describedCatalog(published, described), base, isolation, prior,
+    const facts = { ...describedCatalog(published, described), base, isolation: caseIsolation,
+      ...(editSource ? { editSource } : { prior }),
+       ...(input.explainOnly && { explainOnly: true }),
       selection: selectionFacts, draft: draftState };
     const liveSource = live && live.sourceDigest !== state.draft?.sourceDigest ? live.source.review.rules : undefined;
-    const optional = { unsavedProposal, liveRules: liveSource };
+    const optional = { unsavedProposal: editSource?.kind === 'proposal' ? undefined : unsavedProposal, liveRules: liveSource };
     const full = offerContext(facts, optional);
     let omitOptional = false;
     const result = await runAuthoringTurn({
       provider, state: turn, signal, instructions: guide.instructions, discoverBeforeReply: true,
-      input: { id: input.operationId, expectedVersion: 0, text: input.text },
-      transcript: authoringTranscript([...state.messages].reverse().map(message => ({ payload: json(message) }))),
+      input: { id: input.operationId, expectedVersion: turn.version, text: input.text, ...normalizeSendOptions(input) },
+      pendingOfferId: pending?.base,
+      transcript: authoringTranscript(messagesFor(state.messages, session).reverse().map(message => ({ payload: json(message) }))),
       host: {
         readDraft: () => draft,
         discover: () => omitOptional ? offerContext(facts, optional, true) : full,
@@ -180,21 +239,15 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
           return omitOptional = true;
         },
       },
-      tools: [clarificationTool, guide.prepareCandidateTool(isolation, described.entries, { snapshot: published.snapshot, base })],
-      hostTools: { prepare_candidate: { ...handler, async run(...args) {
-        try { return await handler.run(...args); }
-        catch (error) {
-          if (!retainsOffer(error)) withdrawOffer = true;
-          throw error;
-        }
-      } } }, maxProviderCalls: 2, requireDiagnosedRepair: true,
+      tools: [clarificationTool, ...(described.entries.length
+        ? [guide.prepareCandidateTool(caseIsolation, described.entries, { snapshot: published.snapshot, base })] : [])],
+      hostTools: { prepare_candidate: handler }, maxProviderCalls: 2, requireDiagnosedRepair: true,
       context: { ...ids, current: async () => await current() && snapshot === fingerprint(),
-        async checkpoint({ checkpoint }) {
+        async checkpoint({ checkpoint: { preparationRejection: _rejection, branchHintIncluded: _hint, ...checkpoint } }) {
           check();
           if (checkpoint.phase === 'ADMIT') {
-            state.messages = [...state.messages.slice(-18), { role: 'user', text: input.text }];
+            state.messages = [...state.messages.slice(-18), { role: 'user', text: input.text, owner }];
           }
-          if (withdrawOffer) delete state.proposal;
           if (checkpoint.phase === 'DISPATCH' && checkpoint.kind === 'provider' && beforeDispatch) {
             const allowed = await beforeDispatch({ actor, target: scope.target, operationId: input.operationId, ordinal: checkpoint.ordinal, signal });
             check();
@@ -205,9 +258,16 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
         },
       },
     });
-    if (result.status === 'BLOCKED' || result.status === 'CANCELLED') throw Object.assign(new AuthoringError(result.code), { diagnostics: result.diagnostics });
+    if (result.status === 'BLOCKED' || result.status === 'CANCELLED') {
+      if (result.rejection && await current()) {
+        check();
+        state.messages.push({ role: 'assistant', text: result.message, owner, rejection: result.rejection });
+        await write('COMPLETE', check);
+      }
+      throw Object.assign(new AuthoringError(result.code), { diagnostics: result.diagnostics });
+    }
     check();
-    state.messages.push({ role: 'assistant', text: result.message });
+    state.messages.push({ role: 'assistant', text: result.message, owner });
     if (result.proposal) state.proposal = { ...result.proposal, sourceDigest: identity(result.proposal.source),
       authority: { actor, sessionId, baseline: decisionBaseline(state) } };
     await write('COMPLETE', check);
@@ -228,12 +288,17 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
       const { bundle, revision } = selected;
       return { revisionId: revision.revisionId, evidenceId: revision.evidence.id, bundleDigest: bundle.bundleDigest,
         manifestBytes: bundle.manifestBytes, artifacts: Object.fromEntries(Object.entries(bundle.bindings).map(([k, v]) => [k, v.artifact])),
+        ...(bundle.configDigest !== undefined && { params: bundle.params, configDigest: bundle.configDigest }),
         ...(revision.source.view && { view: structuredClone(revision.source.view) }) };
     },
     async command(session, input) {
       const { actor, sessionId, signal, authorize } = session;
       await authorize();
       const { action, operationId, version } = input;
+      if (action === 'send') {
+        const { explainOnly: _explain, edit: _edit, ...rest } = input;
+        input = { ...rest, ...normalizeSendOptions(input) };
+      } else if (Object.hasOwn(input, 'explainOnly') || Object.hasOwn(input, 'edit')) throw new AuthoringError('INVALID_COMMAND');
       requireState([actor, sessionId, operationId].every(value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value))
         && Number.isSafeInteger(version) && version >= 0);
       const request = identity({ actor, sessionId, input });
@@ -263,8 +328,11 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
           await authorize();
           signal?.throwIfAborted();
           checkSend?.();
-          if (action === 'confirm' || action === 'check') admitted(state.draft);
-          if (action === 'approve' || action === 'activate') approved(state.draft);
+          if (action === 'confirm' || action === 'check' || action === 'approve' || action === 'activate') {
+            requireState(currentDecision(state.draft));
+            if (action === 'confirm' || action === 'check') admitted(state.draft);
+            else approved(state.draft);
+          }
         };
         requireState(await store.append(next, verify));
         state.version = next.version;
@@ -285,7 +353,7 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
           await write(savedReceipt({ revisionId, draftVersion }));
         }
         const revision = state.draft;
-        requireState(revision);
+        requireState(revision && currentDecision(revision));
         const context = inputs();
         const bundle = admitted(revision, context), cases = [];
         for (const scenario of revision.source.cases) {
@@ -294,15 +362,16 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
         }
         admitted(revision);
         const outcomes = cases.map(item => item.outcome), passed = outcomes.every(result => result.status === 'PASS');
-        const eligible = passed && Object.keys(bundle.bindings).every(hook =>
+         const eligible = passed && observedLinks(revision.source, cases, context.isolation) && Object.keys(bundle.bindings).every(hook =>
           cases.some(item => item.invocations.some(({ entrypoint }) => entrypoint === hook)));
         const proof = checkReceipt(revision.revisionId, revision.draftVersion, { passed, outcomes }, eligible);
-        const evidence = { ...proof, id: proof.evidenceId, cases, bundleDigest: bundle.bundleDigest, sourceDigest: revision.sourceDigest };
+        const evidence = { ...proof, id: proof.evidenceId, cases, bundleDigest: bundle.bundleDigest, sourceDigest: revision.sourceDigest,
+          ...(bundle.configDigest !== undefined && { configDigest: bundle.configDigest }) };
         const { approval: _approval, execution: _execution, ...unchecked } = revision;
         state.draft = { ...unchecked, evidence };
       } else if (action === 'approve') {
         const draft = state.draft;
-        requireState(draft?.evidence?.eligible && draft.evidence.passed);
+        requireState(draft?.evidence?.eligible && draft.evidence.passed && currentDecision(draft));
         const context = inputs();
         admitted(draft, context);
         const execution = { digest: executionDigest(context), semantics: semanticsIdentity(context.semantics) };
@@ -314,7 +383,7 @@ export function createAuthoring({ host, store, provider, beforeDispatch, packet,
         state.draft = { ...toApprove, approval };
         approved(state.draft);
       } else if (action === 'activate') {
-        requireState(state.draft);
+        requireState(state.draft && currentDecision(state.draft));
         approved(state.draft);
         state.active = structuredClone(state.draft);
         state.selection = state.draft.revisionId;

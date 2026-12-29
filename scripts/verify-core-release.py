@@ -18,7 +18,7 @@ from zipfile import BadZipFile, ZipFile
 from xml.etree import ElementTree
 
 from release_maven import maven_command
-from release_profile import authoring_asset, compiler_version, evaluation_compiler_version
+from release_profile import authoring_asset, compiler_version, configured_compiler_version, evaluation_compiler_version
 
 REPO = Path(__file__).resolve().parents[1]
 NOTICE_LOCK = Path(__file__).resolve().with_name("release-core-notices") / "lock.json"
@@ -60,7 +60,8 @@ for (const row of cases) {
     },
   }])));
   assert.equal(binding.diagnostic, null);
-  const prepared = prepareProgram(readFileSync(row.artifact), binding.boundModel);
+  const settings = Object.hasOwn(scenario.given, 'params') ? [scenario.given.params] : [];
+  const prepared = prepareProgram(readFileSync(row.artifact), binding.boundModel, ...settings);
   assert.equal(prepared.diagnostic, null);
   const outcome = await invokeProgram(prepared.prepared, scenario.given.input, {
     bindings: row.bindings, requestKey: key, event: row.event,
@@ -354,6 +355,25 @@ def evaluation_smoke_inputs(source, compiler, work, producer):
     return cases
 
 
+def configured_smoke_inputs(source, compiler, work, producer):
+    fixture = source / "conformance/keir-5/configured"
+    model = fixture / "dcm.json"
+    cases = []
+    for hook in ("review", "summary"):
+        artifact = work / f"configured-{hook}.json"
+        produced = run(["java", "-jar", str(compiler), str(fixture / f"{hook}-source.json"), str(model)],
+                       cwd=work, capture_output=True, timeout=30).stdout
+        if (produced != (fixture / f"{hook}-artifact.json").read_bytes()
+                or json.loads(produced)["compiler"] != f"keir-compiler-java/{producer}"):
+            raise ValueError(f"Packaged compiler differs from configured fixture: {hook}")
+        artifact.write_bytes(produced)
+        for name in ("defaults", "empty", "later"):
+            scenario = json.loads((fixture / f"{name}.json").read_bytes())
+            cases.append({"model": str(model), "artifact": str(artifact), "bindings": {},
+                          "event": {"id": "request1", "source": "item1"}, "scenario": scenario})
+    return cases
+
+
 def verify_assets(version, assets, checksums):
     manifest = checksums.read_bytes()
     expected = {
@@ -460,12 +480,18 @@ def authoring_smoke(source, example, assets, version, sdk, npm, npm_cache, offli
     probe = example / "authoring-smoke.mjs"
     shutil.copyfile(source / "authoring-sdk/smoke.mjs", probe)
     run(["node", str(probe), str(source / "examples/numeric/stock")], cwd=example, timeout=30)
+    if configured_compiler_version(version):
+        for name in ("evaluation-smoke.mjs", "configured-smoke.mjs"):
+            probe = example / name
+            shutil.copyfile(source / "authoring-sdk" / name, probe)
+            run(["node", str(probe)], cwd=example, timeout=90)
     print("Installed authoring SDK verified without React, including pinned packet and single/batch compilation.", flush=True)
 
 
 def smoke(version, assets, revision, maven_repo, npm_cache, offline):
     producer = compiler_version(version)
     evaluation = evaluation_compiler_version(version)
+    configured = configured_compiler_version(version)
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("Use a full Git commit ID for --smoke-revision")
     git = ["git", "--no-replace-objects"]
@@ -559,9 +585,19 @@ def smoke(version, assets, revision, maven_repo, npm_cache, offline):
                 cases += numeric_smoke_inputs(source, compiler, work)
             if evaluation:
                 cases += evaluation_smoke_inputs(source, compiler, work, evaluation)
+            if configured:
+                cases += configured_smoke_inputs(source, compiler, work, configured)
             manifest = work / "guarded-cases.json"
             manifest.write_text(json.dumps(cases), encoding="utf-8")
             java_source, node_source = GUARDED_JAVA_SMOKE, GUARDED_NODE_SMOKE
+            if configured:
+                java_source = java_source.replace(
+                    'var prepared = KeirRuntime.prepareProgram(Files.readAllBytes(Path.of((String)row.get("artifact"))), bound.boundModel());',
+                    '''var artifact = Files.readAllBytes(Path.of((String)row.get("artifact")));
+      var given = map(scenario.get("given"));
+      var prepared = given.containsKey("params")
+        ? KeirRuntime.prepareProgram(artifact, bound.boundModel(), given.get("params"))
+        : KeirRuntime.prepareProgram(artifact, bound.boundModel());''')
             extra_args = []
             if producer == "0.5.0":
                 java_source = java_source.replace('  public static void main(String[] args) throws Exception {',

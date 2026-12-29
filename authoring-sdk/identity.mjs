@@ -13,6 +13,25 @@ export function canonicalSourceDigest(source) {
   return digest(codec.canonicalBytes(codec.parseModelJson(Buffer.from(source))));
 }
 
+export function bindForAdmission(dcmBytes, model) {
+  const implementations = Object.fromEntries(Object.entries(model.capabilities).map(([id, cap]) => [id, {
+    version: cap.version, mode: 'simulation', keyType: model.hostKey.type,
+    invoke: async () => { throw new Error('Admission cannot dispatch'); },
+  }]));
+  const binding = bindModel(dcmBytes, implementations);
+  if (!binding.boundModel || binding.diagnostic) throw new Error('Invalid host model');
+  return binding.boundModel;
+}
+
+export function readFixedModel(bytes) {
+  if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > 65536) throw new Error('Invalid model bytes');
+  const model = codec.parseModelJson(Buffer.from(bytes));
+  if (!['keir-dcm/4', 'keir-dcm/5'].includes(model?.format)) throw new Error('Unsupported model format');
+  const dcmBytes = codec.canonicalBytes(model);
+  bindForAdmission(dcmBytes, model);
+  return { model, dcmBytes };
+}
+
 export function admissionModel(artifactBytes, host, resolveTrustedDefinition) {
   const trusted = resolveTrustedDefinition(host.pins);
   if (!trusted || host.definitionId !== trusted.definitionId || digest(host.dcmBytes) !== trusted.pins.modelRef.digest
@@ -20,12 +39,5 @@ export function admissionModel(artifactBytes, host, resolveTrustedDefinition) {
   const artifact = JSON.parse(Buffer.from(artifactBytes).toString('utf8'));
   if (artifact.entrypoint !== trusted.pins.hook) throw new Error('Artifact trigger mismatch');
   if (artifact.compiler !== trusted.pins.compiler) throw new Error('Artifact compiler mismatch');
-  const model = JSON.parse(trusted.dcmBytes);
-  const implementations = Object.fromEntries(Object.entries(model.capabilities).map(([id, cap]) => [id, {
-    version: cap.version, mode: 'simulation', keyType: model.hostKey.type,
-    invoke: async () => { throw new Error('Admission cannot dispatch'); },
-  }]));
-  const binding = bindModel(trusted.dcmBytes, implementations);
-  if (!binding.boundModel || binding.diagnostic) throw new Error('Invalid host model');
-  return { artifact, boundModel: binding.boundModel };
+  return { artifact, boundModel: bindForAdmission(trusted.dcmBytes, JSON.parse(trusted.dcmBytes)) };
 }

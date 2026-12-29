@@ -7,7 +7,8 @@ import { createAuthoring, sqliteStore } from '@keir/authoring';
 import { createCompiler } from '@keir/authoring/compiler';
 import { digest, json } from '@keir/authoring/identity';
 import { PreparationError, preparePublishedMiniApp } from '@keir/authoring/mini-app-preparation';
-import { CURRENT_EVALUATION_PACKET_PIN, EVALUATION_PACKET_PIN, loadPreparationPacket, readPackagedPreparationPacket } from '@keir/authoring/preparation-packet';
+import { CURRENT_EVALUATION_PACKET_PIN, EVALUATION_PACKET_PIN, SHARED_PACKET_PIN, SHARED_V8_PACKET_PIN,
+  loadPreparationPacket, readPackagedPreparationPacket } from '@keir/authoring/preparation-packet';
 import { bindModel, invokeProgram } from '@keir/runtime-node';
 import { prepareMiniApp } from '@keir/runtime-node/mini-app';
 
@@ -171,10 +172,18 @@ assert.equal((await loadPreparationPacket(pkg)).manifestDigest, EVALUATION_PACKE
 assert.equal(await loadPreparationPacket({ ...pkg, evaluationReview: Buffer.from('changed') }), null);
 const fresh = await readPackagedPreparationPacket({ evaluation: true, current: true });
 assert.equal((await loadPreparationPacket(fresh, { current: true })).manifestDigest, CURRENT_EVALUATION_PACKET_PIN);
-for (const part of ['conversationInstructions', 'currentEvaluationManifest', 'currentEvaluationInstructions', 'currentEvaluationReview']) {
+for (const part of ['conversationInstructions', 'currentEvaluationManifest', 'currentEvaluationInstructions', 'currentEvaluationReview',
+  'evaluationV7Manifest', 'evaluationV7Instructions', 'evaluationV7Review']) {
   assert.equal(await loadPreparationPacket({ ...fresh, [part]: undefined }, { current: true }), null);
   assert.equal(await loadPreparationPacket({ ...fresh, [part]: Buffer.from('changed') }, { current: true }), null);
 }
+const shared = await readPackagedPreparationPacket({ evaluation: true, shared: true });
+assert.equal((await loadPreparationPacket(shared, { shared: true })).manifestDigest, SHARED_PACKET_PIN);
+for (const part of ['sharedManifest', 'sharedInstructions', 'sharedTools', 'sharedV9Manifest', 'sharedV9Review'])
+  assert.equal(await loadPreparationPacket({ ...shared, [part]: Buffer.from('changed') }, { shared: true }), null);
+const sharedV8 = await readPackagedPreparationPacket({ evaluation: true, shared: 'v8' });
+assert.equal((await loadPreparationPacket(sharedV8, { shared: 'v8' })).manifestDigest, SHARED_V8_PACKET_PIN);
+assert.equal(await loadPreparationPacket(sharedV8, { shared: true }), null);
 
 const db = new DatabaseSync(':memory:');
 const storage = sqliteStore(db);
@@ -189,7 +198,8 @@ const authoring = createAuthoring({ host, provider, compiler: createCompiler(), 
 } });
 let state = await authoring.read(session), count = 0;
 async function command(action, text) {
-  const request = { action, version: state.version, operationId: `cmd-${++count}`, text };
+  const request = { action, version: state.version, operationId: `cmd-${++count}`, text,
+    ...(action === 'send' && state.proposal && { edit: { kind: 'proposal', id: state.proposal.id } }) };
   try { state = await authoring.command(session, request); }
   catch (error) { state = await authoring.read(session); throw error; }
 }
@@ -210,7 +220,7 @@ assert.match(repairHint, /Show the earlier result.*available.*not excluded.*firs
 assert.equal(state.proposal.source.cases.at(-1).id, 'Both');
 for (const text of ['priority-exclusive', 'priority-negative', 'constant']) {
   await command('send', text);
-  assert.equal(state.proposal.source.preparation, CURRENT_EVALUATION_PACKET_PIN);
+  assert.equal(state.proposal.source.preparation, SHARED_PACKET_PIN);
 }
 await command('send', 'named-chain');
 assert.equal(state.proposal.source.view.sections.length, 3);
@@ -220,7 +230,7 @@ await command('send', 'four');
 assert.equal(state.proposal.source.view.sections.length, 4);
 await command('send', 'inline');
 assert.deepEqual(state.proposal.source.view, view);
-assert.equal(state.proposal.source.preparation, CURRENT_EVALUATION_PACKET_PIN);
+assert.equal(state.proposal.source.preparation, SHARED_PACKET_PIN);
 assert.deepEqual(state.proposal.source.review.rules[0].returns.map(({ label }) => label), ['section', 'visible']);
 assert.match(state.proposal.source.review.rules[0].returns[0].value, /Second section \(“first”\).*First section \(“second”\)/);
 await command('confirm');

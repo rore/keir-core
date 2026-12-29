@@ -13,7 +13,7 @@ from referencing.exceptions import NoSuchResource
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMES = ("source", "dcm", "artifact", "scenario")
-REVISIONS = (1, 2, 3, 4)
+REVISIONS = (1, 2, 3, 4, 5)
 
 
 def deny_retrieval(uri):
@@ -33,10 +33,10 @@ def validators(revision):
             raise ValueError(f"Unexpected {name} schema ID")
         Draft202012Validator.check_schema(schema)
     resources = list(schemas.values())
-    if revision == 4:
-        for name in NAMES:
-            old = 2 if name == "source" else 3
-            resources.append(read_document(ROOT / "schemas" / f"{name}-{old}" / f"{name}.schema.json"))
+    if revision >= 4:
+        for name, current in schema_revisions.items():
+            for old in range(2 if name == "source" else 3, current):
+                resources.append(read_document(ROOT / "schemas" / f"{name}-{old}" / f"{name}.schema.json"))
     registry = Registry(retrieve=deny_retrieval).with_resources(
         (schema["$id"], Resource.from_contents(schema)) for schema in resources
     )
@@ -78,6 +78,8 @@ def check_scenario_rejections(validator, fixtures):
 
 
 def check_fixtures(schemas, revision):
+    if revision == 5:
+        return check_configured_schemas(schemas)
     if revision == 4:
         return check_numeric_schemas(schemas)
     fixtures = ROOT / "conformance" / f"keir-{revision}"
@@ -171,6 +173,32 @@ def check_numeric_schemas(schemas):
         if schemas["dcm"].is_valid(model):
             raise ValueError("Numeric model accepts numeric list elements")
     print("Validated four new closed schemas and both 0.5 artifact tuples; native numeric checks remain required.")
+
+
+def check_configured_schemas(schemas):
+    fixture = ROOT / "conformance" / "keir-5" / "configured"
+    retained = validators(4)
+    paths = {"source": ("review-source", "summary-source"), "dcm": ("dcm",),
+             "artifact": ("review-artifact", "summary-artifact"),
+             "scenario": ("defaults", "empty", "later")}
+    for kind, names in paths.items():
+        for name in names:
+            document = read_document(fixture / f"{name}.json")
+            if not schemas[kind].is_valid(document):
+                raise ValueError(f"Configured {kind} schema rejects {name}")
+            if retained[kind].is_valid(document):
+                raise ValueError(f"Retained {kind} schema accepts {name}")
+    artifact = read_document(fixture / "review-artifact.json")
+    scenario = read_document(fixture / "defaults.json")
+    mutants = [
+        ("artifact", {**artifact, "compiler": "keir-compiler-java/0.6.0"}),
+        ("artifact", {**artifact, "modelRef": {**artifact["modelRef"], "format": "keir-dcm/4"}}),
+        ("scenario", {**scenario, "given": {"input": {}, "fixture": "review"}}),
+    ]
+    for kind, document in mutants:
+        if schemas[kind].is_valid(document):
+            raise ValueError(f"Configured {kind} schema accepts a crossed or incomplete tuple")
+    print("Validated configured fixtures and crossed or incomplete tuples. Native settings checks remain required.")
 
 
 def workflow_mutants(samples):

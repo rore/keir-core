@@ -1,0 +1,264 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { createAuthoring, sqliteStore } from '@keir/authoring';
+import { createCompiler } from '@keir/authoring/compiler';
+import { digest, json } from '@keir/authoring/identity';
+import { host, mayBook } from './host.mjs';
+import { savedReply } from './saved-reply.mjs';
+
+const request = 'Refuse a booking with guests if the room does not allow guests.';
+const session = { actor: 'admin', sessionId: 'booking', authorize() {} };
+const setup = () => ({
+  id: host.id,
+  models: [host.resolveDefinition().dcmBytes],
+  semantics: structuredClone(host.semantics()),
+  isolation: host.isolation(),
+  observeCase: host.observeCase,
+});
+
+const refusalMessage = 'Choose a room that allows guests.';
+const bookInGuestFreeRoom = (selection, guests) => mayBook(selection, { roomId: 'room', guests },
+  { user: 'admin', getRoom: () => ({ allowsGuests: false, seats: '8' }) });
+
+async function checkOneGuest(selection) {
+  const { allowed, message } = await bookInGuestFreeRoom(selection, '1');
+  assert.deepEqual({ allowed, message }, { allowed: false, message: refusalMessage });
+}
+
+async function book(options, reopenHost = options) {
+  using db = new DatabaseSync(':memory:');
+  const store = sqliteStore(db);
+  const offered = [];
+  const config = { host: options, store, provider: { async complete(input) {
+    const { entries, status } = JSON.parse(input.input).currentContext;
+    offered.push({ entries, status, tools: input.tools.map(tool => tool.name) });
+    return savedReply.complete(input);
+  } } };
+  const studio = createAuthoring(config);
+  let state = await studio.read(session);
+  for (const action of ['send', 'confirm', 'approve', 'activate']) {
+    state = await studio.command(session, { action, operationId: action, version: state.version,
+      ...(action === 'send' && { text: request }) });
+    if (action === 'send') assert.ok(state.proposal);
+  }
+  const selected = await studio.selected();
+  assert.ok(selected);
+  const reopened = createAuthoring({ ...config, host: reopenHost });
+  assert.equal((await reopened.read(session)).selection.status, 'LIVE');
+  assert.deepEqual(await reopened.selected(), selected);
+  const { manifestBytes, artifacts, bundleDigest } = selected;
+  const nearMiss = await bookInGuestFreeRoom(selected, '0');
+  const refusal = await bookInGuestFreeRoom(selected, '2');
+  assert.equal(nearMiss.allowed, true);
+  assert.equal(refusal.allowed, false);
+  assert.equal(refusal.message, refusalMessage);
+  await checkOneGuest(selected);
+  const { passed, eligible, cases } = state.active.evidence;
+  assert.equal(passed, true);
+  assert.equal(eligible, true);
+  return { offered, manifestBytes, artifacts, bundleDigest, cases, nearMiss, refusal, programs: state.active.source.programs };
+}
+
+test('fixed and dynamic bookings agree, and the one-guest holdout catches threshold drift', async () => {
+  const fixed = setup();
+  fixed.models = [Buffer.from(JSON.stringify(JSON.parse(fixed.models[0]), null, 2))];
+  const dynamic = { ...host, models: new Map() };
+  const checked = await book(fixed);
+  assert.deepEqual(checked, await book(host, dynamic));
+
+  // Compile the negative control directly. It does not need a proposal, approval or selection.
+  const [{ entrypoint, source }] = checked.programs;
+  const wrong = source.replace('input.guests > 0', 'input.guests > 1');
+  assert.notEqual(wrong, source);
+  const definition = host.resolveDefinition();
+  const compiler = createCompiler({ modelBytes: definition.dcmBytes }, { definitionForPins: () => definition });
+  const { artifact, diagnostics } = await compiler.compile(Buffer.from(wrong));
+  assert.deepEqual(diagnostics, []);
+  assert.ok(artifact);
+  const manifestBytes = Buffer.from(json({ format: 'keir-mini-app/1', hooks: { [entrypoint]: digest(artifact) } }));
+  await assert.rejects(checkOneGuest({ manifestBytes, artifacts: { [entrypoint]: artifact } }), {
+    code: 'ERR_ASSERTION', actual: { allowed: true, message: '' },
+  });
+});
+
+test('bad setup stays outside the provider and dispatch checkpoint', async () => {
+  using db = new DatabaseSync(':memory:');
+  const store = sqliteStore(db);
+  const verify = async (mutate, path) => {
+    const host = setup();
+    let appends = 0;
+    mutate(host);
+    await assert.rejects(async () => {
+      const studio = createAuthoring({ host, store: { ...store, append(...args) { appends++; return store.append(...args); } },
+        provider: { complete() { assert.fail('provider dispatch'); } },
+        beforeDispatch() { assert.fail('dispatch checkpoint'); } });
+      await studio.command(session, { action: 'send', text: request, version: 0, operationId: 'send' });
+    }, { path });
+    assert.equal(appends, 0);
+    assert.equal(store.read(), null);
+  };
+  await verify(host => { host.models = [Buffer.from('{"format":"keir-dcm/4","format":"keir-dcm/4"}')]; }, '/host/models/0');
+  await verify(host => { host.models.push(host.models[0]); }, '/host/models/1');
+  await verify(fixed => { fixed.discover = host.discover; }, '/host/models');
+  await verify(fixed => { Object.assign(fixed, { discover: host.discover, resolveDefinition: host.resolveDefinition }); }, '/host/models');
+  await verify(host => {
+    const second = JSON.parse(host.models[0]);
+    second.domain.id = 'example.other';
+    host.models.push(Buffer.from(JSON.stringify(second)));
+  }, '/host/models/1');
+  await verify(host => { host.semantics.version = 0; }, '/host/semantics/version');
+  await verify(host => { host.isolation.operations[0].entrypoints = ['Missing']; }, '/host/isolation/operations/0/entrypoints');
+  await verify(host => { host.isolation.operations[0].entrypoints = Array(1); }, '/host/isolation/operations/0/entrypoints');
+  await verify(host => { host.isolation.operations[0].observation = { type: 'unknown' }; }, '/host/isolation/operations/0/observation');
+  await verify(host => { host.isolation.initial = { type: 'string' }; }, '/host/isolation/initial');
+  await verify(host => { host.isolation.initial = false; }, '/host/isolation/initial');
+  await verify(host => { host.isolation.operations[0].input = { type: 'number' }; }, '/host/isolation/operations/0/input');
+  await verify(host => { host.isolation.operations[0].observation = { type: 'boolean' }; }, '/host/isolation/operations/0/observation');
+  await verify(host => {
+    host.isolation.operations[0].observation = { type: 'object', properties: {}, additionalProperties: false };
+  }, '/host/isolation/operations/0/observation');
+  await verify(host => { host.isolation.initial = { const: 'room' }; }, '/host/isolation/initial');
+  await verify(host => { host.isolation.operations[0].input = { enum: ['a', 'b'] }; }, '/host/isolation/operations/0/input');
+  await verify(host => { host.isolation.operations[0].observation = { const: {} }; }, '/host/isolation/operations/0/observation');
+  await verify(host => {
+    host.isolation.initial = { const: {}, enum: [null, { room: 'a' }] };
+  }, '/host/isolation/initial');
+  await verify(host => {
+    host.isolation.operations[0].observation = { type: 'object', enum: [{}, { saved: true }], required: ['message'] };
+  }, '/host/isolation/operations/0/observation');
+});
+
+test('a fixed catalog with no usable hooks allows discussion only', async () => {
+  const noDescriptions = fixed => { Object.assign(fixed.semantics, { events: {}, operations: {}, fields: {} }); };
+  const noOperations = fixed => { fixed.isolation.operations = []; };
+  const setupOnly = fixed => { fixed.isolation.operations[0].entrypoints = []; };
+  const noModels = fixed => { fixed.models = []; noDescriptions(fixed); fixed.semantics.domains = []; noOperations(fixed); };
+  for (const configure of [noDescriptions, noOperations, setupOnly, noModels]) {
+    using db = new DatabaseSync(':memory:');
+    const fixed = setup();
+    configure(fixed);
+    let calls = 0;
+    const studio = createAuthoring({ host: fixed, store: sqliteStore(db), provider: { async complete(input) {
+      calls++;
+      const { entries, status } = JSON.parse(input.input).currentContext;
+      assert.deepEqual(entries, []);
+      assert.equal(status, configure === noModels ? 'COMPLETE' : 'PARTIAL');
+      assert.deepEqual(input.tools.map(tool => tool.name), ['ask_clarification']);
+      return { text: 'No described rule is available.', calls: [], usage: { inputTokens: 0, outputTokens: 0 } };
+    } } });
+    const result = await studio.command(session, { action: 'send', text: request, version: 0, operationId: 'send' });
+    assert.equal(calls, 1);
+    assert.equal(result.proposal, undefined);
+  }
+});
+
+test('a reduced offer can still check a reachable hook with a setup-only action', async () => {
+  using db = new DatabaseSync(':memory:');
+  const fixed = setup();
+  const model = JSON.parse(fixed.models[0]);
+  model.domain.id = 'example.rescheduling';
+  model.entrypoints = { BeforeReschedule: model.entrypoints.BeforeBooking };
+  fixed.models.push(Buffer.from(JSON.stringify(model)));
+  fixed.semantics.domains.push(model.domain);
+  fixed.semantics.events.BeforeReschedule = { ...fixed.semantics.events.BeforeBooking, label: 'Before rescheduling' };
+  const [book] = fixed.isolation.operations;
+  const facts = { saved: true };
+  fixed.isolation.operations.push({ id: 'bookings.setup', entrypoints: [], input: { const: {} },
+    observation: { enum: [null, [], {}, facts] } });
+  fixed.observeCase = async input => {
+    const [setup, ...actions] = input.actions;
+    assert.equal(setup.operation, 'bookings.setup');
+    const { rows, ...result } = await host.observeCase({ ...input, actions });
+    return { ...result, rows: [{ step: setup.id, state: 'KNOWN', facts }, ...rows] };
+  };
+  const store = sqliteStore(db);
+  const studio = createAuthoring({ host: fixed, store, provider: { async complete(input) {
+    const context = JSON.parse(input.input).currentContext;
+    assert.equal(context.status, 'PARTIAL');
+    assert.deepEqual(context.entries.flatMap(entry => Object.keys(entry.entrypoints)), ['BeforeBooking']);
+    assert.equal(context.semantics.events.BeforeReschedule, undefined);
+    assert.deepEqual(context.isolation.operations.map(operation => operation.id), [book.id, 'bookings.setup']);
+    const reply = await savedReply.complete(input);
+    for (const example of reply.calls[0].arguments.candidate.cases)
+      example.actions.unshift({ id: 'Setup', operation: 'bookings.setup', args: '{}', facts: JSON.stringify(facts) });
+    return reply;
+  } } });
+  const offered = await studio.command(session, { action: 'send', text: request, version: 0, operationId: 'send' });
+  assert.ok(offered.proposal);
+  const confirmed = await studio.command(session, { action: 'confirm', version: offered.version, operationId: 'confirm' });
+  assert.equal(confirmed.draft.evidence.eligible, true);
+  assert.ok(confirmed.draft.evidence.cases.every(item => item.rows[0].step === 'Setup'));
+});
+
+test('inspection and pending offers reject preparation before tool dispatch and retain the failed turn', async () => {
+  using db = new DatabaseSync(':memory:');
+  const store = sqliteStore(db);
+  const dispatches = [];
+  let calls = 0, malicious = false;
+  const studio = createAuthoring({ host, store: { ...store, append(next, authorize) {
+    if (next.phase?.phase === 'DISPATCH') dispatches.push(next.phase.kind);
+    return store.append(next, authorize);
+  } }, provider: { async complete(input) {
+    calls++;
+    const { currentContext, transcript } = JSON.parse(input.input);
+    if (malicious) {
+      assert.deepEqual(input.tools.map(tool => tool.name), ['ask_clarification']);
+      return savedReply.complete(input);
+    }
+    if (currentContext.explainOnly) {
+      assert.ok(transcript.messages.some(({ text }) => text.includes('No draft was saved.')));
+      return { text: 'Nothing was saved.', calls: [], usage: { inputTokens: 0, outputTokens: 0 } };
+    }
+    if (currentContext.editSource) assert.equal(currentContext.editSource.kind, 'proposal');
+    return savedReply.complete(input);
+  } } });
+  const send = (operationId, version, options) => ({ action: 'send', operationId, version, text: request, ...options });
+  const initial = send('create', 0, { explainOnly: false });
+  const offered = await studio.command(session, initial);
+  assert.deepEqual((await studio.command(session, send('create', 0))).replay, { status: 'COMPLETE' });
+  assert.equal(calls, 1);
+  malicious = true;
+  const origins = [];
+  for (const options of [{ explainOnly: true }, {}]) {
+    const request = send(`fail-${origins.length}`, (await studio.read(session)).version, options);
+    dispatches.length = 0;
+    await assert.rejects(studio.command(session, request), { code: 'INVALID_TOOL_ARGUMENTS' });
+    assert.deepEqual(dispatches, ['provider']);
+    const privateRow = store.read().messages.at(-1);
+    origins.push(privateRow.rejection.version);
+    assert.equal(privateRow.rejection.requestId, request.operationId);
+    assert.equal(privateRow.rejection.version, request.version + 1);
+    assert.deepEqual((await studio.command(session, request)).proposal, offered.proposal);
+    assert.equal((await studio.read({ ...session, sessionId: 'other' })).messages.length, 0);
+  }
+  assert.equal(new Set(origins).size, 2);
+  const afterFailures = await studio.read(session);
+  await assert.rejects(studio.command(session, send('stale-choice', afterFailures.version, {
+    edit: { kind: 'proposal', id: 'wrong' },
+  })), { code: 'STALE_CONTEXT' });
+  assert.equal(calls, 3);
+  malicious = false;
+  const answered = await studio.command(session, send('ask', afterFailures.version, { explainOnly: true }));
+  assert.deepEqual(answered.proposal, offered.proposal);
+  assert.equal(answered.messages.filter(({ text }) => text.includes('No draft was saved.')).length, 2);
+  const edit = send('edit', answered.version, { edit: { kind: 'proposal', id: offered.proposal.id } });
+  const replacement = await studio.command(session, edit);
+  assert.notEqual(replacement.proposal.id, offered.proposal.id);
+  await assert.rejects(studio.command(session, { ...edit, edit: { kind: 'proposal', id: replacement.proposal.id } }), { code: 'STALE_CONTEXT' });
+});
+
+test('an unavailable callback catalog without semantics still supports discussion', async () => {
+  using db = new DatabaseSync(':memory:');
+  const studio = createAuthoring({
+    host: { ...host, discover: () => ({ entries: [], status: 'UNAVAILABLE', snapshot: 'offline' }),
+      semantics: () => null, isolation: () => ({ initial: {}, operations: [] }) },
+    store: sqliteStore(db),
+    provider: { async complete({ tools }) {
+      assert.deepEqual(tools.map(tool => tool.name), ['ask_clarification']);
+      return { text: 'No catalog is available.', calls: [], usage: { inputTokens: 0, outputTokens: 0 } };
+    } },
+  });
+  const state = await studio.command(session, { action: 'send', version: 0, operationId: 'offline', text: 'What is available?' });
+  assert.equal(state.messages.at(-1).text, 'No catalog is available.');
+});

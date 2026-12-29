@@ -22,7 +22,7 @@ Binding snapshots the model and registration metadata and captures callable refe
 
 The host selects and verifies approved artifact bytes before calling `prepareProgram`. The runtime checks canonical encoding, exact model compatibility, the compiler and package identities, the complete plan, checked expressions, and [limits](runtime.md#limits). It validates guard and handler references, types, definite availability and static call and write counts. A write prohibited by the entrypoint's zero allowance fails with `ENTRY_GRANT_DENIED` at `/artifact/steps/<index>`. A second possible write exceeds the hard limit and fails with `BUDGET_EXCEEDED`, including when its guard is false. No implementation runs during preparation.
 
-The current API takes no extra admission record. The host verifies stored-byte integrity and chooses which artifact to enable. The runtime independently checks the artifact against the model supplied at binding.
+For configured artifacts, pass the [complete settings snapshot](configured-settings.md#prepare-and-execute) as the third argument to `prepareProgram`. For other artifacts use the two-argument form. The host verifies stored-byte integrity and chooses which artifact to enable. The runtime independently checks the artifact against the model supplied at binding.
 
 <a id="exact-corrected-api-shapes"></a>
 ### API shapes

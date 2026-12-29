@@ -1,0 +1,283 @@
+// Run from a consumer of the installed configured SDK and runtime.
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createAuthoring, sqliteStore } from '@keir/authoring';
+import { digest, json } from '@keir/authoring/identity';
+import { SHARED_PACKET_PIN, SHARED_V8_PACKET_PIN } from '@keir/authoring/preparation-packet';
+import { observe, readBundle } from '@keir/authoring/verification';
+import { bindModel, invokeProgram } from '@keir/runtime-node';
+import { prepareMiniApp } from '@keir/runtime-node/mini-app';
+
+const domain = { id: 'example.configured-review', version: '1' };
+const entrypoint = 'Review';
+const defaults = { excluded: ['someday'], other: [] };
+const empty = { ...defaults, excluded: [] };
+const dcm = {
+  format: 'keir-dcm/5', domain, hostKey: { source: 'requestKey', type: 'example.Request' },
+  params: 'Settings', capabilities: {},
+  types: {
+    ItemId: { kind: 'nominal', base: 'String' },
+    ProjectId: { kind: 'nominal', base: 'String' },
+    ProjectIds: { kind: 'list', element: 'ProjectId', maxItems: 8 },
+    Settings: { kind: 'record', fields: { excluded: 'ProjectIds', other: 'ProjectIds' } },
+    Input: { kind: 'record', fields: { project: 'ProjectId', available: 'Boolean' } },
+    Output: { kind: 'record', fields: { shown: 'Boolean', reason: 'String' } },
+  },
+  entrypoints: { [entrypoint]: { trigger: 'REQUEST', placement: 'ON_READ', input: 'Input', output: 'Output', effectGrant: 0,
+    event: { idType: 'ItemId', sourceType: 'ItemId' }, consumer: { id: 'example.review', kind: 'EVALUATION', version: '1' } } },
+};
+const dcmBytes = Buffer.from(json(dcm));
+const model = { digest: digest(dcmBytes), domainId: domain.id, domainVersion: domain.version };
+const definition = { definitionId: 'review', dcmBytes, pins: { hook: entrypoint, modelRef: model, compiler: 'keir-compiler-java/0.7.0' } };
+const { boundModel } = bindModel(dcmBytes, {});
+assert.ok(boundModel);
+const schema = properties => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
+const isolation = { initial: schema({}), operations: [{ id: 'review.item', entrypoints: [entrypoint],
+  input: schema({ project: { type: 'string' }, available: { type: 'boolean' } }),
+  observation: schema({ shown: { type: 'boolean' }, reason: { type: 'string' } }) }] };
+const semantics = {
+  format: 'keir-host-semantics/1', version: 1, compatibleWith: [], incompatibleWith: [], domains: [domain],
+  events: { Review: { label: 'Review an item', when: 'On read.', startedBy: 'Reading.', input: 'One project.',
+    result: 'Whether the item is shown.', failure: 'No result is available.' } },
+  operations: {}, limits: [], relationships: [],
+  fields: {
+    'Review.project': { label: 'item’s project' },
+    'Review.available': { label: 'availability', values: { true: 'the item is available', false: 'the item is unavailable' } },
+    'Review.shown': { label: 'shown' },
+    'Review.reason': { label: 'reason' },
+    'Review.params.excluded': { label: 'excluded projects' },
+    'Review.params.other': { label: 'other projects' },
+  },
+};
+let useOldValues = false, omitWitness = false;
+const host = {
+  id: domain.id,
+  discover: () => ({ status: 'COMPLETE', snapshot: 'fixture', entries: [{
+    model, format: dcm.format, domain, params: dcm.params, entrypoints: dcm.entrypoints, capabilities: dcm.capabilities, types: dcm.types,
+  }] }),
+  semantics: () => semantics,
+  isolation: () => isolation,
+  resolveDefinition: () => definition,
+  async observeCase({ actions, caseDigest, manifestBytes, artifacts, params, ...request }) {
+    assert.ok(!Object.hasOwn(request, 'configDigest'));
+    const bundle = prepareMiniApp(manifestBytes, artifacts, { [entrypoint]: boundModel }, useOldValues ? defaults : params);
+    const rows = [], invocations = [];
+    for (const { id, args } of actions) {
+      const outcome = await invokeProgram(bundle.hooks[entrypoint], args, { event: { id, source: 'sample' }, requestKey: {},
+        bindings: {}, deadline: { clock: { nowMs: () => 0 }, expiresAtMs: 1000 } });
+      assert.equal(outcome.classification, 'COMPLETED');
+      assert.deepEqual(outcome.effects, []);
+      invocations.push({ step: id, entrypoint, ...(!omitWitness && { configDigest: outcome.configDigest }) });
+      rows.push({ step: id, state: 'KNOWN', facts: outcome.result });
+    }
+    return { bundleDigest: bundle.bundleDigest, caseDigest, invocations, rows };
+  },
+};
+const originalReason = 'Review availability.';
+const revisedReason = 'Review what is ready.';
+function example(id, project, shown, reason, available = true) {
+  return { id, initial: {}, actions: [{ id: 'Read', operation: 'review.item', args: { project, available }, facts: { shown, reason } }] };
+}
+let omitExample, correction, compilationDefaults = defaults, inline = false;
+const provider = {
+  async complete({ input, instructions, toolResult }) {
+    if (toolResult) {
+      assert.match(instructions, /Never copy resolved settings into program defaults/);
+      correction = JSON.parse(toolResult.output);
+      return { text: '', calls: [], usage: { inputTokens: 0, outputTokens: 0 } };
+    }
+    const { currentContext: { base, snapshot, editSource } } = JSON.parse(input);
+    if (editSource) {
+      assert.match(instructions, /Copy the declared defaults from each selected program unless the person explicitly asks to change the defaults/);
+      assert.deepEqual(JSON.parse(editSource.programs[0].source).params.defaults, defaults);
+    } else assert.doesNotMatch(instructions, /Never copy resolved settings into program defaults/);
+    const excluded = editSource?.params.excluded ?? defaults.excluded;
+    const reason = editSource ? revisedReason : originalReason;
+    return { text: '', usage: { inputTokens: 1, outputTokens: 1 }, calls: [{
+      id: 'prepare', name: 'prepare_candidate', arguments: { candidate: {
+        base, snapshot, view: null, agreement: { outcomes: ['Hide items in excluded projects.'], exclusions: [] },
+        programs: [{ model: model.digest, entrypoint, domain, name: 'review', params: { type: dcm.params, defaults: json(compilationDefaults) },
+          steps: inline ? [{ id: 'visible', let: { cel: 'input.available && !(input.project in params.excluded)' } }]
+            : [{ id: 'excluded', let: { cel: 'input.project in params.excluded' } },
+              { id: 'visible', let: { cel: 'input.available && !excluded' } }],
+          return: [{ name: 'shown', value: { cel: 'visible' } }, { name: 'reason', value: { literal: reason } }] }],
+        cases: [example('Ordinary', 'work', !excluded.includes('work'), reason),
+          example('Excluded', 'someday', !excluded.includes('someday'), reason),
+          example('Unavailable', 'work', false, reason, false)].filter(item => item.id !== omitExample),
+      } },
+    }] };
+  },
+};
+const store = sqliteStore(new DatabaseSync(':memory:'));
+let staleWitness;
+const fixed = { id: host.id, models: [dcmBytes], semantics, isolation, observeCase: host.observeCase };
+const authoring = createAuthoring({ host: fixed, provider, store: {
+  ...store,
+  read() {
+    const snapshot = store.read();
+    if (staleWitness) snapshot.draft.evidence.cases[0].invocations[0].configDigest = staleWitness;
+    return snapshot;
+  },
+} });
+const session = { actor: 'example', sessionId: 'fixture', authorize() {} };
+let state = await authoring.read(session);
+async function command(action, operationId = action) {
+  state = await authoring.command(session, { action, version: state.version, operationId,
+    ...(action === 'send' && { text: 'Hide items in Someday.' }) });
+}
+await command('send');
+await command('confirm');
+const alternate = readBundle({ ...state.draft.source, artifacts: store.read().draft.artifacts, params: empty }, host.resolveDefinition);
+staleWitness = alternate.configDigest;
+await assert.rejects(command('approve', 'approve-stale-witness'), { code: 'STALE_CONTEXT' });
+staleWitness = undefined;
+assert.equal((await authoring.read(session)).draft.approved, false);
+await command('approve');
+await command('activate');
+const selected = await authoring.selected();
+assert.deepEqual(selected.params, defaults);
+assert.deepEqual(await createAuthoring({ host: fixed, provider, store }).selected(), selected);
+assert.equal(state.active.source.preparation, SHARED_PACKET_PIN);
+assert.equal(state.active.evidence.configDigest, selected.configDigest);
+
+const source = { ...state.active.source, artifacts: selected.artifacts };
+const live = readBundle(source, host.resolveDefinition);
+const draft = alternate;
+assert.equal(live.bundleDigest, draft.bundleDigest);
+assert.notEqual(live.configDigest, draft.configDigest);
+assert.deepEqual(live.bindings[entrypoint].artifact, draft.bindings[entrypoint].artifact);
+const retainedSettings = readBundle({ ...source, preparation: 'sha256:d570d49e3f6909574f602a5f771d4989c68d354788ed154a751f8d6fc92565ac' }, host.resolveDefinition);
+assert.equal(retainedSettings.bundleDigest, live.bundleDigest);
+assert.equal(retainedSettings.configDigest, live.configDigest);
+assert.deepEqual(readBundle({ ...source, preparation: SHARED_V8_PACKET_PIN }, host.resolveDefinition), live);
+assert.throws(() => readBundle({ ...source, params: undefined }, host.resolveDefinition), { code: 'SETTINGS_INVALID' });
+const options = { host, isolation, actor: session.actor, target: host.id };
+const [ordinary, someday] = source.cases;
+assert.equal((await observe(live, ordinary, options)).outcome.status, 'PASS');
+assert.equal((await observe(live, someday, options)).outcome.status, 'PASS');
+assert.equal((await observe(draft, someday, options)).outcome.status, 'FAIL');
+const independentlyChanged = { ...someday, expected: [{ step: 'Read', facts: { shown: true, reason: originalReason } }] };
+assert.equal((await observe(draft, independentlyChanged, options)).outcome.status, 'PASS');
+useOldValues = true;
+await assert.rejects(observe(draft, ordinary, options), { code: 'INVALID_INVOCATION_EVIDENCE' });
+console.log('Configured authoring pins checked values. Empty exclusions reveal the item; an equal result from older settings cannot pass.');
+
+// The same source and artifact can have different resolved settings in Draft
+// and Live. An edit must carry the chosen values rather than compiled defaults.
+useOldValues = false;
+const fork = store.read();
+const draftSource = { ...fork.draft.source, params: empty,
+  cases: fork.draft.source.cases.map(({ id, initial, actions }) => ({ id, initial, actions, expected: actions.map(action =>
+    ({ step: action.id, facts: { shown: action.args.available, reason: originalReason } })) })) };
+fork.draft = { ...fork.draft, source: draftSource, sourceDigest: digest(json(draftSource)), revisionId: 'draft-fork' };
+delete fork.draft.evidence;
+delete fork.draft.approval;
+const forkDb = new DatabaseSync(':memory:');
+try {
+  const forkStore = sqliteStore(forkDb);
+  assert.equal(await forkStore.append({ ...fork, version: 1, operationId: 'fixture-fork', request: 'fixture' }, () => {}), true);
+  const studio = createAuthoring({ host: fixed, provider, store: forkStore });
+  const edit = async (kind, operationId) => {
+    const before = await studio.read(session);
+    const revisionId = kind === 'live' ? fork.active.revisionId : 'draft-fork';
+    return studio.command(session, { action: 'send', version: before.version, operationId, text: 'Change only the wording of the reason.',
+      edit: { kind, id: revisionId, ...(before.proposal && { replaceOfferId: before.proposal.id }) } });
+  };
+  compilationDefaults = empty;
+  omitExample = 'Excluded';
+  await assert.rejects(edit('live', 'missed-nonempty-exclusion'), { diagnostics: [{ code: 'EXAMPLES_INCOMPLETE', path: '/cases' }] });
+  assert.match(correction.next, /excluded projects/);
+  omitExample = undefined;
+  correction = undefined;
+  const liveEdit = await edit('live', 'proved-nonempty-exclusion');
+  assert.equal(correction, undefined);
+  assert.deepEqual(liveEdit.proposal.source.params, defaults);
+  assert.deepEqual(JSON.parse(liveEdit.proposal.source.programs[0].source).params.defaults, empty);
+  compilationDefaults = defaults;
+  omitExample = 'Unavailable';
+  await assert.rejects(edit('draft', 'missed-availability'), { diagnostics: [{ code: 'EXAMPLES_INCOMPLETE', path: '/cases' }] });
+  assert.match(correction.next, /item is available/);
+  omitExample = undefined;
+  useOldValues = true;
+  await assert.rejects(edit('draft', 'wrong-witness'), { diagnostics: [{ code: 'EXAMPLES_UNAVAILABLE', path: '/cases/0' }] });
+  useOldValues = false;
+  omitWitness = true;
+  await assert.rejects(edit('draft', 'missing-witness'), { diagnostics: [{ code: 'EXAMPLES_UNAVAILABLE', path: '/cases/0' }] });
+  omitWitness = false;
+  correction = undefined;
+  inline = true;
+  assert.deepEqual((await edit('draft', 'empty-inline')).proposal.source.params, empty);
+  assert.equal(correction, undefined);
+  inline = false;
+  const offered = await edit('draft', 'empty-draft');
+  assert.equal(correction, undefined);
+  assert.deepEqual(offered.proposal.source.params, empty);
+  const revised = JSON.parse(offered.proposal.source.programs[0].source);
+  const exact = JSON.parse(fork.draft.source.programs[0].source);
+  exact.return.record.reason.literal = revisedReason;
+  assert.deepEqual(revised, exact);
+  assert.ok(offered.proposal.source.cases.every(item => item.expected[0].facts.reason === revisedReason));
+  const confirmed = await studio.command(session, { action: 'confirm', version: offered.version, operationId: 'confirm-wording' });
+  assert.equal(confirmed.draft.evidence.configDigest, alternate.configDigest);
+  assert.ok(confirmed.draft.evidence.eligible);
+  assert.deepEqual(await studio.selected(), selected);
+  console.log('Exact empty settings permit a wording-only edit. Missing coverage and missing or stale witnesses still fail.');
+} finally { forkDb.close(); }
+
+// Pass the installed previous SDK's entry point to exercise a real checkpoint upgrade.
+if (process.argv[2]) {
+  useOldValues = false;
+  const previous = await import(pathToFileURL(resolve(process.argv[2])));
+  const db = new DatabaseSync(':memory:');
+  try {
+    const oldStore = previous.sqliteStore(db);
+    const oldSdk = previous.createAuthoring({ host, provider, store: oldStore });
+    let appends = 0, observations = 0, dispatches = 0;
+    const upgraded = createAuthoring({
+      store: { ...oldStore, append(...args) { appends++; return oldStore.append(...args); } },
+      host: { ...host, observeCase(...args) { observations++; return host.observeCase(...args); } },
+      provider: { complete(...args) { dispatches++; return provider.complete(...args); } },
+    });
+    const run = async (sdk, action, operationId) => sdk.command(session, {
+      action, operationId, version: (await sdk.read(session)).version,
+      ...(action === 'send' && { text: 'Hide items in Someday.' }),
+    });
+    const refuse = async action => {
+      const before = oldStore.read();
+      await assert.rejects(run(upgraded, action, `refuse-${action}`), { code: 'STALE_CONTEXT' });
+      assert.deepEqual(oldStore.read(), before);
+      assert.deepEqual({ appends, observations, dispatches }, { appends: 0, observations: 0, dispatches: 0 });
+    };
+    await run(oldSdk, 'send', 'old-send');
+    assert.equal((await upgraded.read(session)).proposal, undefined);
+    await refuse('confirm');
+    await run(oldSdk, 'confirm', 'old-confirm');
+    const oldDraft = (await upgraded.read(session)).draft;
+    assert.equal(oldDraft.source.preparation, 'sha256:d570d49e3f6909574f602a5f771d4989c68d354788ed154a751f8d6fc92565ac');
+    assert.equal(oldDraft.current, false);
+    assert.equal(oldDraft.evidence.passed, true);
+    await refuse('check');
+    await refuse('approve');
+    await run(oldSdk, 'approve', 'old-approve');
+    await refuse('activate');
+    await run(oldSdk, 'activate', 'old-activate');
+    const oldSelection = await oldSdk.selected();
+    assert.deepEqual(await upgraded.selected(), oldSelection);
+    assert.deepEqual({ appends, observations, dispatches }, { appends: 0, observations: 0, dispatches: 0 });
+    await run(upgraded, 'send', 'new-send');
+    await run(upgraded, 'confirm', 'new-confirm');
+    const successor = (await upgraded.read(session)).draft;
+    assert.equal(successor.current, true);
+    assert.equal(successor.source.preparation, SHARED_PACKET_PIN);
+    await run(upgraded, 'approve', 'new-approve');
+    assert.deepEqual(await upgraded.selected(), oldSelection);
+    await run(upgraded, 'activate', 'new-activate');
+    const updated = await upgraded.selected();
+    assert.notEqual(updated.revisionId, oldSelection.revisionId);
+    assert.equal(updated.configDigest, oldSelection.configDigest);
+    assert.deepEqual(updated.artifacts, oldSelection.artifacts);
+    console.log('Previous installed SDK checkpoints stay readable and Live; retired decisions do no work, and a current successor can be activated.');
+  } finally { db.close(); }
+}

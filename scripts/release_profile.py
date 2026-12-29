@@ -9,5 +9,9 @@ def evaluation_compiler_version(distribution):
     return "0.6.0" if distribution == "0.6.0" else None
 
 
+def configured_compiler_version(distribution):
+    return "0.7.0" if distribution == "0.6.0" else None
+
+
 def authoring_asset(distribution):
-    return {"0.5.2": "keir-authoring-0.1.0.tgz"}.get(distribution)
+    return {"0.5.2": "keir-authoring-0.1.0.tgz", "0.6.0": "keir-authoring-0.1.3.tgz"}.get(distribution)

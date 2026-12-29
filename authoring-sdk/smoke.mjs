@@ -9,7 +9,8 @@ import { createAuthoring, sqliteStore } from '@keir/authoring';
 import { bindModel, invokeProgram } from '@keir/runtime-node';
 import { prepareMiniApp } from '@keir/runtime-node/mini-app';
 import { createCompiler } from '@keir/authoring/compiler';
-import { json } from '@keir/authoring/identity';
+import { digest, json, readFixedModel } from '@keir/authoring/identity';
+import { preparePublishedMiniApp } from '@keir/authoring/mini-app-preparation';
 import { loadPreparationPacket, readPackagedPreparationPacket } from '@keir/authoring/preparation-packet';
 
 const example = process.argv[2];
@@ -30,6 +31,21 @@ const rejected = await compiler.compile(invalid);
 assert.equal(rejected.artifact, null);
 assert.equal(rejected.diagnostics[0].code, 'SYNTAX_INVALID');
 assert.deepEqual(await compiler.compileBatch([{ source, definition }, { source: invalid, definition }]), [expected, rejected]);
+// Native callers can compile and admit an unconfigured mini-app without an authoring packet.
+const stockSource = source.toString('utf8');
+const { entrypoint } = JSON.parse(stockSource);
+const stockModel = readFixedModel(dcmBytes).dcmBytes;
+const stockDigest = digest(stockModel);
+const stockDefinition = { ...definition, dcmBytes: stockModel,
+  pins: { ...definition.pins, hook: entrypoint, modelRef: { digest: stockDigest } } };
+const stock = await preparePublishedMiniApp({
+  programs: [{ model: stockDigest, entrypoint, source: stockSource }],
+  cases: [{ id: 'restock', initial: {}, actions: [{ id: 'change', operation: 'stock.change', args: {} }],
+    expected: [{ step: 'change', facts: { status: 'NO_OP' } }] }],
+}, { compiler, resolveDefinition: () => stockDefinition, useHostRegistry: true, validatePlan() {}, check() {} });
+assert.deepEqual(stock.artifacts[entrypoint], artifact);
+assert.equal(Object.hasOwn(stock, 'preparation'), false);
+assert.equal(stock.cases.length, 1);
 const packet = await readPackagedPreparationPacket();
 assert.ok(await loadPreparationPacket(packet));
 
@@ -181,10 +197,10 @@ async function lifecycle(storage, db) {
   const authoring = createAuthoring({ host, provider, store, beforeDispatch: () => allowDispatch });
   const session = { actor: 'example', sessionId: 'browser', authorize() {} };
   let state = await authoring.read(session), operation = 0;
-  const command = (action, text) => ({
-    action, version: state.version, operationId: `op-${++operation}`, text,
+  const command = (action, text, options) => ({
+    action, version: state.version, operationId: `op-${++operation}`, text, ...options,
   });
-  const act = async (action, text) => state = await authoring.command(session, command(action, text));
+  const act = async (action, text, options) => state = await authoring.command(session, command(action, text, options));
   assert.equal(state.selection.status, 'NOT_SET_UP');
   const denied = command('send', 'Refuse restricted requests');
   await assert.rejects(authoring.command(session, denied), /DISPATCH_DENIED/);
@@ -216,11 +232,12 @@ async function lifecycle(storage, db) {
   assert.ok((await createAuthoring({ host, provider, store }).read(session)).proposal);
   assert.equal((await authoring.read({ ...session, sessionId: 'other' })).proposal, undefined);
   flipObservation = true;
-  await assert.rejects(act('send', 'Refuse restricted requests'), /SHARED_OFFER_INVALID/);
+  await assert.rejects(act('send', 'Refuse restricted requests', { edit: { kind: 'proposal', id: firstOffer.id } }), /SHARED_OFFER_INVALID/);
   flipObservation = false;
   state = await authoring.read(session);
-  assert.equal(state.proposal, undefined, 'Failed verification withdraws the offer.');
-  await act('send', 'Refuse restricted requests');
+  assert.deepEqual(state.proposal, firstOffer, 'A failed replacement preserves the earlier valid offer.');
+  assert.match(state.messages.at(-1).text, /No draft was saved/);
+  await act('send', 'Refuse restricted requests', { edit: { kind: 'proposal', id: firstOffer.id } });
   catalogVersion = 'stale-offer';
   await assert.rejects(act('confirm'), /STALE_CONTEXT/);
   catalogVersion = 'initial';

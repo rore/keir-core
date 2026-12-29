@@ -110,6 +110,27 @@ const studio = createAuthoring({
 
 This is most of the work. Start from the example's [host.mjs](https://github.com/rore/keir-core/blob/main/examples/authoring/host.mjs) and replace the booking parts.
 
+For a fixed catalog, pass model bytes and declarations directly:
+
+```js
+const studio = createAuthoring({
+  host: { id: 'example.bookings', models: [bookingDcmBytes], semantics, isolation, observeCase },
+  provider, store,
+});
+```
+
+Pass UTF-8 JSON DCM `/4` or configured `/5` bytes for the complete catalog this store is authorized to use. The SDK validates the models, derives discovery and resolution from their canonical bytes, and checks that isolation accepts object-shaped setup, arguments and nonempty observations. Invalid setup reports a declaration path before the provider runs. The assistant offers only described hooks that an isolation action can exercise. It can still discuss the catalog when no hook can be checked. Supply new setup to a new SDK instance when declarations change, and keep `session.authorize()` on every request.
+
+Use `explainOnly: true` on Send for inspection without preparation. With a pending proposal, ordinary Send can discuss it but cannot replace it. To revise it, send `edit: { kind: 'proposal', id: state.proposal.id }`. To revise the exact Live or Draft revision, use `kind: 'live'` or `'draft'` with its `revisionId`. Include `replaceOfferId: state.proposal.id` for a Live or Draft edit only when a proposal is pending. Confirm remains a separate authorized command. Component hosts pass the same Send options and their trusted `pendingOfferId` into the shared turn. Resolve the edit in the host's authorized scope and include the selected source, cases, view and resolved settings in the required provider context.
+
+For a linked outcome, the isolated observer returns invocation records in execution order, including the order of hooks within one native action. When an action can invoke both ends, the same action must witness both ends. The SDK does not use a hook from a different invocation of that action to complete the pair.
+
+For a configured evaluation, edition 9 skips an altered copy only when it replaces a direct, typed membership test with its proven value for the actual empty settings list. It still checks the original evaluation and other altered copies using the selected settings. Each invocation must report the `configDigest` it executed. Edition 8 stays readable under its original pin.
+
+For top-level `const` or `enum`, at least one allowed value must pass the full schema as an object. An observation must also contain at least one fact. Preflight does not determine whether arbitrary schema combinations admit a usable value. The SDK still validates each example against the full schema.
+
+If your catalog changes per request, or your store already contains revisions pinned to a dynamic catalog snapshot, keep the existing callback form:
+
 | You write | What it tells the SDK |
 | --- | --- |
 | `id` | A fixed name for this set of extensions |
@@ -132,6 +153,8 @@ One host can offer several moments, such as "after a loan is added" and "before 
 For a [read-only evaluation](../docs/specs/host-model-binding.md#read-only-evaluation), describe the input and all returned fields and offer an isolated operation that invokes only that entrypoint. An example must compare the complete result and identify the invocation. Report the actual checked runtime values, including unexpected values, without giving the observer the expected result. Keep authorization, collection traversal and real data in the host.
 
 New evaluations use the edition-6 checker. `createAuthoring()` selects it automatically. When using the separate components, read `readPackagedPreparationPacket({ current: true, evaluation: true })` and call `loadPreparationPacket(bytes, { current: true })`. For fresh authoring without evaluations, omit `evaluation`. Keep the `source.preparation` returned for the actual candidate with its revision. Existing edition-4 evidence keeps its original pin. An optional `source.view` contains the entrypoint, its String section field and ordered `{id, label}` sections. Keep that view with the exact checked source. Validate any host-specific meaning before review and again before rendering the result.
+
+With a configured `keir-dcm/5` model, use the edition-5 packet (`{ settings: true }`) and keep the complete resolved `source.params` with the revision. On first authoring, the SDK materializes the program's declared defaults. When checking a saved configuration, `observeCase()` receives those exact values. Pass them to `prepareMiniApp()` and record each invocation's `configDigest` from its actual runtime outcome. The observation is rejected if the digest is absent or belongs to another configuration, even when the returned facts match. A settings-only edit preserves the artifact bundle digest and needs its own approval and evidence.
 
 ### 2. The provider: which AI to call
 
@@ -189,7 +212,18 @@ import { Studio } from '@keir/authoring/studio';
 <Studio state={state} pending={busy} error={error} act={send} />
 ```
 
-`act(action, text)` is your function. It sends the action, the text, the current `version` and a new `operationId` to your server, updates `state` with the answer and returns `true` if it worked.
+`act(action, text, options)` is your function. For Send, forward the options unchanged, so Explain only and Edit this version apply to the requested turn.
+
+```tsx
+async function send(action, text, options) {
+  const request = { action, text, version: state.version, operationId: crypto.randomUUID(),
+    ...(action === 'send' ? options : {}) };
+  const updated = await sendCommand(request);
+  if (!updated) return false;
+  setState(updated);
+  return true;
+}
+```
 
 You can also build your own screens from `state`. Show `source.review`, which the SDK writes from the extension itself. The assistant's message is only a summary and can be wrong. Use `selection.status` for what is running and `draft.current` to know whether the draft still matches its review inputs. Checking a draft again does not change the selection.
 

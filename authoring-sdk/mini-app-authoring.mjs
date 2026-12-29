@@ -1,8 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
 import { AuthoringError } from './authoring-provider.mjs';
-import { compilerDiagnosticMessage, isCompilerDiagnosticCode } from './compiler.mjs';
+import { compilerDiagnosticMessage } from './compiler.mjs';
 import { digest, json, semanticsIdentity } from './identity.mjs';
 import { PreparationError, preparePublishedMiniApp } from './mini-app-preparation.mjs';
+import { declaresSettings, supportsSettings } from './preparation-packet.mjs';
 export function readAuthoringCatalog(publisher, scope) {
   scope.authorize();
   const catalog = publisher.discover(scope);
@@ -23,9 +24,11 @@ export function resolvePublishedDefinition(adapter, scope, entries, model, entry
   const definition = adapter.resolveDefinition({ ...scope, model, entrypoint });
   if (!(definition?.dcmBytes instanceof Uint8Array) || digest(definition.dcmBytes) !== model || definition.pins?.modelRef?.digest !== model
       || definition.pins?.hook !== entrypoint) return null;
-  const { format, domain, types, entrypoints, capabilities } = JSON.parse(definition.dcmBytes);
-  return format === 'keir-dcm/4'
-    && json(entry) === json({ model: definition.pins.modelRef, format, domain, types, entrypoints, capabilities })
+  const decoded = JSON.parse(definition.dcmBytes);
+  const { format, domain, types, entrypoints, capabilities, params } = decoded;
+  const configured = declaresSettings(decoded);
+  return (format === 'keir-dcm/4' || configured)
+    && json(entry) === json({ model: definition.pins.modelRef, format, domain, types, entrypoints, capabilities, ...(configured && { params }) })
     ? definition : null;
 }
 
@@ -38,18 +41,19 @@ export function authorizedSelectionHook(hook, selections, entries) {
     && entries.some(entry => Object.hasOwn(entry?.entrypoints ?? {}, hook));
 }
 
-function repairIdentity(candidate, { index, path }) {
+function repairIdentity(candidate, { index, path, field: bindingField }) {
   const copy = structuredClone(candidate);
   const program = copy.programs[index];
   let source;
   try { source = JSON.parse(program?.source); } catch { return null; }
   const field = path.at(-1);
   const parent = path.slice(0, -1).reduce((value, key) => Object.hasOwn(value ?? {}, key) ? value[key] : null, source);
-  if (!Object.hasOwn(parent ?? {}, field) || !Object.hasOwn(parent[field] ?? {}, 'literal')) return null;
-  // A mechanical correction may annotate the literal, but cannot replace its value or any other expression.
-  delete parent[field].type;
+  const binding = Object.hasOwn(parent ?? {}, field) && parent[field];
+  if (!Object.hasOwn(binding ?? {}, bindingField === 'cel' ? 'cel' : 'literal')) return null;
+  const value = binding[bindingField];
+  delete binding[bindingField];
   program.source = json(source);
-  return digest(json(copy));
+  return { identity: digest(json(copy)), value };
 }
 
 const caseProblems = {
@@ -68,39 +72,83 @@ const missing = { never: 'nothing shows this happening', always: 'nothing shows 
 const gapHint = gaps => `The examples pass, but they do not show every part of the programs:\n${gaps.slice(0, 16)
   .map(({ kind, rule, what }) => `- ${rule}. ${what}: ${missing[kind]}.`).join('\n')}\nAdd examples after the existing ones to show these parts. Keep the existing examples, the programs and everything else unchanged. If you cannot provide an example for a required part, explain that instead of removing it.`;
 
-export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefinition, validatePlan, target, base, snapshot, isolation, isolationDigest, hostId, described, examine, names, saved, admit, kind = 'keir.prepared-mini-app/1' }) {
+const rejectionCodes = new Set(['INVALID_CANDIDATE', 'DATAFLOW_UNAVAILABLE', 'TYPE_MISMATCH',
+  'OPERATION_ARGUMENTS_INVALID', 'CAPABILITY_UNAVAILABLE', 'REVIEW_UNAVAILABLE', 'CANDIDATE_TOO_LARGE',
+  'CASE_COVERAGE_UNAVAILABLE', 'EXAMPLES_FAILED', 'EXAMPLES_UNAVAILABLE', 'EXAMPLES_INCOMPLETE',
+  'REPAIR_CHANGED_CANDIDATE', 'INVALID_EVALUATION_VIEW', 'EVALUATION_OUTPUT_REQUIRED', 'SELECTION_OCCUPIED', 'LINK_UNAVAILABLE']);
+
+function evaluationGapHint(hint, gaps, altered, rules) {
+  const affected = new Set();
+  for (const { kind, what, copyId } of gaps) {
+    if (kind !== 'evaluation') continue;
+    const index = altered[copyId].index;
+    if (rules?.[index]?.returns?.some(({ label }) => label === what)) affected.add(index);
+  }
+  if (!affected.size) return hint;
+  const outputs = [...affected].map(index => `Program ${index + 1} returns:\n${rules[index].returns
+    .map(({ label, value }) => `- ${label}: ${value}`).join('\n')}`).join('\n');
+  const expanded = `${hint}\n\n${outputs}\nCompare the existing examples with these outcomes. Append only missing, feasible inputs, including default or hidden outcomes where applicable. Write expected results independently from the person's request. Then call prepare_candidate once with the full candidate.`;
+  return Buffer.byteLength(expanded) <= 4096 ? expanded : hint;
+}
+
+export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefinition, validatePlan, target, base, snapshot, isolation, isolationDigest, hostId, described, examine, names, saved, comparison = saved, params, admit, kind = 'keir.prepared-mini-app/1' }) {
   // One follow-up for each message: a correction of the reported place, added examples, or replaced saved examples.
   let retry, tested;
-  const refuse = (cause, path, hint, fallback) => Object.assign(new AuthoringError('INVALID_TOOL_ARGUMENTS'), {
+  const refuse = (cause, path, hint, fallback, facts) => Object.defineProperty(Object.assign(new AuthoringError('INVALID_TOOL_ARGUMENTS'), {
     diagnostics: [{ code: cause.code, path }], repairHint: hint, stopRepair: !hint, ...(fallback !== undefined && { fallback }),
+  }), 'preparationRejection', {
+    value: { code: rejectionCodes.has(cause.code) ? cause.code : 'OTHER', ...facts },
   });
   return {
     invalidOfferCode: 'SHARED_OFFER_INVALID',
     retainOfferDiagnostic: true,
     async run(_host, args, { signal }) {
-      const { candidate, problem } = packet.readCandidate(args, isolation);
+      let candidate;
+      const facts = {};
       try {
+        const current = supportsSettings(packet) ? described() : undefined;
+        const parsed = packet.readCandidate(args, isolation, current?.entries);
+        candidate = parsed.candidate;
+        const { problem } = parsed;
         if (!candidate) throw Object.assign(new PreparationError('INVALID_CANDIDATE', problem.path), { expected: problem.expected });
-        if (retry && !(retry.slot ? repairIdentity(candidate, retry.slot) === retry.identity : retry.replace ? packet.replacesOnly(retry.replace, retry.args, args) : packet.correctsOnly(retry.path, retry.args, args)))
+        facts.caseCount = candidate.cases.length;
+        const repaired = retry?.slot && repairIdentity(candidate, retry.slot);
+        if (retry && !(retry.slot ? repaired?.identity === retry.identity && repaired.value !== retry.value
+          : !isDeepStrictEqual(retry.args, args) && (retry.replace ? packet.replacesOnly(retry.replace, retry.args, args)
+            : packet.correctsOnly(retry.path, retry.args, args))))
           throw new PreparationError('REPAIR_CHANGED_CANDIDATE', '/programs');
+        if (retry?.path === '/cases' && !retry.replace)
+          facts.appendedCaseCount = candidate.cases.length - retry.args.candidate.cases.length;
         const { programs, agreement, cases } = candidate;
-        const { semantics, entries } = described(), hidden = packet.undescribedUse(programs, entries);
+        const { semantics, entries } = current ?? described(), hidden = packet.undescribedUse(programs, entries);
         if (hidden) throw new PreparationError('CAPABILITY_UNAVAILABLE', hidden);
         const prepared = await preparePublishedMiniApp(candidate, { compiler, resolveDefinition, validatePlan, signal, check,
-          useHostRegistry: !!hostId, admit, packet, isolation });
+           useHostRegistry: !!hostId, admit, packet, isolation, params });
         const artifacts = Object.fromEntries(Object.entries(prepared.artifacts).map(([hook, bytes]) => [hook, Buffer.from(bytes).toString('utf8')]));
         const labels = names?.(), review = packet.reviewPrograms(programs, entries, semantics, labels, candidate.view);
-        if (review.problem) throw Object.assign(new PreparationError('REVIEW_UNAVAILABLE', review.problem.path), { expected: review.problem.expected });
+         if (review.problem) throw Object.assign(new PreparationError('REVIEW_UNAVAILABLE', review.problem.path), { expected: review.problem.expected });
+        const links = packet.reviewDependencies?.(candidate, entries, semantics, isolation);
+        if (links?.problem) throw new PreparationError('LINK_UNAVAILABLE', links.problem);
         // Added examples cannot hide what the earlier ones already showed, so only the open parts of the same programs run again.
-        // Two different parts can have identical wording. Copy order depends only on the programs and catalog.
-        const plan = json({ programs, view: candidate.view });
+         // Copy IDs use the same order with either set of labels. Reuse only for the same resolved settings.
+         const plan = json({ programs, view: candidate.view, configDigest: prepared.configDigest });
         const open = tested?.plan === plan && tested.open;
-        const altered = packet.alteredPrograms(programs, entries, semantics).map((copy, copyId) => ({ ...copy, copyId }));
-        const named = packet.alteredPrograms(programs, entries, semantics, labels);
-        const { status, at, failures, gaps } = await examine({
-          programs, cases, artifacts, preparation: prepared.preparation, ...(candidate.view && { view: candidate.view }),
+         const altered = packet.alteredPrograms(programs, entries, semantics, undefined, prepared.params).map((copy, copyId) => ({ ...copy, copyId }));
+         const named = labels ? packet.alteredPrograms(programs, entries, semantics, labels, prepared.params) : altered;
+         const { status, at, failures, gaps, priorContradiction } = await examine({
+          programs, cases, artifacts, ...(candidate.view && { view: candidate.view }),
+           ...(prepared.preparation && { preparation: prepared.preparation }),
+           ...(prepared.params !== undefined && { params: prepared.params }),
+           ...(links?.witnesses.length && { linkWitnesses: links.witnesses }),
         }, open ? altered.filter(copy => open.has(copy.copyId)) : altered, { signal });
-        if (at !== undefined) throw new PreparationError('EXAMPLES_UNAVAILABLE', `/cases/${at}`);
+        const unshown = gaps?.filter(({ checked }) => checked) ?? [];
+        if (unshown.length) {
+          facts.checkedGapCount = Math.min(unshown.length, 65535);
+          facts.checkedGaps = unshown.slice(0, 16).filter(({ copyId }) => Number.isSafeInteger(copyId) && copyId >= 0 && copyId <= 65535)
+            .map(({ kind, copyId }) => ({ kind: Object.hasOwn(missing, kind) ? kind : 'OTHER', copyId }));
+        }
+         if (at !== undefined)
+           throw Object.assign(new PreparationError('EXAMPLES_UNAVAILABLE', `/cases/${at}`), { priorContradiction });
         const earlier = saved?.() ?? [];
         if (status === 'FAILED') {
           // An example of the saved version can contradict what the person now asks for. Only such an example may get a new expected result.
@@ -108,45 +156,61 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
             isDeepStrictEqual(cases.find(scenario => scenario.id === id), earlier.find(scenario => scenario.id === id)));
           throw Object.assign(new PreparationError('EXAMPLES_FAILED', '/cases'), carried && { hint: failureHint(failures), replace });
         }
-        const examples = packet.changedExamples(earlier, cases);
-        if (earlier.length) for (const { id } of cases) if (!earlier.some(scenario => scenario.id === id)) examples.push({ id, kept: true, added: true, changes: [] });
+        const compared = comparison?.() ?? [];
+        const examples = packet.changedExamples(compared, cases);
+        if (compared.length) for (const { id } of cases) if (!compared.some(scenario => scenario.id === id)) examples.push({ id, kept: true, added: true, changes: [] });
         // The person sees names. The provider is sent only the identities it already has.
         const shown = gaps.map(({ copyId, ...gap }) => ({ ...gap, rule: named[copyId].rule, what: named[copyId].what }));
         const proposal = { kind, target, base, snapshot: snapshot(), isolationDigest,
            ...(hostId && { hostId }),
-          source: { parameters: { kind }, programs, agreement, cases, review: { rules: review.rules, gaps: shown, ...(examples.length && { examples }) },
-            ...(prepared.preparation && { preparation: prepared.preparation, ...(candidate.view && { view: candidate.view }) }),
-            ...(semantics && { semantics: semanticsIdentity(semantics) }) },
+            source: { parameters: { kind }, programs, agreement, cases, review: { rules: review.rules, gaps: shown,
+              ...(links?.dependencies && { dependencies: links.dependencies }), ...(examples.length && { examples }) },
+             ...(prepared.preparation && { preparation: prepared.preparation, ...(candidate.view && { view: candidate.view }) }),
+             ...(prepared.params !== undefined && { params: prepared.params }),
+             ...(semantics && { semantics: semanticsIdentity(semantics) }) },
           artifacts, bundleDigest: prepared.bundleDigest };
         if (Buffer.byteLength(json(proposal)) > 65536) throw new PreparationError('CANDIDATE_TOO_LARGE', '/candidate');
-        const terminal = { status: 'AWAITING_USER', proposal, message: 'Review the proposed behavior and expected examples before confirming.' };
-        const unshown = gaps.filter(({ checked }) => checked);
+        const terminal = { status: 'AWAITING_USER', proposal, message: 'Review what this proposal would do and what should happen in the examples. It hasn’t been saved as a draft.' };
         // More examples cannot help when a refusal or an action could not be tested at all.
         if (status === 'UNAVAILABLE') throw new PreparationError('EXAMPLES_UNAVAILABLE', '/cases');
         if (unshown.length && !retry && cases.length < 16) {
           tested = { plan, open: new Set(gaps.map(gap => gap.copyId)) };
           retry = { path: '/cases', args: structuredClone(args) };
-          throw refuse({ code: 'EXAMPLES_INCOMPLETE' }, '/cases', gapHint(unshown), status === 'PASSED' && terminal);
+          let hint = gapHint(unshown);
+          if (unshown.some(({ kind }) => kind === 'evaluation')) {
+            const providerReview = labels ? packet.reviewPrograms(programs, entries, semantics, undefined, candidate.view) : review;
+            const expanded = evaluationGapHint(hint, unshown, altered, providerReview.rules);
+            facts.expandedBranchHint = expanded !== hint;
+            hint = expanded;
+          }
+          throw refuse({ code: 'EXAMPLES_INCOMPLETE' }, '/cases', hint, status === 'PASSED' && terminal, facts);
         }
         if (status !== 'PASSED') throw new PreparationError('EXAMPLES_INCOMPLETE', '/cases');
         return { event: { result: { saved: false }, terminal } };
       } catch (cause) {
         if (!(cause instanceof PreparationError)) throw cause;
         const slot = !retry && cause.repair, first = !retry;
-        const path = slot ? `/programs/${slot.index}/source/${slot.path.join('/')}` : cause.path;
+        const path = cause.path;
         let hint;
         if (slot) {
-          const identity = repairIdentity(candidate, slot);
-          if (identity) {
-            retry = { slot, identity };
-            const annotation = slot.expectedType === 'String' ? 'Remove the type annotation.' : `Use the declared type ${slot.expectedType}.`;
-            hint = `The literal at ${path} requires ${slot.expectedType}. ${annotation} Keep its value, all other source, cases and scope unchanged.`;
+          const original = repairIdentity(candidate, slot);
+          if (original) {
+            retry = { slot, ...original };
+            const location = `/programs/${slot.index}/source/${slot.path.join('/')}`;
+            if (slot.field === 'cel') {
+              hint = `The compiler rejected the expression at ${location}/cel: ${cause.code}. ${compilerDiagnosticMessage(cause.code)}`
+                + ' Change only that CEL expression; keep all other fields, cases and expected results unchanged.';
+            } else {
+              const annotation = slot.expectedType === 'String' ? 'Remove the type annotation.' : `Use the declared type ${slot.expectedType}.`;
+              hint = `The literal at ${location} requires ${slot.expectedType}. ${annotation} Keep its value, all other source, cases and scope unchanged.`;
+            }
           }
         } else if (first && cause.hint) {
           retry = { path, args: structuredClone(args), replace: cause.replace };
           hint = cause.hint;
-        } else if (first && (cause.expected || isCompilerDiagnosticCode(cause.code) && /^\/programs\/\d+\/source/.test(path)
+        } else if (first && (cause.code === 'INVALID_CANDIDATE' && cause.expected
               || caseProblems[cause.code] && /^\/cases\/\d+\/actions\//.test(path))
+            && !/^(?:\/candidate)?\/programs\/.*\/(?:args|let|record|return)$/.test(path)
             && packet.correctsOnly(path, args, args)) {
           // The compiler, the review, the case declarations or the wire rejected one place. Only that place may change.
           retry = { path, args: structuredClone(args) };
@@ -155,8 +219,8 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
             : `The compiler rejected ${path}: ${cause.code}. ${compilerDiagnosticMessage(cause.code)}`} Correct only that place and keep ${
             path.includes('/cases/') ? 'every expected result' : 'the agreed behavior'}. Send everything else unchanged.`;
         }
-        // A failing example also counts against an earlier proposal, so that one is no longer offered.
-        throw refuse(cause, path, hint, ['EXAMPLES_FAILED', 'EXAMPLES_UNAVAILABLE'].includes(cause.code) ? false : undefined);
+        // A contradiction invalidates this turn's provisional result, even if the earlier examples passed.
+        throw refuse(cause, path, hint, cause.code === 'EXAMPLES_FAILED' || cause.priorContradiction ? false : undefined, facts);
       }
     },
   };

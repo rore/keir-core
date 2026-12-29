@@ -72,6 +72,8 @@ If a timeout wins first, the runtime stops waiting and retains UNKNOWN. A later 
 
 For a prepared program the outcome is `{classification,result?,error?,effects,trace}`. `effects` is a zero-or-one array of closed `{step,capability,state}` records. A skipped or undispatched write has no record. A decision program has no possible writes and always has empty effects. The receipt captures runtime evidence in memory. Durable storage and native guarantees belong to the host.
 
+Configured invocations additionally report the [executing handle's `configDigest`](configured-settings.md#prepare-and-execute). The witness identifies settings even when execution fails or a different snapshot would produce the same result.
+
 | Classification | Result and error | Effect evidence |
 | --- | --- | --- |
 | `COMPLETED` | Validated result | No receipt or CONFIRMED |
