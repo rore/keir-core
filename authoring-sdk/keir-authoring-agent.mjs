@@ -120,7 +120,7 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
   const start = performance.now();
   const elapsed = () => Math.max(0, Math.ceil(performance.now() - start));
   let admitted = false, registered = false, journalOpen = false, checkpointFailed = false, recordedMs = 0;
-  let renewals = 0, lastRenewal = '', lastTool = null;
+  let renewals = 0, lastRenewal = '', lastTool = null, renewedRepair = false;
   let repairOffer = null, repairs = 0, dispatchedRequest, branchRepair;
   let settledRejection;
   const settledFacts = new Map();
@@ -291,8 +291,11 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
           || !['SUCCESS', 'REJECTED'].includes(state.checkpoint.outcome) || renewals >= 4) fail('CONTEXT_LIMIT');
       await checkNow(); await currentDraft();
       const currentContext = await discover();
-       const renewedContext = { currentContext, lastTool,
-        settledFacts: [...settledFacts.values()].filter(value => value !== lastTool) };
+      const originalArguments = lastTool?.outcome === 'REJECTED' && lastTool.name === repairOffer?.name
+        && lastTool.result?.remainingAttempts === 1 ? repairOffer.originalArguments : undefined;
+       const renewedContext = { currentContext,
+         lastTool: originalArguments ? { ...lastTool, arguments: originalArguments } : lastTool,
+         settledFacts: [...settledFacts.values()].filter(value => value !== lastTool) };
       const fingerprint = createHash('sha256').update(JSON.stringify(renewedContext)).digest('hex');
       if (fingerprint === lastRenewal) fail('CONTEXT_LIMIT');
       const fresh = { ...request, input: await normalMessage(renewedContext), continuation: undefined, toolResult: undefined };
@@ -300,15 +303,19 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
       else if (size({ input: fresh.input, tools: fresh.tools, instructions: fresh.instructions }) > 131072) fail('CONTEXT_LIMIT');
       await checkNow();
       // Drop the entire native chain, including its opaque reasoning and call/result pairs, together.
-      // The fresh user-data envelope contains only settled facts; no tool is dispatched to renew it.
+      // Renewal does not dispatch a tool. The rejected arguments are private to this repair request.
       state.continuation = undefined; state.pending = undefined; delete state.contextFull;
-      renewals++; lastRenewal = fingerprint;
+      renewals++; lastRenewal = fingerprint; renewedRepair = originalArguments !== undefined;
       return fresh;
     };
     let message = await normalMessage();
-    const turnInstructions = mode.edit && facts?.editSource?.params
-      ? `${instructions}\n\nFor this edit, the selected programs' params.defaults are their declared defaults. editSource.params contains the resolved settings used to run the selected revision and check its examples. These can differ. Copy the declared defaults from each selected program unless the person explicitly asks to change the defaults. Never copy resolved settings into program defaults to make them match. For a wording-only edit change only the requested wording and the corresponding expected results. Describe the resolved settings separately from any default.`
-      : instructions;
+     let turnInstructions = instructions;
+     if (allowed.some(tool => tool.name === 'prepare_candidate')) {
+       turnInstructions += '\n\nUse the host’s normal failure behavior for ordinary calls: leave the onError array empty even if errors are declared. Preserve existing failure behavior on edits unless the person asks to change it. Add a handler only when the requested behavior needs a specific rejection result and the host can demonstrate it in an example. If a required result cannot be checked, explain the limit and wait for agreement before proposing different behavior.';
+     }
+     if (mode.edit && facts?.editSource?.params) {
+       turnInstructions += '\n\nFor this edit, the selected programs\' params.defaults are their declared defaults. editSource.params contains the resolved settings used to run the selected revision and check its examples. These can differ. Copy the declared defaults from each selected program unless the person explicitly asks to change the defaults. Never copy resolved settings into program defaults to make them match. For a wording-only edit change only the requested wording and the corresponding expected results. Describe the resolved settings separately from any default.';
+     }
     const callsBeforeSend = state.counts.calls;
     for (;;) {
       await checkNow();
@@ -350,13 +357,19 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
        const { inputTokens, outputTokens } = response.usage;
        if (!integer(state.usage.inputTokens + inputTokens) || !integer(state.usage.outputTokens + outputTokens)) fail('TOKEN_LIMIT');
        state.usage.inputTokens += inputTokens; state.usage.outputTokens += outputTokens;
-      state.continuation = response.continuation; state.pending = undefined; message = undefined;
+       // The adapter echoes the private repair input in its chain. This last call needs no continuation.
+       state.continuation = renewedRepair ? undefined : response.continuation;
+       state.pending = undefined; message = undefined;
         await resultCheckpoint('SUCCESS', { usage: { inputTokens, outputTokens },
           ...(branchHintIncluded !== undefined && { branchHintIncluded }) });
        branchRepair = undefined;
       if (repairOffer && !response.calls.length) {
         const { code, diagnostics, fallback } = repairOffer;
-        return await terminal(fallback ?? { status: 'BLOCKED', code, ...(diagnostics && { diagnostics }) });
+        await checkNow();
+        const explanation = response.text.trim();
+        const outcome = fallback ?? { status: 'BLOCKED', code, ...(diagnostics && { diagnostics }) };
+        return await terminal(explanation && explanation.isWellFormed() && Buffer.byteLength(explanation) <= 2048
+          ? { ...outcome, correctionExplanation: explanation } : outcome);
       }
        if (!response.calls.length) return await terminal({ status: 'IDLE', message: response.text });
        const call = response.calls[0];
@@ -370,7 +383,7 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
        state.callIds.push(call.id);
        if (call.name === 'ask_clarification') consume('clarifications');
       await dispatch('tool', call.id);
-       let output, event, rejection, outcome = 'SUCCESS';
+        let output, event, rejection, originalArguments, outcome = 'SUCCESS';
       try {
         await checkNow();
          const args = argumentsFor(call, permitted);
@@ -379,8 +392,9 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
           const question = boundedText(args.question, 2048);
           state.pending = { id: call.id, output: JSON.stringify({ status: 'AWAITING_USER' }) };
           event = { status: 'AWAITING_USER', message: question };
-        } else if (hostTool) {
-          const result = await wait(() => hostTool.run(host, args, { draft: { ...state.handles }, signal: combined }));
+         } else if (hostTool) {
+           if (call.name === 'prepare_candidate' && !repairOffer) originalArguments = structuredClone(args);
+           const result = await wait(() => hostTool.run(host, args, { draft: { ...state.handles }, signal: combined }));
            await currentDraft();
            output = result.output;
           if (result.event) {
@@ -412,7 +426,8 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
           const retained = offer.retainOfferDiagnostic ? { diagnostics: issues } : {};
           // A usable proposal stays available when the attempt to improve it comes to nothing, unless the tool withdraws it.
           const fallback = error.fallback ?? repairOffer?.fallback;
-          repairOffer = { name: call.name, code: offerCode, ...retained, ...(fallback && { fallback }) };
+          repairOffer = { name: call.name, code: offerCode, ...retained, ...(fallback && { fallback }),
+            ...(remaining && next && originalArguments && { originalArguments }) };
           if (remaining) repairs++;
           else event = fallback || { status: 'BLOCKED', code: offerCode, ...retained };
          } else if (requireDiagnosedRepair) event = { status: 'BLOCKED', code: 'INVALID_TOOL_ARGUMENTS' };

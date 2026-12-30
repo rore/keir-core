@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { loadPreparationPacket, readPreparationPacket, supportsSettings } from './preparation-packet.mjs';
+import { COLLECTION_PACKET_PIN, loadPreparationPacket, readPreparationPacket } from './preparation-packet.mjs';
 
 const sdk = new URL('./', import.meta.url);
-const packet = await readPreparationPacket(fileURLToPath(new URL('../', sdk)), { settings: true, shared: true });
-if (!supportsSettings(await loadPreparationPacket(packet ?? {}, { shared: true }))) throw new Error('Invalid pinned Core preparation packet');
+const options = { settings: true, shared: true, collection: true };
+const packet = await readPreparationPacket(fileURLToPath(new URL('../', sdk)), options);
+if ((await loadPreparationPacket(packet ?? {}, options))?.manifestDigest !== COLLECTION_PACKET_PIN)
+  throw new Error('Invalid pinned Core preparation packet');
 for (const [key, bytes] of Object.entries(packet)) {
   if (bytes instanceof Uint8Array) await writeFile(new URL(`dist/${key}`, sdk), bytes);
 }

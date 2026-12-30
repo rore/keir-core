@@ -3,13 +3,14 @@ import { digest, json, semanticsIdentity } from './identity.mjs';
 import { createCompiler } from './compiler.mjs';
 import { checkEditOffer, clarificationTool, createAuthoringState, describedCatalog, normalizeSendOptions, offerContext, runAuthoringTurn } from './keir-authoring-agent.mjs';
 import { AuthoringError } from './authoring-provider.mjs';
-import { authoringTranscript } from './authoring-transcript.mjs';
+import { authoringTranscript, withCorrectionExplanation } from './authoring-transcript.mjs';
 import { miniAppAuthoringHandler, readAuthoringCatalog, resolvePublishedDefinition } from './mini-app-authoring.mjs';
 import { validateScopedOperations } from './mini-app-preparation.mjs';
-import { CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN, isSharedPreparationPin, declaresEvaluation, declaresSettings, isCurrentPreparation,
+import { COLLECTION_PACKET_PIN, CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN, isSharedPreparationPin, declaresEvaluation, declaresSettings, isCurrentPreparation,
   isSettingsPreparationPin, loadPreparationPacket, readPackagedPreparationPacket, supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
-import { checkReceipt, observe, readBundle, savedReceipt, validInvocations, verifyProposal, witnessesLink } from './verification.mjs';
+import { checkReceipt, linkWitness, observe, readBundle, savedReceipt, validInvocations, verifyProposal, witnessesLink } from './verification.mjs';
 import { fixedHost } from './fixed-host.mjs';
+import { checkCollectionRows } from './review-collection.mjs';
 
 export { sqliteStore } from './sqlite.mjs';
 
@@ -33,9 +34,9 @@ const approvalDigest = revision => identity({ evidence: revision.evidence, sourc
 const currentDecision = ({ source: { preparation } }) =>
   !isSettingsPreparationPin(preparation) || preparation === SETTINGS_PACKET_PIN;
 const observedLinks = (source, cases, isolation) => (source.review.dependencies ?? []).every(({ links }) =>
-  links.every(({ example, from, to }) => source.cases.some((item, index) =>
-    item.id === example && cases[index]?.outcome.status === 'PASS'
-      && witnessesLink({ from: from.hook, to: to.hook }, item, cases[index].invocations, isolation))));
+  links.every(link => source.cases.some((item, index) =>
+    item.id === link.example && cases[index]?.outcome.status === 'PASS'
+      && witnessesLink(linkWitness(link, isolation), item, cases[index].invocations, isolation))));
 
 // One store represents one host-selected policy scope. The host authenticates
 // each request and atomically appends only if the previous version still matches.
@@ -46,9 +47,9 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
   // The catalog is static for this store. Live session checks surround every command and dispatch.
   const scope = { target: host.id, authorize() { requireState(host.id === scope.target); } };
   const catalog = () => JSON.parse(readAuthoringCatalog(host, scope));
-  async function guideFor(entries, current = false) {
+  async function guideFor(entries, current = false, collection = false) {
     const settings = entries.some(declaresSettings), evaluation = entries.some(declaresEvaluation);
-    const guide = packet ?? await packagedPacket({ settings, evaluation, current, shared: current });
+    const guide = packet ?? await packagedPacket({ settings, evaluation, current, shared: current, collection });
     if ((current && !isCurrentPreparation(guide)) || (evaluation && !supportsEvaluation(guide)) || (settings && !supportsSettings(guide)))
       throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
     return guide;
@@ -62,7 +63,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       && revision.isolationDigest === identity(context.isolation)
       && revision.sourceDigest === identity(revision.source)
       && revision.source.cases.length > 0);
-    const bundle = readBundle({ ...revision.source, artifacts: revision.artifacts }, resolveWith(context));
+    const bundle = readBundle({ ...revision.source, artifacts: revision.artifacts }, resolveWith(context), { isolation: context.isolation });
     requireState(bundle.bundleDigest === revision.bundleDigest);
     return bundle;
   }
@@ -76,8 +77,14 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       && evidence.bundleDigest === bundleDigest && approval?.evidenceId === evidence.id
       && approval.revisionId === revisionId && approval.digest === approvalDigest(revision));
     const bundle = admitted(revision, context, exact);
-    if (bundle.configDigest !== undefined) {
-      requireState(evidence.configDigest === bundle.configDigest);
+    if (revision.source.view?.collection) requireState(evidence.cases.every(({ rows, invocations }, index) => {
+      const example = revision.source.cases[index];
+      return invocations?.length === example.actions.length
+        && validInvocations(bundle, example.actions, invocations, context.isolation)
+        && checkCollectionRows(revision.source.view, context.isolation.collection, example, rows) === 'PASS';
+    }));
+    if (bundle.configDigest !== undefined || context.isolation.operations.some(({ nestedInvocation }) => nestedInvocation)) {
+      if (bundle.configDigest !== undefined) requireState(evidence.configDigest === bundle.configDigest);
       requireState(evidence.cases.every(({ invocations }, index) =>
         validInvocations(bundle, revision.source.cases[index].actions, invocations, context.isolation)));
       requireState(Object.keys(bundle.bindings).every(hook =>
@@ -115,7 +122,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
         || proposal.authority.baseline !== decisionBaseline(state)) return;
     if (proposal.source?.preparation !== undefined
         && !isSharedPreparationPin(proposal.source.preparation)
-        && ![CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN].includes(proposal.source.preparation)) return;
+        && ![COLLECTION_PACKET_PIN, CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN].includes(proposal.source.preparation)) return;
     try {
       admitted(proposal, context ?? inputs());
       return proposal;
@@ -156,13 +163,16 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       described = semanticsReader.readHostSemantics({ ...semantics, events }, published.entries);
     }
     const offeredHooks = new Set(described.entries.flatMap(entry => Object.keys(entry.entrypoints)));
-    const operations = isolation.operations.flatMap(operation => {
+    const operations = isolation.operations.flatMap(({ nestedInvocation, ...operation }) => {
       const entrypoints = operation.entrypoints.filter(hook => offeredHooks.has(hook));
-      return entrypoints.length || (offeredHooks.size && !operation.entrypoints.length) ? [{ ...operation, entrypoints }] : [];
+      const nested = nestedInvocation && entrypoints.includes(nestedInvocation.from) && entrypoints.includes(nestedInvocation.to);
+      return entrypoints.length || (offeredHooks.size && !operation.entrypoints.length)
+        ? [{ ...operation, entrypoints, ...(nested && { nestedInvocation }) }] : [];
     });
     const caseIsolation = { ...isolation, operations };
     const offeredModels = new Set(described.entries.map(entry => entry.model.digest));
-    const guide = await guideFor(published.entries.filter(entry => offeredModels.has(entry.model.digest)), true);
+    const guide = await guideFor(published.entries.filter(entry => offeredModels.has(entry.model.digest)), true,
+      offeredHooks.has(caseIsolation.collection?.entrypoint));
     let unsavedProposal;
     const pending = pendingOffer(state, session, context);
     checkEditOffer(input.edit, pending?.base);
@@ -207,8 +217,9 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       },
       examine: (prepared, altered, { signal }) => verifyProposal(guide, prepared, altered, {
         hostId: host.id, compiler, resolveDefinition, isolation, check, signal,
-        run: ({ programs, artifacts, scenario, preparation, params }) => observe(readBundle({ programs, artifacts, preparation, params }, resolveDefinition), scenario,
-          { host, isolation, actor, target: host.id, signal }),
+         run: ({ programs, artifacts, scenario, preparation, params, view }) =>
+           observe(readBundle({ programs, artifacts, preparation, params, view }, resolveDefinition, { isolation }), scenario,
+             { host, isolation, actor, target: host.id, signal }),
       }),
     });
     const ids = { ownerId: actor, sessionId, conversationId: host.id.replaceAll('.', '_'), runId: input.operationId };
@@ -261,13 +272,14 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
     if (result.status === 'BLOCKED' || result.status === 'CANCELLED') {
       if (result.rejection && await current()) {
         check();
-        state.messages.push({ role: 'assistant', text: result.message, owner, rejection: result.rejection });
+         state.messages.push({ role: 'assistant', text: withCorrectionExplanation(result.message, result.correctionExplanation),
+           owner, rejection: result.rejection });
         await write('COMPLETE', check);
       }
       throw Object.assign(new AuthoringError(result.code), { diagnostics: result.diagnostics });
     }
     check();
-    state.messages.push({ role: 'assistant', text: result.message, owner });
+     state.messages.push({ role: 'assistant', text: withCorrectionExplanation(result.message, result.correctionExplanation), owner });
     if (result.proposal) state.proposal = { ...result.proposal, sourceDigest: identity(result.proposal.source),
       authority: { actor, sessionId, baseline: decisionBaseline(state) } };
     await write('COMPLETE', check);
@@ -358,7 +370,8 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
         const bundle = admitted(revision, context), cases = [];
         for (const scenario of revision.source.cases) {
           requireState(await current());
-          cases.push(await observe(bundle, scenario, { host, isolation: context.isolation, actor, target: host.id, signal }));
+           cases.push(await observe(bundle, scenario, { host, isolation: context.isolation, actor, target: host.id, signal,
+             view: revision.source.view }));
         }
         admitted(revision);
         const outcomes = cases.map(item => item.outcome), passed = outcomes.every(result => result.status === 'PASS');

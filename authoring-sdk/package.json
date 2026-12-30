@@ -1,6 +1,6 @@
 {
   "name": "@keir/authoring",
-  "version": "0.1.3",
+  "version": "0.1.3-collections",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -16,6 +16,7 @@
     "./mini-app-authoring": "./mini-app-authoring.mjs",
     "./mini-app-preparation": "./mini-app-preparation.mjs",
     "./preparation-packet": "./preparation-packet.mjs",
+    "./review-collection": { "types": "./review-collection.d.mts", "default": "./review-collection.mjs" },
     "./review-comparison": { "types": "./review-comparison.d.mts", "default": "./review-comparison.mjs" },
     "./verification": "./verification.mjs",
     "./studio": { "types": "./dist/studio/index.d.ts", "default": "./dist/studio/index.js" },

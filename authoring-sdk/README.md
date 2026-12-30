@@ -148,6 +148,8 @@ Two more are optional. `validatePlan()` rejects a proposal that your application
 - **Report what you saw.** It isn't given the expected result, so don't try to guess it.
 - **Report every extension that ran**, in order. A draft can be approved only if its examples ran each of its extensions.
 
+If a write runs another extension inside the same isolated action, opt in with `nestedInvocation: { version: 1, from, capability, to }` on that action's operation. Use the source entrypoint, write capability and nested entrypoint from the host catalog. After the source invocation, report at most one nested row for that action, with its normal `step` and `entrypoint` and `nested: { from, writeStep }`. `writeStep` is the executed call's compiled step ID. Observe the nested call itself. An ordinary invocation of the same extension cannot prove this link. Keep the original isolation and evidence with earlier revisions.
+
 One host can offer several moments, such as "after a loan is added" and "before it's completed". The assistant can then propose several extensions that work together as a [mini-app](https://github.com/rore/keir-core/blob/main/docs/mini-apps.md).
 
 For a [read-only evaluation](../docs/specs/host-model-binding.md#read-only-evaluation), describe the input and all returned fields and offer an isolated operation that invokes only that entrypoint. An example must compare the complete result and identify the invocation. Report the actual checked runtime values, including unexpected values, without giving the observer the expected result. Keep authorization, collection traversal and real data in the host.

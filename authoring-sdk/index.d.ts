@@ -1,5 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { EvaluationView, StudioAction, StudioSendOptions, StudioState } from './dist/studio/state.js';
+import type { Collection, CollectionDeclaration } from './review-collection.mjs';
+
+type ReviewedView = EvaluationView & { collection?: Collection };
 
 type Awaitable<T> = T | Promise<T>;
 type Authorize = () => Awaitable<void>;
@@ -38,14 +41,17 @@ export type Provider = {
   }>;
 };
 type Bindings = { manifestBytes: Buffer; artifacts: Record<string, Buffer>; params?: Record<string, unknown> };
-type Trace = { invocations: { step: string; entrypoint: string; configDigest?: string }[]; rows: object[] };
+type Trace = { invocations: { step: string; entrypoint: string; configDigest?: string;
+  nested?: { from: string; writeStep: string } }[]; rows: object[] };
 export type Host = {
   id: string;
   discover(): { snapshot: string; status: string; entries: object[] };
   semantics(): object;
-  isolation(): { initial: object; operations: object[] };
+  isolation(): { initial: object; operations: (object & {
+    nestedInvocation?: { version: 1; from: string; capability: string; to: string };
+  })[]; collection?: CollectionDeclaration };
   resolveDefinition(key: { model: string; entrypoint: string }): { dcmBytes: Buffer; pins: object; definitionId: string } | undefined;
-  validatePlan?(plan: { programs: object[]; cases: object[]; view?: EvaluationView }): void;
+  validatePlan?(plan: { programs: object[]; cases: object[]; view?: ReviewedView }): void;
   observeCase(input: Bindings & { actor: string; target: string; initial: unknown; actions: object[]; caseDigest: string; signal?: AbortSignal }):
     Promise<Trace & { caseDigest: string; bundleDigest: string }>;
   validateTrace?(trace: Trace & { actions: object[] }): void;
@@ -62,5 +68,5 @@ export function createAuthoring(options: { host: Host | FixedHost; store: Store;
 }): {
   read(session: Session): Promise<StudioState>;
   command(session: Session, input: Command): Promise<StudioState>;
-  selected(): Promise<(Bindings & { revisionId: string; evidenceId: string; bundleDigest: string; configDigest?: string; view?: EvaluationView }) | null>;
+  selected(): Promise<(Bindings & { revisionId: string; evidenceId: string; bundleDigest: string; configDigest?: string; view?: ReviewedView }) | null>;
 };

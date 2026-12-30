@@ -2,8 +2,9 @@ import { compareMiniApp, prepareMiniApp } from '@keir/runtime-node/mini-app';
 import Ajv from 'ajv';
 import { admissionModel, canonicalSourceDigest, digest, json } from './identity.mjs';
 import { isCompilerDiagnosticCode, sourceBindingRepair } from './compiler.mjs';
-import { CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, declaresSettings, EVALUATION_PACKET_PIN,
-  isCurrentPreparation, SETTINGS_PACKET_PIN, supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
+import { COLLECTION_PACKET_PIN, CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, declaresSettings, EVALUATION_PACKET_PIN,
+  isCurrentPreparation, SETTINGS_PACKET_PIN, SHARED_PACKET_PIN, supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
+import { checkCollectionRows, validCollection } from './review-collection.mjs';
 
 export class PreparationError extends Error {
   constructor(code, path) {
@@ -57,6 +58,13 @@ export function validateFixedIsolation(isolation, hooks) {
     if (!Array.isArray(operation.entrypoints) || new Set(operation.entrypoints).size !== operation.entrypoints.length
         || Array.from(operation.entrypoints).some(hook => !hooks.has(hook)))
       throw new PreparationError('INVALID_ISOLATION_DECLARATION', `${path}/entrypoints`);
+    if (Object.hasOwn(operation, 'nestedInvocation')) {
+      const edge = operation.nestedInvocation;
+      if (!edge || Object.keys(edge).length !== 4 || edge.version !== 1 || edge.from === edge.to
+          || !operation.entrypoints.includes(edge.from) || !operation.entrypoints.includes(edge.to)
+          || typeof edge.capability !== 'string' || !edge.capability)
+        throw new PreparationError('INVALID_ISOLATION_DECLARATION', `${path}/nestedInvocation`);
+    }
     recordSchema(operation.input, `${path}/input`);
     recordSchema(operation.observation, `${path}/observation`, true);
   }
@@ -97,8 +105,13 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
     const frozen = json(scenario);
     return { digest: digest(frozen), frozen };
   });
-  if (candidate.view !== undefined && (!supportsEvaluation(packet) || !packet.validView(candidate.view)))
-    throw new PreparationError('INVALID_EVALUATION_VIEW', '/view');
+  if (candidate.view !== undefined) {
+    const { collection, ...view } = candidate.view ?? {};
+    if (!supportsEvaluation(packet) || !packet.validView(view) || Object.hasOwn(candidate.view, 'collection')
+        && (packet.manifestDigest !== COLLECTION_PACKET_PIN || isolation?.collection?.entrypoint !== view.entrypoint
+          || !validCollection(collection, isolation.collection.fields, view.sections)))
+      throw new PreparationError('INVALID_EVALUATION_VIEW', '/view');
+  }
   validatePlan(candidate.programs, cases.map(({ frozen }) => JSON.parse(frozen)), candidate.view);
   const definitions = candidate.programs.map(({ model, entrypoint }, index) => {
     const definition = resolveDefinition(model, entrypoint);
@@ -151,7 +164,8 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
   }
   check(candidate);
   const evaluationPin = isCurrentPreparation(packet) ? CURRENT_EVALUATION_PACKET_PIN : EVALUATION_PACKET_PIN;
-  const preparation = packet?.reviewDependencies ? packet.manifestDigest : configured ? SETTINGS_PACKET_PIN : evaluation ? evaluationPin : undefined;
+  const sharedPin = packet?.manifestDigest === COLLECTION_PACKET_PIN && !candidate.view?.collection ? SHARED_PACKET_PIN : packet?.manifestDigest;
+  const preparation = packet?.reviewDependencies ? sharedPin : configured ? SETTINGS_PACKET_PIN : evaluation ? evaluationPin : undefined;
   return { bundleDigest: bundle.bundleDigest, artifacts, cases, ...(preparation && { preparation }),
     ...(configured && { params: bundle.params, configDigest: bundle.configDigest }) };
 }
@@ -167,6 +181,29 @@ function validateEvaluationCases(programs, cases, models, view, isolation) {
     const evaluation = evaluated.find(({ entrypoint }) => entrypoint === view.entrypoint);
     if (evaluation?.fields[view.sectionField] !== 'String')
       throw new PreparationError('INVALID_EVALUATION_VIEW', '/view/sectionField');
+    if (view.collection) {
+      const declaration = isolation.collection;
+      const { visibleField, reasonField } = declaration;
+      if (evaluation.fields[visibleField] !== 'Boolean' || evaluation.fields[reasonField] !== 'String' || reasonField === view.sectionField)
+        throw new PreparationError('INVALID_EVALUATION_VIEW', '/view/collection');
+      const examples = cases.map(scenario => ({ scenario,
+        expectedRows: scenario.expected.map(({ step, facts }) => ({ step, state: 'KNOWN', facts })),
+      }));
+      for (const [index, { scenario, expectedRows }] of examples.entries()) {
+        if (checkCollectionRows(view, declaration, scenario, expectedRows) !== 'PASS')
+          throw new PreparationError('CASE_EXPECTATIONS_INVALID', `/cases/${index}/collectionExpected`);
+      }
+      const { groupBy, limit, order } = view.collection;
+      if (groupBy !== null && !cases.some(({ collectionExpected }) => collectionExpected.groups.length > 1)
+          || limit !== null && !cases.some(({ collectionExpected }) => collectionExpected.belowCutoff > 0))
+        throw new PreparationError('CASE_COVERAGE_UNAVAILABLE', '/view/collection');
+      for (const [index, key] of order.entries()) {
+        const reversed = { ...key, direction: key.direction === 'asc' ? 'desc' : 'asc' };
+        const changed = { ...view, collection: { ...view.collection, order: order.with(index, reversed) } };
+        if (!examples.some(({ scenario, expectedRows }) => checkCollectionRows(changed, declaration, scenario, expectedRows) === 'FAIL'))
+          throw new PreparationError('CASE_COVERAGE_UNAVAILABLE', `/view/collection/order/${index}`);
+      }
+    }
   }
   for (const [index, { actions, expected }] of cases.entries()) {
     for (const [step, action] of actions.entries()) {

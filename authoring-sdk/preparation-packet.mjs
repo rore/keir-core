@@ -1,6 +1,7 @@
 import { digest, json } from './identity-bytes.mjs';
 import { open } from 'node:fs/promises';
 import { join } from 'node:path';
+import { validCollection, validCollectionFields } from './review-collection.mjs';
 
 export const PACKET_PIN = 'sha256:31eb1773c3aeda291d7c7fa06eccb13336886fafc8edda3f3425b5c1ed831d7d';
 export const EVALUATION_PACKET_PIN = 'sha256:97e0d470b9d1367a490c17b983efb9be7f94eb3d4f2e069c6c78da38ae5ab964';
@@ -11,6 +12,7 @@ export const CURRENT_EVALUATION_PACKET_PIN = 'sha256:c89685ff44644860e9dabdbca61
 export const CONVERSATION_GUIDE_PIN = 'sha256:f52b451cf625c6c46fc074e4f090d739daaddd685f224769c4ad52ceab07f2e8';
 export const SHARED_V8_PACKET_PIN = 'sha256:e1f6e73f179ddc4f98334a6479b6d7d226150a2dd0444a6f3b724ac9dc28da39';
 export const SHARED_PACKET_PIN = 'sha256:ab35f8471058993f48457862100b2bc73130334f89a44cdf61ff96b2cde7f5b6';
+export const COLLECTION_PACKET_PIN = 'sha256:7e8e49383a931ece98e587e9b010620b102fd1494178fd5d3c06951049ea0cde';
 export const isSharedPreparationPin = pin => pin === SHARED_V8_PACKET_PIN || pin === SHARED_PACKET_PIN;
 const profile = { language: 'keir/3', model: 'keir-dcm/4', producer: 'keir-compiler-java/0.5.0', bundle: 'keir-mini-app/1' };
 const evaluationProfile = { ...profile, producer: 'keir-compiler-java/0.6.0' };
@@ -58,8 +60,9 @@ export const isEvaluationPreparationPin = pin =>
   pin === EVALUATION_PACKET_PIN || pin === EVALUATION_V6_PACKET_PIN || pin === CURRENT_EVALUATION_PACKET_PIN;
 export const isSettingsPreparationPin = pin => pin === SETTINGS_V6_CHECKER_PIN || pin === SETTINGS_PACKET_PIN;
 
-async function readPacket(pathFor, { evaluation = false, settings = false, current = false, shared = false } = {}) {
+async function readPacket(pathFor, { evaluation = false, settings = false, current = false, shared = false, collection = false } = {}) {
   if (shared !== false && shared !== true && shared !== 'v8') return null;
+  if (collection && (shared !== true || !(settings || evaluation))) return null;
   const read = async (key, entry) => {
     const limit = key === 'manifestBytes' || key.endsWith('Manifest') ? 4096 : 65536;
     const file = await open(pathFor(key, entry), 'r');
@@ -83,8 +86,10 @@ async function readPacket(pathFor, { evaluation = false, settings = false, curre
       ...((((current || shared) && evaluation) || settings) && currentEvaluationEntries),
       ...(shared && { sharedManifest: 'docs/agents/keir-authoring-loop-v8.json',
         sharedInstructions: 'docs/agents/keir-authoring-loop-v8.md', sharedTools: 'authoring/shared-loop-v8.mjs' }),
-      ...(shared === true && { sharedV9Manifest: 'docs/agents/keir-authoring-loop-v9.json',
-        sharedV9Review: 'authoring/review-configured-v9.mjs' }) };
+       ...(shared === true && { sharedV9Manifest: 'docs/agents/keir-authoring-loop-v9.json',
+         sharedV9Review: 'authoring/review-configured-v9.mjs' }),
+       ...(collection && { collectionManifest: 'docs/agents/keir-authoring-loop-v10.json',
+         collectionTools: 'authoring/collection-packet.mjs' }) };
     const bytes = await Promise.all(Object.entries(files).map(async ([key, entry]) => [key, await read(key, entry)]));
     return { ...Object.fromEntries(bytes), manifestDigest: PACKET_PIN };
   } catch { return null; }
@@ -120,10 +125,11 @@ export async function loadPreparationPacket({
   settingsManifest, settingsInstructions, settingsTools, settingsReview,
   conversationInstructions, currentEvaluationManifest, currentEvaluationInstructions, currentEvaluationReview,
   evaluationV7Manifest, evaluationV7Instructions, evaluationV7Review,
-  sharedManifest, sharedInstructions, sharedTools, sharedV9Manifest, sharedV9Review,
-}, { current = false, shared = false } = {}) {
+  sharedManifest, sharedInstructions, sharedTools, sharedV9Manifest, sharedV9Review, collectionManifest, collectionTools,
+}, { current = false, shared = false, collection = false } = {}) {
   try {
     if (shared !== false && shared !== true && shared !== 'v8') return null;
+    if (collection && (shared !== true || evaluationManifest === undefined)) return null;
     if (shared) current = true;
     if (!(manifestBytes instanceof Uint8Array) || manifestBytes.length > 4096 || digest(manifestBytes) !== manifestDigest) return null;
     const manifest = JSON.parse(utf8.decode(manifestBytes));
@@ -156,13 +162,25 @@ export async function loadPreparationPacket({
       const { sharedLoopTool, sharedLoopCandidate, reviewDependencies, configuredCopiesV9 } = await load(Buffer.concat([
         ...modules, Buffer.from('\n'), sharedTools, ...(v9 ? [Buffer.from('\n'), sharedV9Review] : []),
       ]));
-      const sharedGuide = Object.freeze({ ...guide, manifestDigest: v9 ? SHARED_PACKET_PIN : SHARED_V8_PACKET_PIN, reviewDependencies,
+      let sharedGuide = { ...guide, manifestDigest: v9 ? SHARED_PACKET_PIN : SHARED_V8_PACKET_PIN, reviewDependencies,
         instructions: `${utf8.decode(sharedInstructions)}\n\n${guide.instructions}`,
         prepareCandidateTool: sharedLoopTool(guide.prepareCandidateTool), readCandidate: sharedLoopCandidate(guide.readCandidate),
         ...(v9 && supportsSettings(guide) && { alteredPrograms: configuredCopiesV9(guide.alteredPrograms) }),
         // Edition 8 describes only checked links. Earlier renderers inferred possible connections.
         reviewPrograms: (programs, entries, semantics, ...rest) => guide.reviewPrograms(programs, entries, { ...semantics, relationships: [] }, ...rest),
-      });
+      };
+      if (collection) {
+        if (!(collectionManifest instanceof Uint8Array) || collectionManifest.length > 4096
+            || digest(collectionManifest) !== COLLECTION_PACKET_PIN) return null;
+        const descriptor = JSON.parse(utf8.decode(collectionManifest));
+        if (descriptor.edition !== 10 || descriptor.protocol !== manifest.protocol
+            || descriptor.retained !== SHARED_PACKET_PIN || !matches(collectionTools, descriptor.tools)) return null;
+        const { collectionTool, collectionCandidate } = await load(collectionTools);
+        sharedGuide = { ...sharedGuide, manifestDigest: COLLECTION_PACKET_PIN,
+          prepareCandidateTool: collectionTool(sharedGuide.prepareCandidateTool, validCollectionFields),
+          readCandidate: collectionCandidate(sharedGuide.readCandidate, validCollection) };
+      }
+      Object.freeze(sharedGuide);
       currentPackets.add(sharedGuide);
       if (supportsEvaluation(guide)) evaluationPackets.add(sharedGuide);
       if (supportsSettings(guide)) settingsPackets.add(sharedGuide);

@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createAuthoring, sqliteStore } from '@keir/authoring';
-import { AuthoringError } from '@keir/authoring/authoring-provider';
+import { AuthoringError, createAuthoringProvider } from '@keir/authoring/authoring-provider';
 import { createCompiler } from '@keir/authoring/compiler';
 import { digest, json } from '@keir/authoring/identity';
+import { withCorrectionExplanation } from '@keir/authoring/authoring-transcript';
 import { clarificationTool, createAuthoringState, runAuthoringTurn } from '@keir/authoring/keir-authoring-agent';
 import { miniAppAuthoringHandler } from '@keir/authoring/mini-app-authoring';
 import { loadPreparationPacket, readPackagedPreparationPacket } from '@keir/authoring/preparation-packet';
-import { observe, readBundle, verifyProposal, witnessesLink } from '@keir/authoring/verification';
+import { linkWitness, observe, readBundle, validInvocations, verifyProposal, witnessesLink } from '@keir/authoring/verification';
 import { bindModel, invokeProgram } from '@keir/runtime-node';
 import { prepareMiniApp } from '@keir/runtime-node/mini-app';
 
@@ -37,14 +38,16 @@ const isolation = { initial: schema({}), operations: [
 const actor = 'tester', target = 'example.parcels';
 const session = { actor, sessionId: 'session', authorize() {} };
 
-async function observeCase({ actions, manifestBytes, artifacts, caseDigest, signal }) {
+async function observeCase({ actions, manifestBytes, artifacts, caseDigest, signal }, nested) {
   const flags = new Set();
+  let nestedCheck;
   const bound = Object.fromEntries(definitions.map(({ pins, dcmBytes }, index) => {
     const [name] = Object.keys(models[index].capabilities);
     const { boundModel, diagnostic } = bindModel(dcmBytes, { [name]: { version: '1', mode: 'simulation', keyType: models[index].hostKey.type,
-      invoke(args, _protectedArgs, _remainingMs, context) {
-        if (index === 0) {
-          flags.add(args.lot);
+       async invoke(args, _protectedArgs, _remainingMs, context) {
+         if (index === 0) {
+           flags.add(args.lot);
+           if (nested) await nestedCheck(args.lot);
           return { kind: 'SUCCESS', value: { lot: args.lot }, effect: 'CONFIRMED' };
         }
         return { kind: 'SUCCESS', value: { restricted: flags.has(context.event.source) } };
@@ -57,11 +60,17 @@ async function observeCase({ actions, manifestBytes, artifacts, caseDigest, sign
   const rows = [], invocations = [];
   for (const { id, operation, args } of actions) {
     const entrypoint = isolation.operations.find(item => item.id === operation).entrypoints[0];
-    const outcome = await invokeProgram(bundle.hooks[entrypoint], args, { event: { id, source: args.lot },
-      requestKey: id, bindings: { actorId: actor }, deadline: { clock: { nowMs: () => 0 }, expiresAtMs: 1000 } });
+    const invoke = (hook, input, key) => invokeProgram(bundle.hooks[hook], input, { event: { id: key, source: input.lot },
+      requestKey: key, bindings: { actorId: actor }, deadline: { clock: { nowMs: () => 0 }, expiresAtMs: 1000 } });
+    invocations.push({ entrypoint, step: id });
+    nestedCheck = async lot => {
+      const checked = await invoke(dispatch, { lot }, `${id}Nested`);
+      assert.equal(checked.classification, 'COMPLETED');
+      invocations.push({ entrypoint: dispatch, step: id, nested: { from: arrive, writeStep: 'flag' } });
+    };
+    const outcome = await invoke(entrypoint, args, id);
     signal?.throwIfAborted();
     assert.equal(outcome.classification, 'COMPLETED');
-    invocations.push({ entrypoint, step: id });
     rows.push({ step: id, state: 'KNOWN', facts: entrypoint === arrive ? { flagged: flags.has(args.lot) }
       : { allowed: outcome.result.decision === 'ALLOW', message: outcome.result.message ?? '' } });
   }
@@ -100,13 +109,21 @@ function candidate(base, snapshot, { broken, sibling, independent } = {}) {
 const packet = await loadPreparationPacket(await readPackagedPreparationPacket({ shared: true }), { shared: true });
 assert.ok(packet);
 const compiler = createCompiler();
-async function exercise(path, { relationships = load('semantics').relationships, first, retry, independent, correction, clarify } = {}) {
-  const semantics = { ...load('semantics'), relationships };
+async function exercise(path, { relationships = load('semantics').relationships, first, retry, independent, correction, correctionText, clarify, nested, renewal } = {}) {
+  const semantics = { ...load('semantics'), relationships: nested ? [{
+    kind: 'causality', from: 'parcel.flag', during: arrive, to: dispatch,
+    fact: 'Flagging also checks whether dispatch must wait.', condition: 'A parcel is flagged.',
+    sameObject: 'The parcel being flagged.', holds: 'While handling the flag.',
+  }] : relationships };
+  const scopedIsolation = nested ? { ...isolation, operations: [{
+    ...isolation.operations[0], entrypoints: [arrive, dispatch],
+    nestedInvocation: { version: 1, from: arrive, capability: 'parcel.flag', to: dispatch },
+  }, isolation.operations[1]] } : isolation;
   const text = clarify ? 'Hold parcels with the required labels.' : 'Review dispatch';
   const question = 'Which labels should trigger the hold?';
   const calls = [], hints = [];
   const host = { async observeCase(input) {
-    const result = await observeCase(input);
+    const result = await observeCase(input, nested);
     const first = input.actions[0].id;
     if ((correction === 'unavailable' && first === 'AddedReceive') || first === 'UnavailableReceive')
       result.rows = result.rows.map(({ step }) => ({ step, state: 'UNKNOWN' }));
@@ -122,20 +139,30 @@ async function exercise(path, { relationships = load('semantics').relationships,
     if (request.toolResult) hints.push(JSON.parse(request.toolResult.output).next);
     const repairing = calls.length > 1;
     const usage = { inputTokens: 0, outputTokens: 0 };
-    if (repairing && correction === 'text') return { text: 'No more examples.', usage, calls: [] };
+    if (repairing && (correction === 'text' || correctionText !== undefined)) {
+      return { text: correctionText ?? 'No more examples.', usage, calls: [] };
+    }
     if (repairing && correction === 'timeout') throw new AuthoringError('PROVIDER_TIMEOUT');
-    const context = request.input ? JSON.parse(request.input).currentContext : { base, snapshot };
+    const message = request.input ? JSON.parse(request.input) : null;
+    const context = message?.currentContext ?? message?.renewedContext?.currentContext ?? { base, snapshot };
     if (!repairing) {
       const clarification = request.tools.find(tool => tool.name === 'ask_clarification');
       assert.match(clarification.description, /read the applicable event failure policy/);
       assert.match(clarification.description, /optional error handler is not a choice/);
       assert.match(clarification.description, /failed read is not a successful negative result/);
+      assert.match(request.instructions, /leave the onError array empty even if errors are declared/);
+      assert.match(request.instructions, /Preserve existing failure behavior on edits/);
       assert.deepEqual(context.semantics.events[dispatch], semantics.events[dispatch]);
     }
     if (clarify) return { text: '', usage, calls: [{ id: 'clarify', name: 'ask_clarification', arguments: { question } }] };
     base = context.base;
     snapshot = context.snapshot;
-    const proposed = candidate(base, snapshot, { ...next, independent });
+    const proposed = candidate(base, snapshot, { ...next, independent: next?.independent ?? independent });
+    const link = proposed.agreement.dependencies[0].links[0];
+    if (nested) link.to.step = null;
+    if (next?.link === 'wrong-index') link.relationship = 7;
+    if (next?.link === 'wrong-step') link.to.step = 'notTheRead';
+    if (next?.link === 'reversed') [link.from, link.to] = [link.to, link.from];
     if (correction) {
       proposed.programs[0].steps[0].let.cel += ' && size(input.labels) < 9';
       if (repairing) {
@@ -144,6 +171,11 @@ async function exercise(path, { relationships = load('semantics').relationships,
         release.id = 'AddedDispatch';
         if (['contradicted', 'last-unavailable', 'first-unavailable', 'mixed', 'malformed'].includes(correction))
           receive.facts.flagged = false;
+        if (correction === 'append') {
+          receive.args.labels = Array(9).fill('customs');
+          receive.facts.flagged = false;
+          release.facts = { allowed: true, message: '' };
+        }
         const added = { id: 'Added', initial: {}, actions: [receive, release] };
         const unavailable = { id: 'Unavailable', initial: {}, actions: structuredClone(proposed.cases[0].actions.slice(0, 2)) };
         unavailable.actions[0].id = 'UnavailableReceive';
@@ -159,7 +191,7 @@ async function exercise(path, { relationships = load('semantics').relationships,
   if (path === 'fixed') {
     using db = new DatabaseSync(':memory:');
     const store = sqliteStore(db);
-    const studio = createAuthoring({ host: { id: target, models: bytes, semantics, isolation, ...host }, store, provider: reply, compiler });
+    const studio = createAuthoring({ host: { id: target, models: bytes, semantics, isolation: scopedIsolation, ...host }, store, provider: reply, compiler });
     try {
       const state = await studio.command(session, { action: 'send', operationId: 'input', version: 0, text });
       const proposal = store.read().proposal;
@@ -171,34 +203,54 @@ async function exercise(path, { relationships = load('semantics').relationships,
       assert.ok(state.proposal);
       const checked = await studio.command(session, { action: 'confirm', operationId: 'confirm', version: state.version });
       assert.equal(checked.draft.evidence.eligible, true);
-      return { proposal, calls, hints };
+      return { proposal, calls, hints, message: store.read().messages.findLast(item => item.role === 'assistant')?.text };
     } catch (error) {
       const failure = store.read()?.messages.at(-1);
       return { proposal: store.read()?.proposal, error: error.code, diagnostics: error.diagnostics,
-        failure: failure?.rejection?.preparationCode, calls, hints };
+        failure: failure?.rejection?.preparationCode, calls, hints, message: failure?.text };
     }
   }
   const described = packet.readHostSemantics(semantics, entries);
   assert.equal(described.problem, undefined);
-  const handler = miniAppAuthoringHandler(packet, { compiler, resolveDefinition, target, base, isolation, isolationDigest: digest(json(isolation)), hostId: target,
+  const handler = miniAppAuthoringHandler(packet, { compiler, resolveDefinition, target, base, isolation: scopedIsolation,
+    isolationDigest: digest(json(scopedIsolation)), hostId: target,
     snapshot: () => snapshot, described: () => described, check() {}, validatePlan() {},
     examine: (prepared, altered, { signal }) => verifyProposal(packet, prepared, altered, { compiler, resolveDefinition, hostId: target,
-      isolation, check() {}, signal, run: ({ programs, artifacts, scenario, preparation }) =>
+      isolation: scopedIsolation, check() {}, signal, run: ({ programs, artifacts, scenario, preparation }) =>
         observe(readBundle({ programs, artifacts, preparation }, resolveDefinition), scenario,
-          { host, isolation, actor, target, signal }) }),
+          { host, isolation: scopedIsolation, actor, target, signal }) }),
   });
   const ids = { ownerId: actor, conversationId: 'component', sessionId: 'session', runId: 'component' };
-  const result = await runAuthoringTurn({ provider: reply, host: { readDraft: () => ({ revisionId: null, draftVersion: 0, suiteDigest: null }),
-    discover: () => ({ ...described, base, snapshot }) }, state: createAuthoringState(ids),
-   context: { ...ids, current: () => true, checkpoint() {} }, input: { id: 'input', text, expectedVersion: 0 },
-  instructions: packet.instructions, tools: [clarificationTool, packet.prepareCandidateTool(isolation, entries, { base, snapshot })],
+  const provider = renewal ? createAuthoringProvider({ status: 'ready', provider: 'openai', model: 'gpt-5.6-terra', apiKey: 'unused' }, {
+    async fetchImpl(_url, { body }) {
+      const { input, tools, instructions } = JSON.parse(body);
+      const request = JSON.parse(input[0].content);
+      renewal.requests.push({ request, bytes: Buffer.byteLength(body), items: input.length });
+      const response = await reply.complete({ input: input[0].content, tools, instructions });
+      const output = response.calls.map(({ id, name, arguments: args }) =>
+        ({ type: 'function_call', call_id: id, name, arguments: JSON.stringify(args) }));
+      if (calls.length === 1) {
+        renewal.original = JSON.parse(output[0].arguments);
+        output.unshift({ type: 'reasoning', encrypted_content: 'x'.repeat(80_000) });
+      }
+      return Response.json({ status: 'completed', output, usage: { input_tokens: 10, output_tokens: 20 } });
+    },
+  }) : reply;
+  const result = await runAuthoringTurn({ provider, host: { readDraft: () => ({ revisionId: null, draftVersion: 0, suiteDigest: null }),
+     discover: () => ({ ...described, base, snapshot }) }, state: createAuthoringState(ids),
+    context: { ...ids, current: () => true, checkpoint(state) {
+      if (renewal) renewal.checkpoints.push(structuredClone(state));
+    } }, input: { id: 'input', text, expectedVersion: 0 },
+    instructions: packet.instructions + (renewal ? ' '.repeat(renewal.padding ?? 55_000) : ''),
+    tools: [clarificationTool, packet.prepareCandidateTool(scopedIsolation, entries, { base, snapshot })],
   hostTools: { prepare_candidate: handler }, discoverBeforeReply: true, maxProviderCalls: 2, requireDiagnosedRepair: true });
   if (clarify) {
     assert.equal(result.status, 'AWAITING_USER');
     assert.ok(!result.proposal);
     return { question: result.message, calls };
   }
-  return { proposal: result.proposal, error: result.code, diagnostics: result.diagnostics, failure: result.rejection?.preparationCode, calls, hints };
+  return { proposal: result.proposal, error: result.code, diagnostics: result.diagnostics, failure: result.rejection?.preparationCode, calls, hints,
+    message: withCorrectionExplanation(result.message, result.correctionExplanation) };
 }
 
 test('a genuine missing business choice still pauses without preparing on either SDK entry path', async () => {
@@ -235,6 +287,39 @@ test('both SDK entry paths verify renamed linked hooks and limit a repair to one
   }
 });
 
+test('oversized native replay keeps exact rejected arguments private to one renewed correction', async () => {
+  for (const rewrite of [false, true]) {
+    const renewal = { requests: [], checkpoints: [] };
+    const result = await exercise('component', { correction: 'append', retry: rewrite ? { sibling: true } : undefined, renewal });
+    assert.equal(renewal.requests.length, 2);
+    assert.ok(renewal.requests[0].bytes + 80_000 > 131_072);
+    const { request, items } = renewal.requests[1];
+    assert.equal(items, 1);
+    const { lastTool, settledFacts } = request.renewedContext;
+    assert.deepEqual(settledFacts, []);
+    assert.equal(lastTool.outcome, 'REJECTED');
+    assert.equal(lastTool.result.remainingAttempts, 1);
+    assert.match(lastTool.result.next, /Add examples after the existing ones/);
+    assert.deepEqual(lastTool.arguments, renewal.original);
+    assert.deepEqual(result.calls[1], ['prepare_candidate']);
+    assert.equal(renewal.checkpoints.filter(({ checkpoint }) => checkpoint.phase === 'DISPATCH' && checkpoint.kind === 'provider').length, 2);
+    assert.ok(renewal.checkpoints.every(state => !JSON.stringify(state).includes('renewedContext')));
+    assert.deepEqual(renewal.checkpoints.at(-1).usage, { inputTokens: 20, outputTokens: 40 });
+    if (rewrite) {
+      assert.ok(renewal.checkpoints.some(({ checkpoint }) => checkpoint.preparationRejection?.code === 'REPAIR_CHANGED_CANDIDATE'));
+      assert.equal(result.proposal.source.cases.length, 1);
+    } else {
+      assert.equal(result.proposal.source.cases.length, 2);
+      assert.deepEqual(result.proposal.source.review.gaps, []);
+      const overLimit = { requests: [], checkpoints: [], padding: 55_001 + 131_072 - renewal.requests[1].bytes };
+      const blocked = await exercise('component', { correction: 'append', renewal: overLimit });
+      assert.equal(blocked.error, 'CONTEXT_LIMIT');
+      assert.equal(overLimit.requests.length, 1);
+      assert.equal(overLimit.checkpoints.filter(({ checkpoint }) => checkpoint.phase === 'DISPATCH' && checkpoint.kind === 'provider').length, 1);
+    }
+  }
+});
+
 test('a same-Send fallback survives an unavailable correction but not a contradicted example', async () => {
   for (const path of ['fixed', 'component']) {
     const contradicted = await exercise(path, { correction: 'contradicted' });
@@ -252,7 +337,77 @@ test('a same-Send fallback survives an unavailable correction but not a contradi
       assert.ok(result.proposal, `${path} ${correction}: ${JSON.stringify(result)}`);
       assert.equal(result.proposal.source.cases.length, 1);
       assert.equal(result.calls.length, 2);
+      if (correction === 'text') assert.match(result.message, /^Review what this proposal[\s\S]+Assistant explanation: No more examples\.$/);
     }
+    const blocked = await exercise(path, { first: { broken: 'return' }, correctionText: 'I could not correct that expression.' });
+    assert.equal(blocked.proposal, undefined);
+    assert.equal(blocked.failure, 'TYPE_MISMATCH');
+    assert.match(blocked.message, /^A value did not match[\s\S]+Assistant explanation: I could not correct that expression\.$/);
+    const long = await exercise(path, { first: { broken: 'return' }, correctionText: 'é'.repeat(1025) });
+    assert.equal(long.failure, blocked.failure);
+    assert.doesNotMatch(long.message, /Assistant explanation/);
+  }
+});
+
+test('both SDK entry paths allow one correction of an exact declared dependency link', async () => {
+  for (const path of ['fixed', 'component']) {
+    const clean = await exercise(path);
+    for (const link of ['wrong-index', 'wrong-step']) {
+      const fixed = await exercise(path, { first: { link } });
+      assert.equal(fixed.proposal?.bundleDigest, clean.proposal.bundleDigest, JSON.stringify(fixed));
+      assert.deepEqual(fixed.proposal.source, clean.proposal.source);
+      assert.equal(fixed.calls.length, 2);
+      assert.match(fixed.hints[0], /Correct only this link.*\(0\)/);
+    }
+    const first = { link: 'wrong-index' };
+    for (const retry of [first, { independent: true }, { sibling: true }, { link: 'reversed' }]) {
+      const refused = await exercise(path, { first, retry });
+      assert.equal(refused.failure, 'REPAIR_CHANGED_CANDIDATE', JSON.stringify(refused));
+      assert.equal(refused.proposal, undefined);
+      assert.equal(refused.calls.length, 2);
+    }
+    const exhausted = await exercise(path, { first, retry: { link: 'wrong-step' } });
+    assert.equal(exhausted.failure, 'LINK_UNAVAILABLE', JSON.stringify(exhausted));
+    assert.equal(exhausted.calls.length, 2);
+    const unrelated = await exercise(path, { first: { link: 'reversed' } });
+    assert.equal(unrelated.failure, 'LINK_UNAVAILABLE', JSON.stringify(unrelated));
+    assert.equal(unrelated.calls.length, 1);
+  }
+});
+
+test('nested links require the declared write occurrence and cannot use ordinary invocations', () => {
+  const link = { example: 'Both', from: { hook: arrive, step: 'flag' }, to: { hook: dispatch, step: null },
+    declaration: { kind: 'causality', during: arrive, from: 'parcel.flag', to: dispatch } };
+  const profile = { operations: [{ ...isolation.operations[0], entrypoints: [arrive, dispatch],
+    nestedInvocation: { version: 1, from: arrive, capability: 'parcel.flag', to: dispatch } }, isolation.operations[1]] };
+  const actions = [{ id: 'Receive', operation: 'parcels.arrive' }, { id: 'Dispatch', operation: 'parcels.dispatch' }];
+  const source = { step: 'Receive', entrypoint: arrive };
+  const target = { step: 'Receive', entrypoint: dispatch, nested: { from: arrive, writeStep: 'flag' } };
+  const parent = { step: 'Receive', entrypoint: dispatch };
+  const bundle = { bindings: { [arrive]: { host: { dcmBytes: bytes[0] },
+    artifact: Buffer.from(json({ steps: [{ id: 'flag', capability: 'parcel.flag' }, { id: 'another', capability: 'parcel.flag' }] })) },
+  [dispatch]: { host: { dcmBytes: bytes[1] } } } };
+  const check = invocations => validInvocations(bundle, actions, invocations, profile);
+  const proves = invocations => witnessesLink(linkWitness(link, profile), { actions }, invocations, profile);
+  assert.ok(check([parent, source, target]));
+  assert.ok(proves([parent, source, target]));
+  for (const invocations of [[source], [source, parent], [source, { ...target, nested: { from: arrive, writeStep: 'another' } }]]) {
+    assert.ok(check(invocations));
+    assert.equal(proves(invocations), false);
+  }
+  for (const invocations of [[target, source], [source, target, target], [source, { ...target, step: 'Dispatch' }],
+    [source, { ...target, nested: { from: arrive, writeStep: 'notCompiled' } }]]) {
+    assert.equal(check(invocations), false);
+  }
+  assert.equal(validInvocations(bundle, actions, [source, target], isolation), false);
+  assert.equal(witnessesLink({ from: arrive, to: dispatch }, { actions }, [source, target], profile), false);
+});
+
+test('both SDK entry paths use the host’s nested write witness for a declared link', async () => {
+  for (const path of ['fixed', 'component']) {
+    const result = await exercise(path, { nested: true });
+    assert.ok(result.proposal, `${path}: ${JSON.stringify(result)}`);
+    assert.equal(result.calls.length, 1);
   }
 });
 

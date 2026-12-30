@@ -51,4 +51,6 @@
 /docs/agents/keir-authoring-loop-v8.md -text
 /authoring/shared-loop-v8.mjs -text
 /docs/agents/keir-authoring-loop-v9.json -text
+/docs/agents/keir-authoring-loop-v10.json -text
+/authoring/collection-packet.mjs -text
 /authoring/review-configured-v9.mjs -text

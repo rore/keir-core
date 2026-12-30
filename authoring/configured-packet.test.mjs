@@ -6,9 +6,10 @@ import { configuredCandidate, configuredTool } from './configured-packet.mjs';
 import { evaluationCandidate, evaluationTool } from './evaluation-packet.mjs';
 import { prepareCandidateTool, readCandidate } from './prepare-candidate-v3.mjs';
 import { digest } from '../authoring-sdk/identity-bytes.mjs';
-import { isSettingsPreparationPin, loadPreparationPacket, readPreparationPacket, SETTINGS_PACKET_PIN, supportsSettings } from '../authoring-sdk/preparation-packet.mjs';
+import { COLLECTION_PACKET_PIN, isSettingsPreparationPin, loadPreparationPacket, readPreparationPacket,
+  SETTINGS_PACKET_PIN, SHARED_PACKET_PIN, supportsSettings } from '../authoring-sdk/preparation-packet.mjs';
 
-test('configured authoring wire adds settings only for a published configured model', () => {
+test('configured authoring wire adds settings only for a published configured model', async () => {
   const digest = `sha256:${'a'.repeat(64)}`;
   const model = { model: { digest }, format: 'keir-dcm/5', params: 'Settings',
     entrypoints: { Review: { consumer: { kind: 'EVALUATION' } } } };
@@ -34,6 +35,44 @@ test('configured authoring wire adds settings only for a published configured mo
   assert.equal(source.language, 'keir/4');
   assert.deepEqual(source.params, { type: 'Settings', defaults: { enabled: true } });
   assert.deepEqual(candidate.cases[0].expected, [{ step: 'Read', facts: { shown: true } }]);
+
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const options = { settings: true, shared: true, collection: true };
+  const bytes = await readPreparationPacket(root, options);
+  const packet = await loadPreparationPacket(bytes, options);
+  const retained = await loadPreparationPacket(bytes, { shared: true });
+  assert.equal(packet.manifestDigest, COLLECTION_PACKET_PIN);
+  assert.equal(retained.manifestDigest, SHARED_PACKET_PIN);
+  assert.equal(await loadPreparationPacket({ ...bytes, collectionTools: Buffer.from('changed') }, options), null);
+  assert.equal(await loadPreparationPacket({ ...bytes, collectionManifest: undefined }, options), null);
+  const scoped = { ...isolation, collection: { entrypoint: 'Review', fields: {
+    collation: 'utf16-code-unit', groups: ['batch'], sort: { rank: 'integer' }, maxPerGroup: 10,
+  } } };
+  const shapeView = (guide, scope) => guide.prepareCandidateTool(scope, [model]).parameters.properties.candidate.properties.view;
+  assert.deepEqual(shapeView(packet, isolation), shapeView(retained, scoped));
+  assert.equal(shapeView(packet, scoped).anyOf.length, 3);
+  const view = { entrypoint: 'Review', sectionField: 'section', sections: [{ id: 'all', label: 'All' }] };
+  const collection = { groupBy: 'batch', order: [{ field: 'rank', direction: 'desc', missing: 'last' }], limit: 10 };
+  const witness = { groups: [{ id: 'b1', matched: 1, shown: ['Read'] }], hidden: 0, belowCutoff: 0 };
+  const input = (view, collectionExpected = witness) => ({ candidate: { ...wire, view,
+    ...(view.collection && { cases: [{ ...wire.cases[0], collectionExpected }] }),
+  } });
+  const projected = packet.readCandidate(input({ ...view, collection }), scoped, [model]);
+  const ordinary = retained.readCandidate(input(view), scoped, [model]).candidate;
+  assert.deepEqual(projected.candidate, { ...ordinary, view: { ...view, collection },
+    cases: [{ ...ordinary.cases[0], collectionExpected: witness }] });
+  assert.deepEqual(packet.readCandidate(input(view), scoped, [model]), retained.readCandidate(input(view), scoped, [model]));
+  assert.ok(retained.readCandidate(input({ ...view, collection }), scoped, [model]).problem);
+  assert.ok(packet.readCandidate(input({ ...view, collection }), isolation, [model]).problem);
+  for (const change of [{ groupBy: 'other' }, { limit: 11 }, { order: [...collection.order, ...collection.order] }]) {
+    assert.equal(packet.readCandidate(input({ ...view, collection: { ...collection, ...change } }), scoped, [model]).problem.path,
+      '/candidate/view/collection');
+  }
+  for (const expected of [null, { ...witness, hidden: 1 }, { ...witness, belowCutoff: 1 },
+    { ...witness, groups: [{ id: 'b1', matched: 1, shown: ['Unknown'] }] }]) {
+    assert.equal(packet.readCandidate(input({ ...view, collection }, expected), scoped, [model]).problem.path,
+      '/candidate/cases/0/collectionExpected');
+  }
   wire.programs[0].params.type = 'Forged';
   assert.equal(parse({ candidate: wire }, isolation, [model]).problem.path, '/candidate/programs/0/params');
 });

@@ -3,7 +3,8 @@ import { AuthoringError } from './authoring-provider.mjs';
 import { compilerDiagnosticMessage } from './compiler.mjs';
 import { digest, json, semanticsIdentity } from './identity.mjs';
 import { PreparationError, preparePublishedMiniApp } from './mini-app-preparation.mjs';
-import { declaresSettings, supportsSettings } from './preparation-packet.mjs';
+import { COLLECTION_PACKET_PIN, declaresSettings, supportsSettings } from './preparation-packet.mjs';
+import { linkWitness } from './verification.mjs';
 export function readAuthoringCatalog(publisher, scope) {
   scope.authorize();
   const catalog = publisher.discover(scope);
@@ -56,6 +57,34 @@ function repairIdentity(candidate, { index, path, field: bindingField }) {
   return { identity: digest(json(copy)), value };
 }
 
+function linkRepair(candidate, path, semantics) {
+  const indices = /^\/agreement\/dependencies\/(\d+)\/links\/(\d+)$/.exec(path);
+  if (!indices) return;
+  const [, outcome, index] = indices;
+  const link = candidate.agreement.dependencies[outcome].links[index];
+  const fits = (end, reference, event) => {
+    if (event && event !== end.hook) return false;
+    const program = candidate.programs.find(({ entrypoint }) => entrypoint === end.hook);
+    return [end.hook, ...JSON.parse(program.source).steps.map(({ call }) => call)]
+      .some(name => name && (name === reference || reference.startsWith(`${name}.`)));
+  };
+  const choices = (semantics?.relationships ?? []).flatMap(({ from, to, during, readDuring }, id) =>
+    fits(link.from, from, during) && fits(link.to, to, readDuring) ? [id] : []);
+  if (!choices.length) return;
+  return { outcome, index, choices: choices.includes(link.relationship) ? [link.relationship] : choices };
+}
+
+function correctsLink({ outcome, index, choices }, before, after) {
+  const first = structuredClone(before), second = structuredClone(after);
+  const earlier = first.candidate.agreement.dependencies[outcome].links;
+  const later = second.candidate.agreement.dependencies?.[outcome]?.links;
+  const previous = earlier[index], next = later?.[index];
+  if (!next || isDeepStrictEqual(previous, next) || !choices.includes(next.relationship)
+      || previous.from.hook !== next.from.hook || previous.to.hook !== next.to.hook) return false;
+  later[index] = previous;
+  return isDeepStrictEqual(first, second);
+}
+
 const caseProblems = {
   TYPE_MISMATCH: 'The value does not match the declared case schema.',
   OPERATION_ARGUMENTS_INVALID: 'The action arguments are not valid for that operation, such as a time outside the declared UTC form.',
@@ -106,7 +135,7 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
       let candidate;
       const facts = {};
       try {
-        const current = supportsSettings(packet) ? described() : undefined;
+        const current = supportsSettings(packet) || packet.manifestDigest === COLLECTION_PACKET_PIN ? described() : undefined;
         const parsed = packet.readCandidate(args, isolation, current?.entries);
         candidate = parsed.candidate;
         const { problem } = parsed;
@@ -114,7 +143,8 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
         facts.caseCount = candidate.cases.length;
         const repaired = retry?.slot && repairIdentity(candidate, retry.slot);
         if (retry && !(retry.slot ? repaired?.identity === retry.identity && repaired.value !== retry.value
-          : !isDeepStrictEqual(retry.args, args) && (retry.replace ? packet.replacesOnly(retry.replace, retry.args, args)
+           : retry.link ? correctsLink(retry.link, retry.args, args)
+           : !isDeepStrictEqual(retry.args, args) && (retry.replace ? packet.replacesOnly(retry.replace, retry.args, args)
             : packet.correctsOnly(retry.path, retry.args, args))))
           throw new PreparationError('REPAIR_CHANGED_CANDIDATE', '/programs');
         if (retry?.path === '/cases' && !retry.replace)
@@ -128,7 +158,11 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
         const labels = names?.(), review = packet.reviewPrograms(programs, entries, semantics, labels, candidate.view);
          if (review.problem) throw Object.assign(new PreparationError('REVIEW_UNAVAILABLE', review.problem.path), { expected: review.problem.expected });
         const links = packet.reviewDependencies?.(candidate, entries, semantics, isolation);
-        if (links?.problem) throw new PreparationError('LINK_UNAVAILABLE', links.problem);
+        if (links?.problem) {
+          const cause = new PreparationError('LINK_UNAVAILABLE', links.problem);
+          if (!retry) cause.link = linkRepair(candidate, links.problem, semantics);
+          throw cause;
+        }
         // Added examples cannot hide what the earlier ones already showed, so only the open parts of the same programs run again.
          // Copy IDs use the same order with either set of labels. Reuse only for the same resolved settings.
          const plan = json({ programs, view: candidate.view, configDigest: prepared.configDigest });
@@ -139,7 +173,8 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
           programs, cases, artifacts, ...(candidate.view && { view: candidate.view }),
            ...(prepared.preparation && { preparation: prepared.preparation }),
            ...(prepared.params !== undefined && { params: prepared.params }),
-           ...(links?.witnesses.length && { linkWitnesses: links.witnesses }),
+           ...(links?.witnesses.length && { linkWitnesses: links.dependencies.flatMap(({ links }) =>
+             links.map(link => linkWitness(link, isolation))) }),
         }, open ? altered.filter(copy => open.has(copy.copyId)) : altered, { signal });
         const unshown = gaps?.filter(({ checked }) => checked) ?? [];
         if (unshown.length) {
@@ -205,6 +240,9 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
               hint = `The literal at ${location} requires ${slot.expectedType}. ${annotation} Keep its value, all other source, cases and scope unchanged.`;
             }
           }
+        } else if (first && cause.link) {
+          retry = { link: cause.link, args: structuredClone(args) };
+          hint = `The declared relationship or its example at ${path} did not verify. Correct only this link using a scoped relationship index (${cause.link.choices.join(', ')}), the exact steps and an existing ordered example. Keep both events and the same dependency; do not make it independent. If you cannot show that dependency, explain what is missing.`;
         } else if (first && cause.hint) {
           retry = { path, args: structuredClone(args), replace: cause.replace };
           hint = cause.hint;

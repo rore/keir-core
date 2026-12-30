@@ -58,6 +58,8 @@ Extend the reviewed view definition with fixed or dynamic groups, stable IDs, mi
 
 Compare final membership after limits. Explain filtered out versus below the cutoff. Show position 11 entering at 10 and the displaced row. Use a Super Productivity-shaped fixture for planned dates and accessible archives. Keep those distinct from Daymark due dates and completed tasks.
 
+Edition 10 admits `view.collection` only for a host-declared evaluation entrypoint. The host declares the collection operation, allowed typed fields, collation and limit bound. Example actions supply synthetic grouping and sort metadata separately from evaluator inputs. Each example fixes `collectionExpected`: ordered group IDs, matched counts, displayed action IDs, hidden count and below-cutoff count. The SDK checks those facts against the unaltered execution and verifies them again when admitting native evidence. A collection with multiple sort keys needs examples that distinguish each key. Ordinary views keep their edition 9 wire and title/ID placement.
+
 ## 4. Match text predictably
 
 **Demo:** Rank whole-word matches for renewal or proposal first in each section, ignoring case. Send proposal moves ahead of Buy supplies. Review proposals stays regular. Add contract without AI. Sign contract gains client rank. Add a second Ready task to prove the order change. Switch to substring matching and verify the plural now matches.
