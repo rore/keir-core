@@ -165,7 +165,15 @@ test('installed authoring requires exact collection examples before saving and a
       id, operation: 'review', args: { completed, collection: { keys: { completedAt } } },
       facts: { visible: completed, section: completed ? 'matches' : '', reason: completed ? 'Completed' : '' },
     }));
-  const config = { host, store: sqliteStore(db), provider: { async complete(request) {
+  const storage = sqliteStore(db);
+  let contradictProof = false;
+  const store = { ...storage, async read() {
+    const state = await storage.read();
+    if (contradictProof && state?.draft?.evidence)
+      state.draft.evidence.cases[0].rows[0].facts.reason = 'Different reason for the task below the cutoff';
+    return state;
+  } };
+  const config = { host, store, provider: { async complete(request) {
     const reply = { text: '', calls: [], usage: { inputTokens: 1, outputTokens: 1 } };
     if (request.toolResult) return { ...reply, text: 'The example could not be checked.' };
     const { currentContext: { base, snapshot, entries } } = JSON.parse(request.input);
@@ -191,7 +199,12 @@ test('installed authoring requires exact collection examples before saving and a
   correct = true;
   state = await studio.command(session, { action: 'send', text: 'Show the latest two completions', version: state.version, operationId: 'right' });
   assert.equal(state.proposal?.source.preparation, COLLECTION_PACKET_PIN);
-  for (const action of ['confirm', 'approve', 'activate']) {
+  state = await studio.command(session, { action: 'confirm', version: state.version, operationId: 'confirm' });
+  contradictProof = true;
+  await assert.rejects(studio.command(session, { action: 'approve', version: state.version, operationId: 'contradict-proof' }),
+    { code: 'STALE_CONTEXT' });
+  contradictProof = false;
+  for (const action of ['approve', 'activate']) {
     state = await studio.command(session, { action, version: state.version, operationId: action });
   }
   const reopened = createAuthoring(config);

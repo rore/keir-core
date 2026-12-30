@@ -462,8 +462,12 @@ test('component preflight cannot omit or substitute the exact edit source', asyn
 
 test('catalog and isolation changes abort preflight rediscovery before provider dispatch', async () => {
   const ids = { ownerId: actor, conversationId: 'component', sessionId: 'session', runId: 'component' };
-  const facts = { entries, isolation, snapshot: 'parcels' };
-  for (const changed of [{ ...facts, entries: [] }, { ...facts, isolation: { ...isolation, operations: [] } }]) {
+  const collection = { entrypoint: 'Read', fields: { collation: 'utf16-code-unit', groups: [], sort: {}, maxPerGroup: 20 } };
+  const facts = { entries, isolation: { ...isolation, collection }, snapshot: 'parcels' };
+  for (const changed of [{ ...facts, entries: [] },
+    { ...facts, isolation: { ...facts.isolation, operations: [] } },
+    { ...facts, isolation: { ...facts.isolation, collection: { ...collection, fields: { ...collection.fields, maxPerGroup: 1 } } } },
+  ]) {
     let omitted = false;
     const result = await runAuthoringTurn({
       provider: {

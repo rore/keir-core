@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { compareMiniApp } from '@keir/runtime-node/mini-app';
 import { digest, json, semanticsIdentity } from './identity.mjs';
 import { createCompiler } from './compiler.mjs';
 import { checkEditOffer, clarificationTool, createAuthoringState, describedCatalog, normalizeSendOptions, offerContext, runAuthoringTurn } from './keir-authoring-agent.mjs';
@@ -77,10 +78,12 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       && evidence.bundleDigest === bundleDigest && approval?.evidenceId === evidence.id
       && approval.revisionId === revisionId && approval.digest === approvalDigest(revision));
     const bundle = admitted(revision, context, exact);
-    if (revision.source.view?.collection) requireState(evidence.cases.every(({ rows, invocations }, index) => {
+    if (revision.source.view?.collection) requireState(evidence.cases.every(({ caseDigest, rows, invocations }, index) => {
       const example = revision.source.cases[index];
+      const identity = { bundleDigest, caseDigest };
       return invocations?.length === example.actions.length
         && validInvocations(bundle, example.actions, invocations, context.isolation)
+        && compareMiniApp({ ...identity, rows: example.expected }, { ...identity, rows }).status === 'PASS'
         && checkCollectionRows(revision.source.view, context.isolation.collection, example, rows) === 'PASS';
     }));
     if (bundle.configDigest !== undefined || context.isolation.operations.some(({ nestedInvocation }) => nestedInvocation)) {

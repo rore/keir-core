@@ -252,7 +252,9 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
       await currentDraft();
       if (!object(facts) || size(facts) > 131072) fail('CONTEXT_LIMIT');
       if (facts.currentDraft && !same(handles(facts.currentDraft), state.handles)) fail('STALE_DRAFT');
-      const isolation = facts.isolation && { initial: facts.isolation.initial, operations: facts.isolation.operations };
+      const isolation = facts.isolation && {
+        initial: facts.isolation.initial, operations: facts.isolation.operations, collection: facts.isolation.collection,
+      };
       const authority = JSON.stringify([facts.status, facts.snapshot, facts.base, facts.entries, facts.semantics, isolation]);
       if (authorityIdentity !== undefined && authorityIdentity !== authority) fail('STALE_CONTEXT');
       authorityIdentity = authority;
