@@ -185,13 +185,17 @@ test('the installed SDK previews exact annotation tags and recovers an interrupt
   const dir = mkdtempSync(join(tmpdir(), 'paper-reviewed-effects-'));
   const path = join(dir, 'library.sqlite');
   let db;
-  try {
-    db = new DatabaseSync(path);
-    db.exec(`CREATE TABLE annotations(id TEXT PRIMARY KEY, tags TEXT, version INTEGER);
+  const initializeLibrary = file => {
+    const library = new DatabaseSync(file);
+    library.exec(`CREATE TABLE annotations(id TEXT PRIMARY KEY, tags TEXT, version INTEGER);
       CREATE TABLE claims(key TEXT PRIMARY KEY, id TEXT UNIQUE, state TEXT);
       CREATE TABLE receipts(key TEXT PRIMARY KEY, id TEXT, tags TEXT);`);
-    const insert = db.prepare('INSERT INTO annotations VALUES (?,?,?)');
+    const insert = library.prepare('INSERT INTO annotations VALUES (?,?,?)');
     for (const { id, tags, version } of original) insert.run(id, json(tags), version);
+    return library;
+  };
+  try {
+    db = initializeLibrary(path);
     const plan = report.rows.filter(({ state }) => state === 'CHANGE');
     const interrupted = new AbortController();
     let loseSecond = true;
@@ -238,6 +242,9 @@ test('the installed SDK previews exact annotation tags and recovers an interrupt
         return { key, target };
       },
       async dispatch({ key, target }) {
+        const record = db.prepare('SELECT tags,version FROM annotations WHERE id=?').get(target.id);
+        if (!record || record.version !== target.version || record.tags !== json(target.before))
+          return { classification: 'STALE', effects: [] };
         const requestKey = {};
         keys.set(requestKey, target);
         try {
@@ -250,8 +257,8 @@ test('the installed SDK previews exact annotation tags and recovers an interrupt
       },
       settle({ key }, outcome) {
         if (outcome.effects.some(({ state }) => state === 'UNKNOWN')) return 'UNRESOLVED';
-        assert.equal(outcome.classification, 'COMPLETED');
-        assert.ok(db.prepare('SELECT key FROM receipts WHERE key=?').get(key));
+        assert.ok(['COMPLETED', 'STALE'].includes(outcome.classification));
+        assert.equal(!!db.prepare('SELECT key FROM receipts WHERE key=?').get(key), outcome.classification === 'COMPLETED');
         assert.equal(db.prepare("UPDATE claims SET state='DONE' WHERE key=? AND state='OPEN'").run(key).changes, 1);
         return 'SETTLED';
       },
@@ -271,6 +278,18 @@ test('the installed SDK previews exact annotation tags and recovers an interrupt
     assert.deepEqual(db.prepare('SELECT id FROM receipts ORDER BY rowid').all().map(({ id }) => id), plan.map(({ id }) => id));
     assert.equal(db.prepare("SELECT count(*) n FROM annotations WHERE tags='[\"evidence\"]'").get().n, 8);
     assert.equal(db.prepare('SELECT count(*) n FROM annotations WHERE version=2').get().n, 6);
+
+    // A second independent library uses the original preview, then changes
+    // one target and adds a matching annotation before confirming.
+    db.close();
+    db = initializeLibrary(join(dir, 'changed-library.sqlite'));
+    db.prepare('UPDATE annotations SET tags=?,version=version+1 WHERE id=?').run('["edited"]', 'annotation-6');
+    db.prepare('INSERT INTO annotations VALUES (?,?,?)').run('annotation-25', '[]', 1);
+    assert.equal((await run()).processed, 6);
+    assert.deepEqual(db.prepare('SELECT id FROM receipts ORDER BY rowid').all().map(({ id }) => id),
+      ['annotation-3', 'annotation-4', 'annotation-5', 'annotation-7', 'annotation-8']);
+    assert.equal(db.prepare('SELECT tags FROM annotations WHERE id=?').get('annotation-6').tags, '["edited"]');
+    assert.equal(db.prepare('SELECT tags FROM annotations WHERE id=?').get('annotation-25').tags, '[]');
   } finally {
     db?.close();
     rmSync(dir, { recursive: true, force: true });
