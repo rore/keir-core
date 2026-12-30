@@ -20,9 +20,14 @@ public final class ScenarioHost {
 
     record Selection(String group, byte[] model, byte[] artifact) {}
 
+    @FunctionalInterface
+    interface SchemaCheck {
+        void check(byte[] bytes, String revision) throws Exception;
+    }
+
     private final Path root;
-    private final String python;
     private final Path corpus;
+    private final SchemaCheck schemaCheck;
     int dispatchCount;
 
     ScenarioHost(Path root, String python) {
@@ -30,9 +35,13 @@ public final class ScenarioHost {
     }
 
     ScenarioHost(Path root, String python, Path corpus) {
+        this(root, corpus, (bytes, revision) -> checkSchema(root, python, bytes, revision));
+    }
+
+    ScenarioHost(Path root, Path corpus, SchemaCheck schemaCheck) {
         this.root = root;
-        this.python = python;
         this.corpus = corpus;
+        this.schemaCheck = schemaCheck;
     }
 
     public static void main(String[] args) {
@@ -147,13 +156,13 @@ public final class ScenarioHost {
 
     private Map<String,Object> decode(byte[] bytes,String revision) throws Exception {
         Object decoded = EffectJson.parseScenario(bytes);
-        checkSchema(bytes, revision);
+        schemaCheck.check(bytes, revision);
         var row = object(decoded);
         byteFields(row);
         return row;
     }
 
-    private void checkSchema(byte[] bytes, String revision) throws Exception {
+    private static void checkSchema(Path root, String python, byte[] bytes, String revision) throws Exception {
         Path input = Files.createTempFile("keir-scenario-", ".json");
         try {
             Path output = Files.createTempFile("keir-schema-", ".json");
