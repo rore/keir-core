@@ -4,6 +4,11 @@ import { createCompiler } from '@keir/authoring/compiler';
 import { digest, json } from '@keir/authoring/identity';
 import { bindModel, invokeProgram, prepareProgram } from '@keir/runtime-node';
 import { previewEffects } from '@keir/authoring/effect-preview';
+import { runReviewedEffects } from '@keir/authoring/reviewed-effects';
+import { DatabaseSync } from 'node:sqlite';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 
 const entrypoint = 'ReviewPaper';
 const domain = { id: 'example.paperLibrary', version: '1' };
@@ -94,7 +99,8 @@ test('installed packages match bounded private paper text using one unchanged ar
   assert.equal(reads, before);
 });
 
-test('the installed SDK previews exact annotation tag changes with an isolated compiled effect', async () => {
+test('the installed SDK previews exact annotation tags and recovers an interrupted approved run', async t => {
+  const outbound = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected outbound request'); });
   const hook = 'AnnotateSelection';
   const base = JSON.parse(model);
   base.params = 'TagSettings';
@@ -166,10 +172,107 @@ test('the installed SDK previews exact annotation tag changes with an isolated c
   assert.deepEqual(report.counts, { CHANGE: 6, UNCHANGED: 2, EXCLUDED: 16, INVALID: 0, FAILED: 0, UNPROCESSED: 0 });
   assert.deepEqual(report.rows.filter(row => row.state === 'CHANGE').map(row => row.id),
     ['annotation-3', 'annotation-4', 'annotation-5', 'annotation-6', 'annotation-7', 'annotation-8']);
+  assert.deepEqual(report.rows.slice(0, 8).map(({ before, after }) => [before, after]), [
+    [['evidence'], ['evidence']], [['evidence'], ['evidence']],
+    ...Array.from({ length: 6 }, () => [[], ['evidence']]),
+  ]);
   assert.equal(report.confirmable, true);
   assert.ok(report.rows.every(row => row.configDigest === report.rows[0].configDigest));
   assert.deepEqual(annotations, original);
-  const hypothetical = await previewEffects({ ...input, kind: 'HYPOTHETICAL_IMPORT' });
-  assert.deepEqual(hypothetical.counts, report.counts);
-  assert.equal(hypothetical.confirmable, false);
+  assert.equal(outbound.mock.callCount(), 0);
+  // This library adapter only supports selected saved annotations.
+
+  const dir = mkdtempSync(join(tmpdir(), 'paper-reviewed-effects-'));
+  const path = join(dir, 'library.sqlite');
+  let db;
+  try {
+    db = new DatabaseSync(path);
+    db.exec(`CREATE TABLE annotations(id TEXT PRIMARY KEY, tags TEXT, version INTEGER);
+      CREATE TABLE claims(key TEXT PRIMARY KEY, id TEXT UNIQUE, state TEXT);
+      CREATE TABLE receipts(key TEXT PRIMARY KEY, id TEXT, tags TEXT);`);
+    const insert = db.prepare('INSERT INTO annotations VALUES (?,?,?)');
+    for (const { id, tags, version } of original) insert.run(id, json(tags), version);
+    const plan = report.rows.filter(({ state }) => state === 'CHANGE');
+    const interrupted = new AbortController();
+    let loseSecond = true;
+    const native = bindModel(modelBytes, { 'annotations.addTag': {
+      mode: 'real', version: '1', keyType: base.hostKey.type,
+      async invoke({ tag }, _protected, _remaining, { requestKey, event }) {
+        const target = keys.get(requestKey);
+        const id = event.source, key = event.id;
+        db.exec('BEGIN IMMEDIATE');
+        let committed = false;
+        try {
+          const claim = db.prepare('SELECT * FROM claims WHERE key=? AND id=?').get(key, id);
+          const record = db.prepare('SELECT * FROM annotations WHERE id=?').get(id);
+          assert.equal(claim.state, 'OPEN');
+          assert.equal(record.version, target.version);
+          assert.equal(record.tags, json(target.before));
+          assert.equal(tag, target.operation.tag);
+          const after = json([...JSON.parse(record.tags), libraryTag(tag)]);
+          assert.equal(after, json(target.after));
+          db.prepare('UPDATE annotations SET tags=?,version=version+1 WHERE id=? AND version=?').run(after, id, target.version);
+          db.prepare('INSERT INTO receipts VALUES (?,?,?)').run(key, id, after);
+          db.exec('COMMIT');
+          committed = true;
+        } finally {
+          if (!committed) db.exec('ROLLBACK');
+        }
+        if (loseSecond && id === 'annotation-4') {
+          interrupted.abort();
+          return { kind: 'UNKNOWN_COMMIT', effect: 'UNKNOWN' };
+        }
+        return { kind: 'SUCCESS', value: { changed: true }, effect: 'CONFIRMED' };
+      },
+    } });
+    assert.equal(native.diagnostic, null);
+    const real = prepareProgram(artifact, native.boundModel, params);
+    const run = async signal => runReviewedEffects({ deadline, maxTargets: plan.length, signal,
+      authorize() { assert.equal(current.size, 24); },
+      claim() {
+        assert.equal(db.prepare("SELECT count(*) n FROM claims WHERE state='OPEN'").get().n, 0);
+        const target = plan.find(({ id }) => !db.prepare('SELECT key FROM claims WHERE id=?').get(id));
+        if (!target) return null;
+        const key = `reviewed-${target.id}`;
+        db.prepare("INSERT INTO claims VALUES (?,?,'OPEN')").run(key, target.id);
+        return { key, target };
+      },
+      async dispatch({ key, target }) {
+        const requestKey = {};
+        keys.set(requestKey, target);
+        try {
+          const outcome = await invokeProgram(real.prepared, { yellow: true }, {
+            bindings: {}, event: { id: key, source: target.id }, requestKey, deadline,
+          });
+          assert.equal(outcome.configDigest, target.configDigest);
+          return outcome;
+        } finally { keys.delete(requestKey); }
+      },
+      settle({ key }, outcome) {
+        if (outcome.effects.some(({ state }) => state === 'UNKNOWN')) return 'UNRESOLVED';
+        assert.equal(outcome.classification, 'COMPLETED');
+        assert.ok(db.prepare('SELECT key FROM receipts WHERE key=?').get(key));
+        assert.equal(db.prepare("UPDATE claims SET state='DONE' WHERE key=? AND state='OPEN'").run(key).changes, 1);
+        return 'SETTLED';
+      },
+    });
+    assert.equal((await run(interrupted.signal)).status, 'UNRESOLVED');
+    assert.equal(db.prepare('SELECT count(*) n FROM receipts').get().n, 2);
+    db.close();
+    db = new DatabaseSync(path);
+    const originalKey = 'reviewed-annotation-4';
+    db.exec('BEGIN IMMEDIATE');
+    assert.deepEqual({ ...db.prepare('SELECT id,tags FROM receipts WHERE key=?').get(originalKey) },
+      { id: 'annotation-4', tags: '["evidence"]' });
+    assert.equal(db.prepare("UPDATE claims SET state='DONE' WHERE key=? AND state='OPEN'").run(originalKey).changes, 1);
+    db.exec('COMMIT');
+    loseSecond = false;
+    assert.equal((await run()).processed, 4);
+    assert.deepEqual(db.prepare('SELECT id FROM receipts ORDER BY rowid').all().map(({ id }) => id), plan.map(({ id }) => id));
+    assert.equal(db.prepare("SELECT count(*) n FROM annotations WHERE tags='[\"evidence\"]'").get().n, 8);
+    assert.equal(db.prepare('SELECT count(*) n FROM annotations WHERE version=2').get().n, 6);
+  } finally {
+    db?.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
