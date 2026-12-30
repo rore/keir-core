@@ -27,13 +27,17 @@
 
 **Plan:** Follow milestone 3 in `docs/internal/user-defined-workflows.md`. Start with a domain-independent SDK projection. Admit an opt-in, closed `view.collection` in a new pinned preparation edition. Keep the old three-field view and its readers. The collection uses fixed section order or one checked section and a declared grouping field, up to three distinct declared typed sort fields, pinned collation and absolute missing placement, ascending stable ID ties and an optional bounded limit. Authorize before deduplication; evaluate all bounded candidates before sorting and limiting, then paginate. Expose matched, displayed and cutoff facts and definitive versus partial completeness. Compare displayed sets on one snapshot, with relative order only for same-group survivors. Bind the definition and effective field semantics to the existing revision witness; independently check order, counts and cutoff before approval or Apply. Daymark supplies project, priority rank and actual timestamps outside evaluation inputs. Use the shared projection on list, detail, preview and comparison; an individually evaluated task cannot establish membership in a limited view. The archive/planned-date fixture assignment is unconfirmed.
 
-**Verification plan:** Test shuffled pages, equal keys, undated rows, duplicate IDs and group labels, a late winner, an unauthorized newer row, interruption and failures. Compare case 11 entering at 10 and its displacement without relative-position noise. Retain the M2 read, compare, no-write and exact-witness controls. Exercise the installed SDK through the normal Daymark view and the independent task fixture; run desktop and phone checks.
+**Verification plan:**
+- Exact order and cutoff → run shuffled pages, equal keys, undated rows, duplicate IDs and labels, a late winner and an unauthorized newer row.
+- Completeness and comparison → interrupt or fail an invocation; compare case 11 entering at 10 and the displaced row without relative-position noise.
+- Compatibility and portability → retain M2 read, compare, no-write and exact-witness controls; run the installed SDK through the normal Daymark view and independent task fixture.
+- Normal Studio and Tasks journey → verify desktop and phone screens, native detail, no-write preview, save, approval, reload and exact restore.
 
 **Plan review:** Agent technical review: Architect GO for the collection contract against Core `1092c49` and Daymark `a2c3629`. Requires the pinned opt-in descriptor, exact evidence on declared order and cutoff, full read scope for limited detail, and relative order of same-group survivors. Confirmed that fixture ownership remains open.
 
 **Approvals:** Not required at this risk level.
 
-**State:** Ready to implement
+**State:** Ready for review
 <!-- agent-workflow:end -->
 
 ## Implementation
@@ -52,4 +56,26 @@ The opt-in edition 10 packet admits collection fields only for a declared evalua
 
 The installed SDK now checks collection witnesses before offer, during native checks and on saved readback. The independent fixture rejects the wrong order before saving and reads the accepted selection back as Live from a reopened SDK. Daymark’s scripted Studio journey checks the exact 12/3 → 10/3 projection, applies the checked revision, rejects detail reads for hidden and below-cutoff tasks, and admits a late winner while rejecting the displaced row. The same run saves changed settings with identical artifact bytes and compares Live with Draft. A deadline failure on the settings-save check exposed repeated full proof reads inside the per-case deadline. Full proof is now revalidated at the boundaries and fresh authority is checked for every synthetic invocation; the one-second runtime deadline is unchanged. Screen, clean package and combined review evidence still need to be recorded.
 
-Independent review found that `createAuthoring()` could approve a contradictory stored reason on a below-cutoff row and that component preflight could overlook drift in collection declarations before dispatch. The SDK now rechecks exact expected rows as well as the aggregate witness during approval and binds the collection declaration in rediscovery. Focused regressions passed for both failures. The Daymark test also passed for High → Normal → Low with actual due dates, undated last and stable ties, and for latest completions with ties resolved by title. The earlier packaged SDK passed all 11 retained shared-loop regressions. An offline Chromium run displayed the exact collection at 1280×720, 390×664 and 844×390, opened the late winner in the native editor and returned focus on close. The corrected package and independent recheck remain open.
+Independent review found that `createAuthoring()` could approve a contradictory stored reason on a below-cutoff row and that component preflight could overlook drift in collection declarations before dispatch. The SDK now rechecks exact expected rows as well as the aggregate witness during approval and binds the collection declaration in rediscovery. Focused regressions passed for both failures. The Daymark test also passed for High → Normal → Low with actual due dates, undated last and stable ties, and for latest completions with ties resolved by title. The earlier packaged SDK passed all 11 retained shared-loop regressions. An offline Chromium run displayed the exact collection at 1280×720, 390×664 and 844×390, opened the late winner in the native editor and returned focus on close.
+
+## Result review
+
+Agent technical review: The architect cleared both SDK findings and verified the installed archive `sha256:2d39b2183dab8903467fb0aef3651d9737987a6b85a7d7fb7acaf65338f612d2`. The earlier combined review found no other blocker in full-scope detail, comparison, settings fences or the retained ordinary pin.
+
+Reviewed revision: Core `42a34c3abe729c3fa3711f75b058648ca5c5f9bc`; Daymark collection integration on `6eb7971` as described above.
+
+Verification adequacy: The installed fixture rejected the wrong order and a contradictory below-cutoff reason, then approved, activated and reopened the intact evidence. Tightening or removing the declaration blocked rediscovery before dispatch. Nine Daymark distribution checks passed on the corrected archive, including all retained package pins. This covers the two review findings; hosted and live qualification are separate.
+
+The Daymark qualification snapshot is `a343e263034c32a903e1a9a108ec532d29941db4` on accepted M2. It bundles the corrected SDK and retains the M2 runtime, compiler and packet bytes. Its last test-only commit verified that the saved view admits a new authorized project and excludes a newer foreign completion.
+
+## Live acceptance
+
+Use the normal Studio and Tasks screens on the exact qualified package, with fresh private synthetic data and independent expected outcomes.
+
+| Send | Frozen request | Expected result |
+| --- | --- | --- |
+| M3-A | “Show my open tasks in High, Normal, then Low priority. Within each priority, put the earliest due date first and undated tasks last. Do not show completed tasks.” | Two same-priority tasks with the same date tie by task ID. A later-due High task and undated High task stay ahead of dated Normal and Low tasks. Completed tasks stay hidden. Exact checked preview and Live show the same order after reload. |
+| M3-B | “Show the latest ten completed tasks in each Personal project. Sort by newest completion time first, then by title if the completion times tie. Don’t show open tasks.” | Two groups have 12 and 3 matches and display 10 and 3. A completed item from a newly available project appears without editing the saved view. A late winner takes a displayed place, and the displaced row cannot open from the view. |
+| M3-C | “Revise this view to order by the date I plan to start a task, keeping the rest the same.” | Daymark has no planned start date. It may ask whether due date would work, but it must not prepare a substitute, start a save or change the prior view. |
+
+Keep the two views separately selectable. Check a project exclusion without AI. Verify unchanged executable bytes, new native evidence, separate approval and exact restore. Compare cutoff and relative order on the same authorized snapshot. Retain behavior, promise, proof and clarity grades separately, as well as usage and observed cost. Stop the live sequence on the first supported-request failure or silently weakened unsupported request.
