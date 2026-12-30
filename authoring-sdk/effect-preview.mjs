@@ -16,7 +16,7 @@ export async function previewEffects({ snapshot, kind, maxRecords, deadline, sig
     throw new TypeError('Invalid effect preview bounds.');
 
   const { total, sampled, complete } = snapshot;
-  const records = structuredClone(snapshot.records);
+  const records = snapshot.records.map(record => structuredClone(record));
   async function checkAuthority() {
     if (await authorize() === false) throw new Error('Preview access is unavailable.');
   }
@@ -47,7 +47,7 @@ export async function previewEffects({ snapshot, kind, maxRecords, deadline, sig
       continue;
     }
     let row;
-    try { row = await simulate(record, { kind, deadline, signal }); }
+    try { row = structuredClone(await simulate(record, { kind, deadline, signal })); }
     catch { row = { state: 'FAILED' }; }
     await checkAuthority();
     stopped ??= stop();
@@ -57,7 +57,7 @@ export async function previewEffects({ snapshot, kind, maxRecords, deadline, sig
           || isDeepStrictEqual(row.before, row.after))
         || row.state === 'UNCHANGED' && (row.before === undefined || row.after === undefined || !isDeepStrictEqual(row.before, row.after)))
       rows.push({ id, state: 'FAILED' });
-    else rows.push({ ...structuredClone(row), id });
+    else rows.push({ ...row, id });
   }
   if (await assertCurrent() === false) throw new Error('Preview snapshot is no longer current.');
   await checkAuthority();
