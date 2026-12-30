@@ -2,8 +2,8 @@ import { compareMiniApp, prepareMiniApp } from '@keir/runtime-node/mini-app';
 import Ajv from 'ajv';
 import { admissionModel, canonicalSourceDigest, digest, json } from './identity.mjs';
 import { isCompilerDiagnosticCode, sourceBindingRepair } from './compiler.mjs';
-import { COLLECTION_PACKET_PIN, CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, declaresSettings, EVALUATION_PACKET_PIN,
-  isCurrentPreparation, SETTINGS_PACKET_PIN, SHARED_PACKET_PIN, supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
+import { CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, declaresSettings, EVALUATION_PACKET_PIN, isCollectionPreparationPin,
+  isCurrentPreparation, preparationPinForView, SETTINGS_PACKET_PIN, supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
 import { checkCollectionRows, validCollection } from './review-collection.mjs';
 
 export class PreparationError extends Error {
@@ -108,7 +108,7 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
   if (candidate.view !== undefined) {
     const { collection, ...view } = candidate.view ?? {};
     if (!supportsEvaluation(packet) || !packet.validView(view) || Object.hasOwn(candidate.view, 'collection')
-        && (packet.manifestDigest !== COLLECTION_PACKET_PIN || isolation?.collection?.entrypoint !== view.entrypoint
+        && (!isCollectionPreparationPin(packet.manifestDigest) || isolation?.collection?.entrypoint !== view.entrypoint
           || !validCollection(collection, isolation.collection.fields, view.sections)))
       throw new PreparationError('INVALID_EVALUATION_VIEW', '/view');
   }
@@ -164,8 +164,8 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
   }
   check(candidate);
   const evaluationPin = isCurrentPreparation(packet) ? CURRENT_EVALUATION_PACKET_PIN : EVALUATION_PACKET_PIN;
-  const sharedPin = packet?.manifestDigest === COLLECTION_PACKET_PIN && !candidate.view?.collection ? SHARED_PACKET_PIN : packet?.manifestDigest;
-  const preparation = packet?.reviewDependencies ? sharedPin : configured ? SETTINGS_PACKET_PIN : evaluation ? evaluationPin : undefined;
+  const preparation = packet?.reviewDependencies ? preparationPinForView(packet, candidate.view, configured)
+    : configured ? SETTINGS_PACKET_PIN : evaluation ? evaluationPin : undefined;
   return { bundleDigest: bundle.bundleDigest, artifacts, cases, ...(preparation && { preparation }),
     ...(configured && { params: bundle.params, configDigest: bundle.configDigest }) };
 }

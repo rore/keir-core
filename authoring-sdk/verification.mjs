@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { AuthoringError } from './authoring-provider.mjs';
 import { admitPublishedMiniApp, compileBatchInTurn, PreparationError } from './mini-app-preparation.mjs';
 import { digest, json } from './identity.mjs';
-import { COLLECTION_PACKET_PIN, CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, declaresSettings, EVALUATION_PACKET_PIN, isCurrentPreparation,
-  isEvaluationPreparationPin, isSettingsPreparationPin, isSharedPreparationPin, SETTINGS_PACKET_PIN, SHARED_PACKET_PIN,
+import { COLLECTION_PACKET_PIN, CONFIGURED_REVIEW_PACKET_PIN, CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, declaresSettings, EVALUATION_PACKET_PIN, isCurrentPreparation,
+  isCollectionPreparationPin, isEvaluationPreparationPin, isSettingsPreparationPin, isSharedPreparationPin, preparationPinForView, SETTINGS_PACKET_PIN,
   supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
 import { checkCollectionRows, validCollection } from './review-collection.mjs';
 
@@ -34,11 +34,11 @@ export async function verifyProposal(packet, prepared, altered, { compiler, reso
   const models = prepared.programs.map(({ model, entrypoint }) => JSON.parse(resolveDefinition(model, entrypoint).dcmBytes));
   const configured = models.some(declaresSettings);
   const collection = !!prepared.view?.collection;
-  if (collection && (packet.manifestDigest !== COLLECTION_PACKET_PIN || !isolation?.collection))
+  if (collection && (!isCollectionPreparationPin(packet.manifestDigest) || !isolation?.collection))
     throw new PreparationError('INVALID_EVALUATION_VIEW', '/view/collection');
-  const shared = isSharedPreparationPin(packet.manifestDigest) || packet.manifestDigest === COLLECTION_PACKET_PIN;
-  const expectedPin = packet.manifestDigest === COLLECTION_PACKET_PIN && !collection ? SHARED_PACKET_PIN : packet.manifestDigest;
-  if (shared && prepared.preparation !== expectedPin) throw new PreparationError('REVIEW_UNAVAILABLE', '/programs');
+  const shared = isSharedPreparationPin(packet.manifestDigest) || isCollectionPreparationPin(packet.manifestDigest);
+  if (shared && prepared.preparation !== preparationPinForView(packet, prepared.view, configured))
+    throw new PreparationError('REVIEW_UNAVAILABLE', '/programs');
   if (configured && (!supportsSettings(packet) || !shared && prepared.preparation !== SETTINGS_PACKET_PIN))
     throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
   const evaluationPin = isCurrentPreparation(packet) ? CURRENT_EVALUATION_PACKET_PIN : EVALUATION_PACKET_PIN;
@@ -95,14 +95,16 @@ export async function verifyProposal(packet, prepared, altered, { compiler, reso
 
 export function readBundle({ programs, artifacts, preparation, params, view }, resolveDefinition, { isolation } = {}) {
   const declaration = isolation?.collection;
-  if (preparation === COLLECTION_PACKET_PIN
-    ? !view?.collection || declaration?.entrypoint !== view.entrypoint
+  if (view?.collection !== undefined
+    ? !isCollectionPreparationPin(preparation) || declaration?.entrypoint !== view.entrypoint
       || !validCollection(view.collection, declaration.fields, view.sections)
-    : view?.collection !== undefined)
+    : preparation === COLLECTION_PACKET_PIN)
     throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/view');
   const bytes = Object.fromEntries(Object.entries(artifacts).map(([hook, value]) => [hook, Buffer.from(value)]));
   const bundle = admitPublishedMiniApp(programs, bytes, resolveDefinition, true, undefined, params);
-  if (isSharedPreparationPin(preparation) || preparation === COLLECTION_PACKET_PIN) return bundle;
+  if (preparation === CONFIGURED_REVIEW_PACKET_PIN && bundle.configDigest === undefined)
+    throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
+  if (isSharedPreparationPin(preparation) || isCollectionPreparationPin(preparation)) return bundle;
   if (bundle.configDigest !== undefined) {
     if (!isSettingsPreparationPin(preparation)) throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
   } else {

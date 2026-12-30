@@ -13,7 +13,14 @@ export const CONVERSATION_GUIDE_PIN = 'sha256:f52b451cf625c6c46fc074e4f090d739da
 export const SHARED_V8_PACKET_PIN = 'sha256:e1f6e73f179ddc4f98334a6479b6d7d226150a2dd0444a6f3b724ac9dc28da39';
 export const SHARED_PACKET_PIN = 'sha256:ab35f8471058993f48457862100b2bc73130334f89a44cdf61ff96b2cde7f5b6';
 export const COLLECTION_PACKET_PIN = 'sha256:7e8e49383a931ece98e587e9b010620b102fd1494178fd5d3c06951049ea0cde';
+export const CONFIGURED_REVIEW_PACKET_PIN = 'sha256:2b088f66361ef6eb6b8ee5543b57cc14020e22f5801db916369333b5d14aad9a';
 export const isSharedPreparationPin = pin => pin === SHARED_V8_PACKET_PIN || pin === SHARED_PACKET_PIN;
+export const isCollectionPreparationPin = pin => pin === COLLECTION_PACKET_PIN || pin === CONFIGURED_REVIEW_PACKET_PIN;
+export const preparationPinForView = (packet, view, configured) => {
+  const pin = packet?.manifestDigest;
+  if (pin === CONFIGURED_REVIEW_PACKET_PIN && configured) return pin;
+  return isCollectionPreparationPin(pin) ? (view?.collection ? COLLECTION_PACKET_PIN : SHARED_PACKET_PIN) : pin;
+};
 const profile = { language: 'keir/3', model: 'keir-dcm/4', producer: 'keir-compiler-java/0.5.0', bundle: 'keir-mini-app/1' };
 const evaluationProfile = { ...profile, producer: 'keir-compiler-java/0.6.0' };
 const settingsProfile = { language: 'keir/4', model: 'keir-dcm/5', producer: 'keir-compiler-java/0.7.0', bundle: 'keir-mini-app/1' };
@@ -62,6 +69,7 @@ export const isSettingsPreparationPin = pin => pin === SETTINGS_V6_CHECKER_PIN |
 
 async function readPacket(pathFor, { evaluation = false, settings = false, current = false, shared = false, collection = false } = {}) {
   if (shared !== false && shared !== true && shared !== 'v8') return null;
+  if (collection !== false && collection !== true && !(collection === 'v11' && settings)) return null;
   if (collection && (shared !== true || !(settings || evaluation))) return null;
   const read = async (key, entry) => {
     const limit = key === 'manifestBytes' || key.endsWith('Manifest') ? 4096 : 65536;
@@ -89,7 +97,9 @@ async function readPacket(pathFor, { evaluation = false, settings = false, curre
        ...(shared === true && { sharedV9Manifest: 'docs/agents/keir-authoring-loop-v9.json',
          sharedV9Review: 'authoring/review-configured-v9.mjs' }),
        ...(collection && { collectionManifest: 'docs/agents/keir-authoring-loop-v10.json',
-         collectionTools: 'authoring/collection-packet.mjs' }) };
+          collectionTools: 'authoring/collection-packet.mjs' }),
+       ...(collection === 'v11' && { configuredV11Manifest: 'docs/agents/keir-authoring-loop-v11.json',
+         configuredV11Review: 'authoring/review-configured-v11.mjs' }) };
     const bytes = await Promise.all(Object.entries(files).map(async ([key, entry]) => [key, await read(key, entry)]));
     return { ...Object.fromEntries(bytes), manifestDigest: PACKET_PIN };
   } catch { return null; }
@@ -126,9 +136,11 @@ export async function loadPreparationPacket({
   conversationInstructions, currentEvaluationManifest, currentEvaluationInstructions, currentEvaluationReview,
   evaluationV7Manifest, evaluationV7Instructions, evaluationV7Review,
   sharedManifest, sharedInstructions, sharedTools, sharedV9Manifest, sharedV9Review, collectionManifest, collectionTools,
+  configuredV11Manifest, configuredV11Review,
 }, { current = false, shared = false, collection = false } = {}) {
   try {
     if (shared !== false && shared !== true && shared !== 'v8') return null;
+    if (collection !== false && collection !== true && !(collection === 'v11' && settingsManifest !== undefined)) return null;
     if (collection && (shared !== true || evaluationManifest === undefined)) return null;
     if (shared) current = true;
     if (!(manifestBytes instanceof Uint8Array) || manifestBytes.length > 4096 || digest(manifestBytes) !== manifestDigest) return null;
@@ -154,18 +166,27 @@ export async function loadPreparationPacket({
       const manifest = JSON.parse(utf8.decode(sharedManifest));
       if (!matches(sharedInstructions, manifest.instructions) || !matches(sharedTools, manifest.tools)) return null;
       const v9 = shared === true;
+      const v11 = collection === 'v11';
       if (v9) {
         if (!(sharedV9Manifest instanceof Uint8Array) || sharedV9Manifest.length > 4096 || digest(sharedV9Manifest) !== SHARED_PACKET_PIN) return null;
         const successor = JSON.parse(utf8.decode(sharedV9Manifest));
         if (!matches(sharedV9Review, successor.review)) return null;
       }
-      const { sharedLoopTool, sharedLoopCandidate, reviewDependencies, configuredCopiesV9 } = await load(Buffer.concat([
+      if (v11) {
+        if (!(configuredV11Manifest instanceof Uint8Array) || configuredV11Manifest.length > 4096
+            || digest(configuredV11Manifest) !== CONFIGURED_REVIEW_PACKET_PIN) return null;
+        const successor = JSON.parse(utf8.decode(configuredV11Manifest));
+        if (successor.edition !== 11 || successor.protocol !== manifest.protocol
+            || successor.retained !== COLLECTION_PACKET_PIN || !matches(configuredV11Review, successor.review)) return null;
+      }
+      const { sharedLoopTool, sharedLoopCandidate, reviewDependencies, configuredCopiesV9, configuredCopiesV11 } = await load(Buffer.concat([
         ...modules, Buffer.from('\n'), sharedTools, ...(v9 ? [Buffer.from('\n'), sharedV9Review] : []),
+        ...(v11 ? [Buffer.from('\n'), configuredV11Review] : []),
       ]));
       let sharedGuide = { ...guide, manifestDigest: v9 ? SHARED_PACKET_PIN : SHARED_V8_PACKET_PIN, reviewDependencies,
         instructions: `${utf8.decode(sharedInstructions)}\n\n${guide.instructions}`,
         prepareCandidateTool: sharedLoopTool(guide.prepareCandidateTool), readCandidate: sharedLoopCandidate(guide.readCandidate),
-        ...(v9 && supportsSettings(guide) && { alteredPrograms: configuredCopiesV9(guide.alteredPrograms) }),
+        ...(v9 && supportsSettings(guide) && { alteredPrograms: (v11 ? configuredCopiesV11 : configuredCopiesV9)(guide.alteredPrograms) }),
         // Edition 8 describes only checked links. Earlier renderers inferred possible connections.
         reviewPrograms: (programs, entries, semantics, ...rest) => guide.reviewPrograms(programs, entries, { ...semantics, relationships: [] }, ...rest),
       };
@@ -176,7 +197,7 @@ export async function loadPreparationPacket({
         if (descriptor.edition !== 10 || descriptor.protocol !== manifest.protocol
             || descriptor.retained !== SHARED_PACKET_PIN || !matches(collectionTools, descriptor.tools)) return null;
         const { collectionTool, collectionCandidate } = await load(collectionTools);
-        sharedGuide = { ...sharedGuide, manifestDigest: COLLECTION_PACKET_PIN,
+        sharedGuide = { ...sharedGuide, manifestDigest: v11 ? CONFIGURED_REVIEW_PACKET_PIN : COLLECTION_PACKET_PIN,
           prepareCandidateTool: collectionTool(sharedGuide.prepareCandidateTool, validCollectionFields),
           readCandidate: collectionCandidate(sharedGuide.readCandidate, validCollection) };
       }

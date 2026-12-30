@@ -7,7 +7,7 @@ import { AuthoringError } from './authoring-provider.mjs';
 import { authoringTranscript, withCorrectionExplanation } from './authoring-transcript.mjs';
 import { miniAppAuthoringHandler, readAuthoringCatalog, resolvePublishedDefinition } from './mini-app-authoring.mjs';
 import { validateScopedOperations } from './mini-app-preparation.mjs';
-import { COLLECTION_PACKET_PIN, CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN, isSharedPreparationPin, declaresEvaluation, declaresSettings, isCurrentPreparation,
+import { CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN, isCollectionPreparationPin, isSharedPreparationPin, declaresEvaluation, declaresSettings, isCurrentPreparation,
   isSettingsPreparationPin, loadPreparationPacket, readPackagedPreparationPacket, supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
 import { checkReceipt, linkWitness, observe, readBundle, savedReceipt, validInvocations, verifyProposal, witnessesLink } from './verification.mjs';
 import { fixedHost } from './fixed-host.mjs';
@@ -50,7 +50,8 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
   const catalog = () => JSON.parse(readAuthoringCatalog(host, scope));
   async function guideFor(entries, current = false, collection = false) {
     const settings = entries.some(declaresSettings), evaluation = entries.some(declaresEvaluation);
-    const guide = packet ?? await packagedPacket({ settings, evaluation, current, shared: current, collection });
+    const guide = packet ?? await packagedPacket({ settings, evaluation, current, shared: current,
+      collection: current && settings && evaluation ? 'v11' : collection });
     if ((current && !isCurrentPreparation(guide)) || (evaluation && !supportsEvaluation(guide)) || (settings && !supportsSettings(guide)))
       throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
     return guide;
@@ -125,7 +126,8 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
         || proposal.authority.baseline !== decisionBaseline(state)) return;
     if (proposal.source?.preparation !== undefined
         && !isSharedPreparationPin(proposal.source.preparation)
-        && ![COLLECTION_PACKET_PIN, CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN].includes(proposal.source.preparation)) return;
+        && !isCollectionPreparationPin(proposal.source.preparation)
+        && ![CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN].includes(proposal.source.preparation)) return;
     try {
       admitted(proposal, context ?? inputs());
       return proposal;

@@ -3,7 +3,7 @@ import { AuthoringError } from './authoring-provider.mjs';
 import { compilerDiagnosticMessage } from './compiler.mjs';
 import { digest, json, semanticsIdentity } from './identity.mjs';
 import { PreparationError, preparePublishedMiniApp } from './mini-app-preparation.mjs';
-import { COLLECTION_PACKET_PIN, declaresSettings, supportsSettings } from './preparation-packet.mjs';
+import { declaresSettings, isCollectionPreparationPin, supportsSettings } from './preparation-packet.mjs';
 import { linkWitness } from './verification.mjs';
 export function readAuthoringCatalog(publisher, scope) {
   scope.authorize();
@@ -135,7 +135,7 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
       let candidate;
       const facts = {};
       try {
-        const current = supportsSettings(packet) || packet.manifestDigest === COLLECTION_PACKET_PIN ? described() : undefined;
+        const current = supportsSettings(packet) || isCollectionPreparationPin(packet.manifestDigest) ? described() : undefined;
         const parsed = packet.readCandidate(args, isolation, current?.entries);
         candidate = parsed.candidate;
         const { problem } = parsed;
