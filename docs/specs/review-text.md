@@ -9,6 +9,8 @@ These global functions require the [opt-in bounded text tuple](compiler-artifact
 - A term cannot be empty or entirely Unicode 15.1.0 `White_Space`. Validate all terms before matching, including those after a would-be hit. Valid empty text or an empty list returns false. Invalid terms or modes fail the expression.
 - Each original text or term is limited to 256 UTF-8 bytes, each intermediate transformed value to 1,024. Reject overflow. A host can expose a separately authorized and bounded equivalent read for private or longer text, or report the value unavailable.
 
+Node hosts can call `validTextMatchSettings(terms, mode, ignoreCase)` before offering or approving editable criteria, even with an empty record set. It uses the same validation as `matchesAny`. The model and host still enforce any tighter list limit.
+
 The compiler and both runtimes independently count every checked occurrence, including skipped branches and handlers. Charge 2,048 per `contains` and `1,024 × (1 + declared maxItems)` per `matchesAny`. Actual list length, duplicates and early hits do not reduce the charge. An artifact exceeding 34,816 is rejected with `BUDGET_EXCEEDED`.
 
 The [shared conformance fixture](../../conformance/keir-6/) uses the same compiled artifact in Java and Node.

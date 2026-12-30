@@ -49,7 +49,7 @@ class ConfiguredCompilerTest {
         var source = object(StrictData.parse(sourceBytes, "/source"));
         String match = "matchesAny(input.text, params.terms, params.mode, params.ignoreCase)";
         var originalSteps = source.get("steps");
-        source.put("steps", List.of(Map.of("id", "matched", Map.of("let", Map.of("cel", match.replace("params.mode", "input.needle"))))));
+        source.put("steps", List.of(Map.of("id", "matched", "let", Map.of("cel", match.replace("params.mode", "input.needle")))));
         assertEquals("TYPE_MISMATCH", COMPILER.compile(StrictData.canonical(source), dcm, ENV).diagnostics().getFirst().code());
         source.put("steps", originalSteps);
         source.put("return", Map.of("record", Map.of("match", Map.of("cel", "matched"),

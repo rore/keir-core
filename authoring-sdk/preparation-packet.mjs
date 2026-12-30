@@ -210,11 +210,16 @@ export async function loadPreparationPacket({
       const reviewProgramsFor = text
         ? forText(guide.reviewPrograms, textReviewer.reviewEvaluationPrograms)
         : guide.reviewPrograms;
-      const alteredFor = text ? forText(guide.alteredPrograms, textReviewer.alteredTextEvaluationV12) : guide.alteredPrograms;
+      const configuredEntries = entries => entries.map(entry => declaresReviewText(entry) ? { ...entry, format: settingsProfile.model } : entry);
+      const alteredFor = v9 && supportsSettings(guide)
+        ? (v11 ? configuredCopiesV11 : configuredCopiesV9)(guide.alteredPrograms) : guide.alteredPrograms;
+      const alteredWithText = text ? forText(alteredFor, (programs, entries, semantics, names, params) =>
+        configuredCopiesV11(() => textReviewer.alteredTextEvaluationV12(programs, entries, semantics, names))
+          (programs, configuredEntries(entries), semantics, names, params)) : alteredFor;
       let sharedGuide = { ...guide, manifestDigest: v9 ? SHARED_PACKET_PIN : SHARED_V8_PACKET_PIN, reviewDependencies,
         instructions: `${utf8.decode(sharedInstructions)}\n\n${guide.instructions}`,
         prepareCandidateTool: sharedLoopTool(guide.prepareCandidateTool), readCandidate: sharedLoopCandidate(guide.readCandidate),
-        ...(v9 && supportsSettings(guide) && { alteredPrograms: (v11 ? configuredCopiesV11 : configuredCopiesV9)(alteredFor) }),
+        alteredPrograms: alteredWithText,
         // Edition 8 describes only checked links. Earlier renderers inferred possible connections.
         reviewPrograms: (programs, entries, semantics, ...rest) => reviewProgramsFor(programs, entries, { ...semantics, relationships: [] }, ...rest),
       };
@@ -231,7 +236,6 @@ export async function loadPreparationPacket({
       }
       if (text) {
         const { prepareCandidateTool, readCandidate, readHostSemantics } = sharedGuide;
-        const configuredEntries = entries => entries.map(entry => declaresReviewText(entry) ? { ...entry, format: settingsProfile.model } : entry);
         sharedGuide = { ...sharedGuide, manifestDigest: REVIEW_TEXT_PACKET_PIN,
           instructions: `${utf8.decode(textInstructions)}\n\n${sharedGuide.instructions}`,
           prepareCandidateTool: (isolation, entries = [], ...rest) => prepareCandidateTool(isolation, configuredEntries(entries), ...rest),
