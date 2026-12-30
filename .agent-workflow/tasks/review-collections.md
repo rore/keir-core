@@ -74,6 +74,10 @@ Both retained Personal Chromium journeys passed on the qualification source, cov
 
 ## Live acceptance
 
+Claude's independent screen review on `a343e26` returned **HOLD**, with zero paid Sends and zero provider calls. Both collection journeys, cutoff displacement, settings and restore passed offline. W43 blocked because Studio's normal examples omitted the approved order and exposed raw date numbers. W44 blocked because the 250-task cap made rows look actionable and offered a retry that could not complete the scan. W45–W47 cover project group display order, rule wording and the unchanged-placement count. Keep all paid checks for the exact corrected successor after its hosted gate. W48 and W49 remain deferred; real phone and screen reader remain untested.
+
+The exact successor is [`1e5c839`](https://github.com/rore/keir-demo-app/commit/1e5c839e9deb2de5bd9d6191b6066b36994423f8). Studio now shows expected order with task names, priority and readable dates. Capped views explain the limit, point to project Tasks and show no unusable row actions or retry. Project groups display in name order with stable ID ties; checked group identity is unchanged. Rule wording and the displayed unchanged-placement count were corrected. The normal Studio screen passed at 1280×720, 390×664 and 844×390, with no sideways overflow; the capped Tasks screen and end-to-end collection API test also passed. The forward archive (436 files) and unchanged recovery archive (434 files) were verified against manifest SHA-256 `1498ca91502e627cf22e27f441ec9ebf5163726b8bcb4e34947ea7bf9f5213f2`. Clean offline install, build and all nine distribution checks passed on the forward archive. [Hosted qualification](https://github.com/rore/keir-demo-app/actions/runs/52825848031) and Claude's focused offline screen recheck are pending.
+
 Use the normal Studio and Tasks screens on the exact qualified package, with fresh private synthetic data and independent expected outcomes.
 
 | Send | Frozen request | Expected result |
