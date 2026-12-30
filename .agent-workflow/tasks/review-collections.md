@@ -68,6 +68,8 @@ Verification adequacy: The installed fixture rejected the wrong order and a cont
 
 The Daymark qualification snapshot is `a343e263034c32a903e1a9a108ec532d29941db4` on accepted M2. It bundles the corrected SDK and retains the M2 runtime, compiler and packet bytes. Its last test-only commit verified that the saved view admits a new authorized project and excludes a newer foreign completion.
 
+Both retained Personal Chromium journeys passed on the qualification source, covering separate saved views, normal task detail, lost replies, settings, and the unsupported planned start date. The exact forward and recovery archives both installed and built offline. A copy of retained data passed a recovery → candidate → recovery round trip: all three Live result sets and all 23 saved table snapshots stayed equal. The configured compiler and Java runtime each passed two source conformance checks; the installed Node runtime passed two matching cases and the installed configured authoring smoke passed. No package publication. [Hosted run 52822438848](https://github.com/rore/keir-demo-app/actions/runs/52822438848) and the independent offline screen review are in progress.
+
 ## Live acceptance
 
 Use the normal Studio and Tasks screens on the exact qualified package, with fresh private synthetic data and independent expected outcomes.
