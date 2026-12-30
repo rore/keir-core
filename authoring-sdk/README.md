@@ -276,3 +276,8 @@ If `confirm` was interrupted after it saved the draft, use `check` to finish. Of
 The SDK is experimental, so its API can change between versions.
 
 Back up the complete store before upgrading from 0.1.1. Existing approvals remain usable only while their original fingerprint still matches. They are not rewritten. After upgrades, new approvals bind both the exact review and a separate execution identity. If you need to roll back, restore the matching 0.1.1 store backup with the old package; do not rely on 0.1.1 to run a new approval.
+## Preview an isolated effect
+
+Use `previewEffects` from `@keir/authoring/effect-preview` with one authorized snapshot, its exact total or declared sample total, and a bounded deadline. Supply a simulation callback that invokes the same checked artifact and compares native-equivalent before and after facts on the copy. Keep runtime effect evidence separate. Use `CHANGE`, `UNCHANGED`, `EXCLUDED`, `INVALID`, `FAILED`, or `UNPROCESSED`; changed rows also carry the exact operation and before/after facts.
+
+The SDK deduplicates targets, checks authority while traversing, and requires a current snapshot before returning. Expiry and cancellation leave unprocessed targets visible. `confirmable` means an exact manual preview is complete and has changes. It is not a write grant. The host still owns the immutable plan, confirmation, target versions and real dispatch authority. A hypothetical import or sample cannot authorize a run.

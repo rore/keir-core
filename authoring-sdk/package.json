@@ -17,6 +17,7 @@
     "./mini-app-preparation": "./mini-app-preparation.mjs",
     "./preparation-packet": "./preparation-packet.mjs",
     "./review-collection": { "types": "./review-collection.d.mts", "default": "./review-collection.mjs" },
+    "./effect-preview": "./effect-preview.mjs",
     "./review-comparison": { "types": "./review-comparison.d.mts", "default": "./review-comparison.mjs" },
     "./verification": "./verification.mjs",
     "./studio": { "types": "./dist/studio/index.d.ts", "default": "./dist/studio/index.js" },

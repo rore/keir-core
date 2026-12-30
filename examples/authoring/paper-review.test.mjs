@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createCompiler } from '@keir/authoring/compiler';
 import { digest, json } from '@keir/authoring/identity';
 import { bindModel, invokeProgram, prepareProgram } from '@keir/runtime-node';
+import { previewEffects } from '@keir/authoring/effect-preview';
 
 const entrypoint = 'ReviewPaper';
 const domain = { id: 'example.paperLibrary', version: '1' };
@@ -91,4 +92,84 @@ test('installed packages match bounded private paper text using one unchanged ar
   now = deadline.expiresAtMs;
   assert.deepEqual(await read('both', whole.prepared), { unavailable: 'EXPIRED' });
   assert.equal(reads, before);
+});
+
+test('the installed SDK previews exact annotation tag changes with an isolated compiled effect', async () => {
+  const hook = 'AnnotateSelection';
+  const base = JSON.parse(model);
+  base.params = 'TagSettings';
+  base.types.TagSettings = { kind: 'record', fields: { tag: 'String' } };
+  base.types.Annotation = { kind: 'record', fields: { yellow: 'Boolean' } };
+  base.types.Added = { kind: 'record', fields: { changed: 'Boolean' } };
+  base.capabilities = { 'annotations.addTag': {
+    effect: 'WRITE', version: '1', parameters: { tag: { type: 'String', binding: 'agent' } }, result: 'Added', errors: ['TAG_LIMIT'],
+  } };
+  base.entrypoints = { [hook]: {
+    trigger: 'EVENT', placement: 'AFTER_COMMIT', input: 'Annotation', output: 'Added', effectGrant: 1,
+    event: { idType: 'PaperId', sourceType: 'PaperId' }, consumer: { id: 'example.annotationIntent', version: '1', kind: 'EVENT_REPORT' },
+  } };
+  const modelBytes = Buffer.from(json(base));
+  const params = { tag: 'Evidence' };
+  const source = Buffer.from(json({
+    language: 'keir/5', entrypoint: hook, domain: { ...domain, fingerprint: digest(modelBytes) }, name: 'annotation-tag',
+    params: { type: 'TagSettings', defaults: params },
+    steps: [{ id: 'selected', let: { cel: 'input.yellow' } },
+      { id: 'applied', call: 'annotations.addTag', args: { tag: { cel: 'params.tag' } }, when: 'selected' }],
+    return: { record: { changed: { cel: 'selected ? applied.changed : false' } } },
+  }));
+  const { artifact, diagnostics } = await createCompiler({ modelBytes }).compile(source);
+  assert.deepEqual(diagnostics, []);
+  const annotations = Array.from({ length: 24 }, (_, index) => ({
+    id: `annotation-${index + 1}`, paper: `paper-${index % 10 + 1}`, yellow: index < 8,
+    tags: index < 2 ? ['evidence'] : [], version: 1,
+  }));
+  const original = structuredClone(annotations);
+  const current = new Set(annotations.map(({ id }) => id));
+  const deadline = { clock: { nowMs: () => 1 }, expiresAtMs: 1000 };
+  const keys = new WeakMap();
+  const libraryTag = value => value.trim().normalize('NFC').toLowerCase();
+  const { boundModel, diagnostic } = bindModel(modelBytes, { 'annotations.addTag': {
+    mode: 'simulation', version: '1', keyType: base.hostKey.type,
+    async invoke({ tag }, _protected, _remaining, { requestKey, event }) {
+      const target = keys.get(requestKey);
+      assert.equal(event.source, target.id);
+      if (target.tags.length === 8 && !target.tags.includes(libraryTag(tag)))
+        return { kind: 'BUSINESS_REJECTION', code: 'TAG_LIMIT', effect: 'NONE' };
+      const next = [...new Set([...target.tags, libraryTag(tag)])];
+      const changed = next.length !== target.tags.length;
+      target.tags = next;
+      return { kind: 'SUCCESS', value: { changed }, effect: 'CONFIRMED' };
+    },
+  } });
+  assert.equal(diagnostic, null);
+  const { prepared } = prepareProgram(artifact, boundModel, params);
+  const input = {
+    kind: 'MANUAL', maxRecords: 100, snapshot: { records: annotations, total: annotations.length, complete: true, sampled: false }, deadline,
+    authorize() { assert.equal(current.size, 24); },
+    assertCurrent() { assert.deepEqual(annotations, original); },
+    async simulate(target) {
+      const requestKey = {}, before = [...target.tags];
+      keys.set(requestKey, target);
+      const result = await invokeProgram(prepared, { yellow: target.yellow }, {
+        bindings: {}, event: { id: `simulate-${target.id}`, source: target.id }, requestKey, deadline,
+      });
+      keys.delete(requestKey);
+      const facts = { before, after: target.tags, effects: result.effects, version: target.version, configDigest: result.configDigest };
+      if (result.classification === 'BUSINESS_REJECTION') return { ...facts, state: 'INVALID' };
+      if (result.classification !== 'COMPLETED') return { ...facts, state: 'FAILED' };
+      if (!result.effects.length) return { ...facts, state: 'EXCLUDED' };
+      if (before.length === target.tags.length) return { ...facts, state: 'UNCHANGED' };
+      return { ...facts, state: 'CHANGE', operation: { capability: 'annotations.addTag', version: '1', tag: params.tag } };
+    },
+  };
+  const report = await previewEffects(input);
+  assert.deepEqual(report.counts, { CHANGE: 6, UNCHANGED: 2, EXCLUDED: 16, INVALID: 0, FAILED: 0, UNPROCESSED: 0 });
+  assert.deepEqual(report.rows.filter(row => row.state === 'CHANGE').map(row => row.id),
+    ['annotation-3', 'annotation-4', 'annotation-5', 'annotation-6', 'annotation-7', 'annotation-8']);
+  assert.equal(report.confirmable, true);
+  assert.ok(report.rows.every(row => row.configDigest === report.rows[0].configDigest));
+  assert.deepEqual(annotations, original);
+  const hypothetical = await previewEffects({ ...input, kind: 'HYPOTHETICAL_IMPORT' });
+  assert.deepEqual(hypothetical.counts, report.counts);
+  assert.equal(hypothetical.confirmable, false);
 });
