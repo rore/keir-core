@@ -3,6 +3,8 @@ package dev.keir.examples;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import static dev.keir.examples.ScenarioData.*;
@@ -11,9 +13,34 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named = "KEIR_SCENARIO_PYTHON", matches = ".+")
 class ScenarioHostTest {
-    private final Path root = Files.isRegularFile(Path.of("scripts/check-keir-contracts.py"))
+    private static final Path root = Files.isRegularFile(Path.of("scripts/check-keir-contracts.py"))
             ? Path.of("").toAbsolutePath() : Path.of("../..").toAbsolutePath().normalize();
-    private final ScenarioHost host = new ScenarioHost(root, System.getenv("KEIR_SCENARIO_PYTHON"));
+    private static final String python = System.getenv("KEIR_SCENARIO_PYTHON");
+    private static TestScenarioSchemaChecker checker;
+    private final ScenarioHost host = hostFor(2);
+
+    @BeforeAll static void startChecker() throws Exception {
+        checker = new TestScenarioSchemaChecker(root, python);
+    }
+
+    @AfterAll static void stopChecker() {
+        if (checker != null) checker.close();
+    }
+
+    private static ScenarioHost hostFor(int revision) {
+        return new ScenarioHost(root, root.resolve("conformance/keir-" + revision), checker::check);
+    }
+
+    @Test void defaultCliCheckerAcceptsValidAndRejectsInvalidBeforeDispatch() throws Exception {
+        var cli = new ScenarioHost(root, python);
+        byte[] normal = scenario("main/normal");
+        same(cli.verify("main", List.of(normal), null), host.verify("main", List.of(normal), null),
+                "The test checker changed the verified result");
+        byte[] invalid = replace(normal, "\"fixture\": \"normal\"", "\"fixture\": \"normal\", \"program\": \"main\"");
+        assertEquals("Scenario structure rejected by shared schema", assertThrows(IllegalArgumentException.class,
+                () -> cli.verify("main", List.of(invalid), null)).getMessage());
+        assertEquals(0, cli.dispatchCount);
+    }
 
     @Test void numericScenariosUseRealConsumersAndRejectRelabeledOldScenarios() throws Exception {
         for (String group:List.of("stock","quote")) {
@@ -52,7 +79,7 @@ class ScenarioHostTest {
     }
 
     @Test void currentCorpusUsesBothEventReportsAndDecisionConsumers() throws Exception {
-        var current = new ScenarioHost(root, System.getenv("KEIR_SCENARIO_PYTHON"), root.resolve("conformance/keir-3"));
+        var current = hostFor(3);
         int events = 0, decisions = 0;
         for (String group : ScenarioHost.GROUPS) events += current.verifyGroup(group).size();
         for (String group : ScenarioHost.GUARD_GROUPS) {
@@ -99,7 +126,7 @@ class ScenarioHostTest {
     }
 
     @Test void currentScenarioHostRetainsOriginalProducerAndRejectsUnknownProducer() throws Exception {
-        var current = new ScenarioHost(root, System.getenv("KEIR_SCENARIO_PYTHON"), root.resolve("conformance/keir-3"));
+        var current = hostFor(3);
         for (String group : List.of("main", "guard-input")) {
             var selected = current.selection(group);
             String original = group.equals("main") ? "event.json" : "decision.json";
@@ -120,7 +147,7 @@ class ScenarioHostTest {
     }
 
     @Test void rejectsScenarioRevisionOutsideTheTrustedCorpusBeforeDispatch() throws Exception {
-        var current = new ScenarioHost(root, System.getenv("KEIR_SCENARIO_PYTHON"), root.resolve("conformance/keir-3"));
+        var current = hostFor(3);
         for (var selected : List.of(host, current)) {
             var document = object(EffectJson.parseScenario(Files.readAllBytes(selected.corpus().resolve("scenarios/main/normal.json"))));
             document.put("format", selected == host ? "keir-scenario/3" : "keir-scenario/2");

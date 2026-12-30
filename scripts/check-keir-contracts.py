@@ -246,6 +246,14 @@ def decision_mutants(samples, fixtures):
     return mutants
 
 
+def document_report(validator, load):
+    try:
+        errors = diagnostics(validator, load())
+    except (OSError, ValueError, RecursionError):
+        errors = [{"code": "DOCUMENT_INVALID", "path": "", "message": "Provide one bounded decoded JSON document."}]
+    return {"valid": not errors, "diagnostics": errors}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--revision", type=int, choices=REVISIONS,
@@ -265,12 +273,9 @@ def main():
             return 1
         return 0
     validator = validators(args.revision or 1)[args.schema]
-    try:
-        errors = diagnostics(validator, read_document(args.document))
-    except (OSError, ValueError, RecursionError):
-        errors = [{"code": "DOCUMENT_INVALID", "path": "", "message": "Provide one bounded decoded JSON document."}]
-    print(json.dumps({"valid": not errors, "diagnostics": errors}))
-    return bool(errors)
+    report = document_report(validator, lambda: read_document(args.document))
+    print(json.dumps(report))
+    return not report["valid"]
 
 
 if __name__ == "__main__":
