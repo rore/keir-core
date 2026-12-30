@@ -94,7 +94,8 @@ test('installed packages match bounded private paper text using one unchanged ar
   assert.equal(reads, before);
 });
 
-test('the installed SDK previews exact annotation tag changes with an isolated compiled effect', async () => {
+test('the installed SDK previews exact annotation tag changes with an isolated compiled effect', async t => {
+  const outbound = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Preview cannot contact an external service'); });
   const hook = 'AnnotateSelection';
   const base = JSON.parse(model);
   base.params = 'TagSettings';
@@ -166,10 +167,14 @@ test('the installed SDK previews exact annotation tag changes with an isolated c
   assert.deepEqual(report.counts, { CHANGE: 6, UNCHANGED: 2, EXCLUDED: 16, INVALID: 0, FAILED: 0, UNPROCESSED: 0 });
   assert.deepEqual(report.rows.filter(row => row.state === 'CHANGE').map(row => row.id),
     ['annotation-3', 'annotation-4', 'annotation-5', 'annotation-6', 'annotation-7', 'annotation-8']);
+  assert.deepEqual(report.rows.slice(0, 8).map(({ before, after }) => [before, after]), [
+    [['evidence'], ['evidence']], [['evidence'], ['evidence']],
+    ...Array.from({ length: 6 }, () => [[], ['evidence']]),
+  ]);
   assert.equal(report.confirmable, true);
   assert.ok(report.rows.every(row => row.configDigest === report.rows[0].configDigest));
   assert.deepEqual(annotations, original);
-  const hypothetical = await previewEffects({ ...input, kind: 'HYPOTHETICAL_IMPORT' });
-  assert.deepEqual(hypothetical.counts, report.counts);
-  assert.equal(hypothetical.confirmable, false);
+  assert.equal(outbound.mock.callCount(), 0);
+  // This library adapter accepts selected saved annotations. Import behavior
+  // is unsupported until the host declares a separate import simulation.
 });

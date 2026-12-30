@@ -33,6 +33,20 @@ test('effect preview isolates copies, counts observed changes and fails closed o
   const deferred = await previewEffects({ ...input, async simulate() { return { state: 'CHANGE', before: [], after: [], operation: {} }; } });
   assert.equal(deferred.counts.FAILED, 3);
   assert.equal(deferred.confirmable, false);
+  for (const invalidRow of [
+    { state: 'CHANGE', before: [], after: ['x'], operation: undefined },
+    { state: 'UNCHANGED', before: [], after: ['x'] },
+  ]) assert.equal((await previewEffects({ ...input, simulate: () => invalidRow })).counts.FAILED, 3);
+  await assert.rejects(previewEffects({ ...input, authorize: () => false }), /Preview access/);
+  await assert.rejects(previewEffects({ ...input, assertCurrent: () => false }), /no longer current/);
+  const mutable = { records: records.slice(0, 2), total: 3, complete: true, sampled: false };
+  const changing = previewEffects({ ...input, snapshot: mutable, maxRecords: 2, simulate() { assert.fail('Inconsistent coverage'); } });
+  mutable.records.push(records[2]);
+  await assert.rejects(changing, /coverage/);
+  const replacement = { ...input.snapshot, records: structuredClone(records) };
+  const immutable = previewEffects({ ...input, snapshot: replacement });
+  replacement.records[0].id = 'rewritten';
+  assert.equal((await immutable).rows[0].id, 'change');
   const abort = new AbortController();
   const cancelled = await previewEffects({ ...input, signal: abort.signal, async simulate() { abort.abort(); } });
   assert.equal(cancelled.stopped, 'CANCELLED');

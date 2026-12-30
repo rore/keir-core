@@ -15,11 +15,14 @@ export async function previewEffects({ snapshot, kind, maxRecords, deadline, sig
       || !Number.isSafeInteger(deadline?.expiresAtMs) || typeof deadline.clock?.nowMs !== 'function')
     throw new TypeError('Invalid effect preview bounds.');
 
-  const { total, sampled, complete, records } = snapshot;
-  await authorize();
+  const { total, sampled, complete } = snapshot;
+  const records = structuredClone(snapshot.records);
+  async function checkAuthority() {
+    if (await authorize() === false) throw new Error('Preview access is unavailable.');
+  }
+  await checkAuthority();
   const targets = new Map();
-  for (const raw of records) {
-    const record = structuredClone(raw);
+  for (const record of records) {
     if (!validId(record?.id) || targets.has(record.id) && !isDeepStrictEqual(targets.get(record.id), record))
       throw new TypeError('Invalid or conflicting preview target.');
     targets.set(record.id, record);
@@ -37,7 +40,7 @@ export async function previewEffects({ snapshot, kind, maxRecords, deadline, sig
   let stopped;
   for (const [id, record] of targets) {
     if (rows.length % 16 === 0) await yieldToHost();
-    await authorize();
+    await checkAuthority();
     stopped ??= stop();
     if (stopped) {
       rows.push({ id, state: 'UNPROCESSED' });
@@ -46,16 +49,18 @@ export async function previewEffects({ snapshot, kind, maxRecords, deadline, sig
     let row;
     try { row = await simulate(record, { kind, deadline, signal }); }
     catch { row = { state: 'FAILED' }; }
-    await authorize();
+    await checkAuthority();
     stopped ??= stop();
     if (stopped) rows.push({ id, state: 'UNPROCESSED' });
-    else if (!row || !states.includes(row.state) || row.state === 'CHANGE'
-        && (!Object.hasOwn(row, 'before') || !Object.hasOwn(row, 'after') || !Object.hasOwn(row, 'operation')
-          || isDeepStrictEqual(row.before, row.after))) rows.push({ id, state: 'FAILED' });
+    else if (!row || !states.includes(row.state)
+        || row.state === 'CHANGE' && (row.before === undefined || row.after === undefined || row.operation == null
+          || isDeepStrictEqual(row.before, row.after))
+        || row.state === 'UNCHANGED' && (row.before === undefined || row.after === undefined || !isDeepStrictEqual(row.before, row.after)))
+      rows.push({ id, state: 'FAILED' });
     else rows.push({ ...structuredClone(row), id });
   }
-  await assertCurrent();
-  await authorize();
+  if (await assertCurrent() === false) throw new Error('Preview snapshot is no longer current.');
+  await checkAuthority();
   stopped ??= stop();
   const counts = Object.fromEntries(states.map(state => [state, 0]));
   counts.UNPROCESSED = total - rows.length;
