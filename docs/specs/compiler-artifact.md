@@ -11,6 +11,7 @@ Compiler identity, document formats and package versions are independent. Core 0
 
 | Source | DCM | Artifact | Scenario | Descriptor recipe | Use |
 | --- | --- | --- | --- | --- | --- |
+| [`keir/5`](../../schemas/source-5/source.schema.json) | [`keir-dcm/6`](../../schemas/dcm-6/dcm.schema.json) | [`keir-artifact/6`](../../schemas/artifact-6/artifact.schema.json) | [`keir-scenario/6`](../../schemas/scenario-6/scenario.schema.json) | `keir-record-descriptors/3` | [Bounded text matching](review-text.md) |
 | [`keir/4`](../../schemas/source-4/source.schema.json) | [`keir-dcm/5`](../../schemas/dcm-5/dcm.schema.json) | [`keir-artifact/5`](../../schemas/artifact-5/artifact.schema.json) | [`keir-scenario/5`](../../schemas/scenario-5/scenario.schema.json) | `keir-record-descriptors/3` | [Configured settings](configured-settings.md) |
 | [`keir/3`](../../schemas/source-3/source.schema.json) | [`keir-dcm/4`](../../schemas/dcm-4/dcm.schema.json) | [`keir-artifact/4`](../../schemas/artifact-4/artifact.schema.json) | [`keir-scenario/4`](../../schemas/scenario-4/scenario.schema.json) | `keir-record-descriptors/3` | New work, with exact numbers |
 | [`keir/2`](../../schemas/source-2/source.schema.json) | [`keir-dcm/3`](../../schemas/dcm-3/dcm.schema.json) | [`keir-artifact/4`](../../schemas/artifact-4/artifact.schema.json) | [`keir-scenario/4`](../../schemas/scenario-4/scenario.schema.json) | `keir-record-descriptors/2` | Hosts that keep a `/3` model. No numeric types or size |
@@ -21,6 +22,7 @@ The current runtimes run these pairs and approved artifacts from earlier compile
 
 | Artifact | Bound model | Producer | Descriptor recipe |
 | --- | --- | --- | --- |
+| `keir-artifact/6` | `keir-dcm/6` | `keir-compiler-java/0.8.0` | `keir-record-descriptors/3` |
 | `keir-artifact/5` | `keir-dcm/5` | `keir-compiler-java/0.7.0` | `keir-record-descriptors/3` |
 | `keir-artifact/4` | `keir-dcm/4` without evaluation | `keir-compiler-java/0.5.0` | `keir-record-descriptors/3` |
 | `keir-artifact/4` | `keir-dcm/4` with evaluation | `keir-compiler-java/0.6.0` | `keir-record-descriptors/3` |
@@ -28,7 +30,7 @@ The current runtimes run these pairs and approved artifacts from earlier compile
 | `keir-artifact/3` | `keir-dcm/3` | `keir-compiler-java/0.3.0`, `0.3.1` or `0.4.0` | `keir-record-descriptors/2` |
 | `keir-artifact/2` | `keir-dcm/2` | `keir-compiler-java/0.2.0` | `keir-record-descriptors/2` |
 
-Every other combination is rejected, including mixed rows and producers that aren't listed. A `/4` model declaring any evaluation entrypoint requires producer `0.6.0` on every artifact bound to it, including artifacts targeting non-evaluation siblings. DCM `/5` requires producer `0.7.0` for every hook. Retained models keep their exact producer tuples and bytes. Match full identities, never semver ordering. Producers `0.4.0`, `0.5.0`, `0.6.0` and `0.7.0` allow values from conditional calls. Models `/4` and `/5` allow numeric business values.
+Every other combination is rejected, including mixed rows and producers that aren't listed. A `/4` model declaring any evaluation entrypoint requires producer `0.6.0` on every artifact bound to it, including artifacts targeting non-evaluation siblings. DCM `/5` requires producer `0.7.0` and `/6` requires `0.8.0` for every hook. Retained models keep their exact producer tuples and bytes. Match full identities, never semver ordering. Producers `0.4.0` through `0.8.0` listed above allow values from conditional calls. Models `/4`, `/5` and `/6` allow numeric business values.
 
 Upgrading the runtime doesn't recompile, approve or deactivate anything. An existing artifact keeps its exact model, bytes and approval. New or edited source compiles to new bytes that need their own approval. Relabeling old bytes grants nothing.
 

@@ -5,6 +5,7 @@ import { modelFor } from './model.js';
 
 export { ENVIRONMENT };
 export { normalizeInteger, normalizeDecimal } from './numeric.js';
+export { validTextMatchSettings } from './review-text.js';
 export { bindModel } from './model.js';
 const handles = new WeakMap();
 const diagnostic = (code, path) => Object.freeze({ code, path, message: 'The selected artifact or host configuration is invalid.' });

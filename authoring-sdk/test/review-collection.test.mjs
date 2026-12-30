@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkCollectionExample, checkCollectionRows, evaluateReviewCollection, projectReviewCollection, validCollection } from '../review-collection.mjs';
+import { checkCollectionExample, checkCollectionRows, evaluateReviewCollection, projectReviewCollection, validCollection,
+  validCollectionOutputs } from '../review-collection.mjs';
 import { compareReviewCollections } from '../review-comparison.mjs';
 
 const sections = [{ id: 'results', label: 'Results' }];
@@ -82,6 +83,49 @@ test('fixed sections use rank then actual time with missing values last, and rej
   assert.equal(validCollection({ ...collection, order: Array(1) }, declarations, sections), false);
   assert.equal(validCollection({ ...collection, limit: 21 }, declarations, sections), false);
   assert.throws(() => project([row('bad', 'unused', '2027-01-01')], collection), /Invalid collection key/);
+});
+
+test('checked sort keys come only from required typed outputs in proof and projection', () => {
+  const fields = { ...declarations, outputFields: { rank: 'priorityScore' } };
+  const collection = { groupBy: null, order: [sort('rank', 'desc'), sort('title')], limit: 1 };
+  const view = { entrypoint: 'Review', collection, sections, sectionField: 'section' };
+  const declaration = { fields, operation: 'review', visibleField: 'visible', reasonField: 'reason' };
+  const model = { format: 'keir-dcm/6', entrypoints: { Review: { output: 'Result', consumer: { kind: 'EVALUATION' } } },
+    types: { Result: { fields: { priorityScore: 'Integer' } } } };
+  assert.equal(validCollectionOutputs(view, declaration, model), true);
+  assert.equal(validCollectionOutputs(view, declaration, { ...model, format: 'keir-dcm/5' }), false);
+  for (const priorityScore of ['String', { type: 'Integer', optional: true }, undefined]) {
+    assert.equal(validCollectionOutputs(view, declaration, { ...model,
+      types: { Result: { fields: { priorityScore } } } }), false);
+  }
+  const source = [
+    { ...row('firstByTitle', 'unused', 0, 'A'), keys: { title: 'A' }, output: { priorityScore: '9' } },
+    { ...row('higherRank', 'unused', 0, 'Z'), keys: { title: 'Z' }, output: { priorityScore: '9223372036854775807' } },
+  ];
+  const input = { declarations: fields, collection, sections, complete: true };
+  assert.deepEqual(projectReviewCollection({ ...input, rows: source }).groups[0].shown, ['higherRank']);
+  for (const invalid of [
+    { output: {} }, { output: { priorityScore: 1 } }, { output: { priorityScore: null } },
+    { output: { priorityScore: '9223372036854775808' } }, { output: { priorityScore: '-0' } },
+    { keys: { title: 'Z', rank: '9223372036854775807' } },
+  ]) {
+    const partial = projectReviewCollection({ ...input, rows: [source[0], { ...source[1], ...invalid }] });
+    assert.equal(partial.failed, 1);
+    assert.equal(partial.definitive, false);
+    assert.equal(partial.byId.get('higherRank'), 'FAILED');
+  }
+  const scenario = {
+    actions: source.map(({ id, keys }) => ({ id, operation: 'review', args: { collection: { keys } } })),
+    collectionExpected: { groups: [{ id: 'results', matched: 2, shown: ['higherRank'] }], hidden: 0, belowCutoff: 1 },
+  };
+  const observed = source.map(({ id: step, output }) => ({ step, state: 'KNOWN',
+    facts: { ...output, visible: true, section: 'results', reason: 'Matched' } }));
+  assert.equal(checkCollectionRows(view, declaration, scenario, observed), 'PASS');
+  assert.equal(checkCollectionRows(view, declaration, scenario, [observed[0], {
+    ...observed[1], facts: { ...observed[1].facts, priorityScore: '-1' },
+  }]), 'FAIL');
+  scenario.actions[0].args.collection.keys.rank = 9;
+  assert.equal(checkCollectionRows(view, declaration, scenario, observed), 'INCONCLUSIVE');
 });
 
 test('collection comparison distinguishes cutoff displacement from relative reorder', () => {

@@ -7,8 +7,8 @@ import { AuthoringError } from './authoring-provider.mjs';
 import { authoringTranscript, withCorrectionExplanation } from './authoring-transcript.mjs';
 import { miniAppAuthoringHandler, readAuthoringCatalog, resolvePublishedDefinition } from './mini-app-authoring.mjs';
 import { validateScopedOperations } from './mini-app-preparation.mjs';
-import { CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN, isCollectionPreparationPin, isSharedPreparationPin, declaresEvaluation, declaresSettings, isCurrentPreparation,
-  isSettingsPreparationPin, loadPreparationPacket, readPackagedPreparationPacket, supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
+import { CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN, isCollectionPreparationPin, isSharedPreparationPin, declaresEvaluation, declaresReviewText, declaresSettings, isCurrentPreparation,
+  isSettingsPreparationPin, loadPreparationPacket, readPackagedPreparationPacket, supportsEvaluation, supportsReviewText, supportsSettings } from './preparation-packet.mjs';
 import { checkReceipt, linkWitness, observe, readBundle, savedReceipt, validInvocations, verifyProposal, witnessesLink } from './verification.mjs';
 import { fixedHost } from './fixed-host.mjs';
 import { checkCollectionRows } from './review-collection.mjs';
@@ -50,9 +50,11 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
   const catalog = () => JSON.parse(readAuthoringCatalog(host, scope));
   async function guideFor(entries, current = false, collection = false) {
     const settings = entries.some(declaresSettings), evaluation = entries.some(declaresEvaluation);
-    const guide = packet ?? await packagedPacket({ settings, evaluation, current, shared: current,
-      collection: current && settings && evaluation ? 'v11' : collection });
-    if ((current && !isCurrentPreparation(guide)) || (evaluation && !supportsEvaluation(guide)) || (settings && !supportsSettings(guide)))
+    const reviewText = entries.some(declaresReviewText);
+    const guide = packet ?? await packagedPacket({ settings, evaluation, current, shared: current || reviewText,
+      collection: reviewText ? 'v12' : current && settings && evaluation ? 'v11' : collection });
+    if ((current && !isCurrentPreparation(guide)) || (evaluation && !supportsEvaluation(guide))
+        || (settings && !supportsSettings(guide)) || (reviewText && !supportsReviewText(guide)))
       throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
     return guide;
   }

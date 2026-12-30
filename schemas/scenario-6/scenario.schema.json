@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:keir:schema:scenario:6",
+  "title": "Keir bounded text scenario structure",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "id", "given", "stubs", "expect"],
+  "properties": {
+    "format": {"const": "keir-scenario/6"},
+    "id": {"$ref": "urn:keir:schema:scenario:5#/properties/id"},
+    "given": {"$ref": "urn:keir:schema:scenario:5#/properties/given"},
+    "stubs": {"$ref": "urn:keir:schema:scenario:5#/properties/stubs"},
+    "expect": {"$ref": "urn:keir:schema:scenario:5#/properties/expect"}
+  }
+}

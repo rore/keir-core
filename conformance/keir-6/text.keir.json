@@ -1,0 +1,11 @@
+{
+  "language": "keir/5",
+  "domain": {"id": "example.text-review", "version": "1", "fingerprint": "sha256:a7fded853e9040bcdb690147efda9ca49fc3e8ae73825e19ae00f0f6be7cdecb"},
+  "entrypoint": "Review",
+  "name": "bounded-text",
+  "params": {"type": "Settings", "defaults": {"terms": [], "mode": "WHOLE_WORD", "ignoreCase": false}},
+  "steps": [
+    {"id": "matched", "let": {"cel": "matchesAny(input.text, params.terms, params.mode, params.ignoreCase)"}}
+  ],
+  "return": {"record": {"match": {"cel": "matched"}, "literal": {"cel": "contains(input.text, input.needle)"}}}
+}

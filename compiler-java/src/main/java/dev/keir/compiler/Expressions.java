@@ -54,7 +54,7 @@ final class Expressions {
             .maxExpressionCodePointSize(512).maxParseRecursionDepth(512)
             .maxParseExpressionNodeCount(1024).build();
 
-    record Compiled(Map<String, Object> metadata, String type, int nodes) {}
+    record Compiled(Map<String, Object> metadata, String type, int nodes, int textCharge) {}
     private record Value(String type, List<String> literals) {
         Value(String type) { this(type, null); }
     }
@@ -95,6 +95,10 @@ final class Expressions {
                     Set.of("less","less_equals","greater","greater_equals").contains(operation) ? SimpleType.BOOL : decimal,
                     function.equals("-_") ? List.of(decimal) : List.of(decimal,decimal))));
         }
+        if (dcm.reviewText()) builder.addFunctionDeclarations(
+                declaration("contains", "keir_text_contains", SimpleType.BOOL, SimpleType.STRING, SimpleType.STRING),
+                declaration("matchesAny", "keir_text_matches_any", SimpleType.BOOL, SimpleType.STRING,
+                        ListType.create(SimpleType.STRING), SimpleType.STRING, SimpleType.BOOL));
         variables.forEach((name, type) -> builder.addVar(name, celType(type, dcm)));
         var compiler = builder.build();
         CheckedExpr checked;
@@ -113,7 +117,7 @@ final class Expressions {
         byte[] bytes = deterministic(checked);
         if (bytes.length > 16_384) fail("BUDGET_EXCEEDED", path);
         return new Compiled(Map.of("checked", Base64.getEncoder().encodeToString(bytes),
-                "variables", new TreeMap<>(variables), "resultType", type), type, walker.nodes);
+                "variables", new TreeMap<>(variables), "resultType", type), type, walker.nodes, walker.textCharge);
     }
 
     static String literal(Object value, String expected, Dcm dcm, String path) {
@@ -241,7 +245,7 @@ final class Expressions {
         private final Map<String, String> guardedResults;
         private final CheckedExpr checked;
         private final String path;
-        private int nodes;
+        private int nodes, textCharge;
 
         Walker(Dcm dcm, Map<String, String> variables, Map<String, String> guardedResults, CheckedExpr checked, String path) {
             this.dcm = dcm; this.variables = variables; this.guardedResults = guardedResults;
@@ -306,15 +310,35 @@ final class Expressions {
             String function = call.getFunction();
             boolean addition = function.equals("_+_");
             boolean constructor = function.equals("timestamp") || function.equals("duration");
-            int arity = dcm.numeric() && NUMERIC_ARITIES.containsKey(function) ? NUMERIC_ARITIES.get(function)
+            boolean textCall = dcm.reviewText() && (function.equals("contains") || function.equals("matchesAny"));
+            int arity = textCall && function.equals("matchesAny") ? 4
+                    : dcm.numeric() && NUMERIC_ARITIES.containsKey(function) ? NUMERIC_ARITIES.get(function)
                     : function.equals("!_") || constructor ? 1 : function.equals("_?_:_") ? 3 : 2;
             var reference = checked.getReferenceMapMap().get(expr.getId());
-            if ((!addition && !OVERLOADS.containsKey(function) && !(dcm.numeric() && NUMERIC_ARITIES.containsKey(function))) || call.hasTarget() || call.getArgsCount() != arity
+            if ((!textCall && !addition && !OVERLOADS.containsKey(function) && !(dcm.numeric() && NUMERIC_ARITIES.containsKey(function))) || call.hasTarget() || call.getArgsCount() != arity
                     || reference == null)
                 fail("CEL_POLICY_DENIED", path);
             var args = new ArrayList<Value>();
             for (int i = 0; i < arity; i++) args.add(visit(call.getArgs(i), depth + 1,
                     branchProofs(call, i, proofs), branchGuards(call, i, guards), false));
+            if (textCall) {
+                boolean contains = function.equals("contains");
+                if (!reference.getOverloadIdList().equals(List.of(contains ? "keir_text_contains" : "keir_text_matches_any"))
+                        || !args.get(0).type().equals("String")) fail("CEL_POLICY_DENIED", path);
+                if (contains) {
+                    if (!args.get(1).type().equals("String")) fail("TYPE_MISMATCH", path);
+                    textCharge += 2048;
+                } else {
+                    var terms = dcm.type(args.get(1).type());
+                    var mode = dcm.type(args.get(2).type());
+                    if (terms == null || !terms.list() || !"String".equals(terms.element())
+                            || mode == null || !mode.kind().equals("enum") || mode.values().size() != 2
+                            || !mode.values().containsAll(List.of("WHOLE_WORD", "SUBSTRING"))
+                            || !args.get(3).type().equals("Boolean")) fail("TYPE_MISMATCH", path);
+                    textCharge += (1 + terms.maxItems()) * 1024;
+                }
+                return new Value("Boolean");
+            }
             Operation numeric = dcm.numeric() ? numericCall(call,args) : null;
             if (numeric != null) {
                 if (!reference.getOverloadIdList().equals(List.of(numeric.overload))) fail("CEL_POLICY_DENIED",path);

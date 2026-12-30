@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { AuthoringError } from './authoring-provider.mjs';
 import { admitPublishedMiniApp, compileBatchInTurn, PreparationError } from './mini-app-preparation.mjs';
 import { digest, json } from './identity.mjs';
-import { COLLECTION_PACKET_PIN, CONFIGURED_REVIEW_PACKET_PIN, CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, declaresSettings, EVALUATION_PACKET_PIN, isCurrentPreparation,
+import { COLLECTION_PACKET_PIN, CONFIGURED_REVIEW_PACKET_PIN, CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, declaresReviewText, declaresSettings, EVALUATION_PACKET_PIN, isCurrentPreparation,
   isCollectionPreparationPin, isEvaluationPreparationPin, isSettingsPreparationPin, isSharedPreparationPin, preparationPinForView, SETTINGS_PACKET_PIN,
-  supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
-import { checkCollectionRows, validCollection } from './review-collection.mjs';
+  REVIEW_TEXT_PACKET_PIN, supportsEvaluation, supportsReviewText, supportsSettings } from './preparation-packet.mjs';
+import { checkCollectionRows, validCollection, validCollectionOutputs } from './review-collection.mjs';
 
 export function linkWitness({ from, to, example, declaration }, isolation) {
   const nested = declaration?.kind === 'causality' && declaration.during === from.hook && typeof from.step === 'string'
@@ -33,11 +33,13 @@ export function witnessesLink({ from, to, writeStep }, { actions }, invocations,
 export async function verifyProposal(packet, prepared, altered, { compiler, resolveDefinition, hostId, isolation, check, signal, run }) {
   const models = prepared.programs.map(({ model, entrypoint }) => JSON.parse(resolveDefinition(model, entrypoint).dcmBytes));
   const configured = models.some(declaresSettings);
+  const reviewText = models.some(declaresReviewText);
+  if (reviewText && !supportsReviewText(packet)) throw new PreparationError('REVIEW_UNAVAILABLE', '/programs');
   const collection = !!prepared.view?.collection;
   if (collection && (!isCollectionPreparationPin(packet.manifestDigest) || !isolation?.collection))
     throw new PreparationError('INVALID_EVALUATION_VIEW', '/view/collection');
   const shared = isSharedPreparationPin(packet.manifestDigest) || isCollectionPreparationPin(packet.manifestDigest);
-  if (shared && prepared.preparation !== preparationPinForView(packet, prepared.view, configured))
+  if (shared && prepared.preparation !== preparationPinForView(packet, prepared.view, configured, reviewText))
     throw new PreparationError('REVIEW_UNAVAILABLE', '/programs');
   if (configured && (!supportsSettings(packet) || !shared && prepared.preparation !== SETTINGS_PACKET_PIN))
     throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
@@ -102,6 +104,14 @@ export function readBundle({ programs, artifacts, preparation, params, view }, r
     throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/view');
   const bytes = Object.fromEntries(Object.entries(artifacts).map(([hook, value]) => [hook, Buffer.from(value)]));
   const bundle = admitPublishedMiniApp(programs, bytes, resolveDefinition, true, undefined, params);
+  const reviewText = Object.values(bundle.bindings).some(({ host }) => declaresReviewText(JSON.parse(host.dcmBytes)));
+  if (reviewText !== (preparation === REVIEW_TEXT_PACKET_PIN))
+    throw new PreparationError('REVIEW_UNAVAILABLE', '/programs');
+  if (view?.collection) {
+    const binding = bundle.bindings[view.entrypoint];
+    if (!validCollectionOutputs(view, declaration, binding && JSON.parse(binding.host.dcmBytes)))
+      throw new PreparationError('INVALID_EVALUATION_VIEW', '/view/collection');
+  }
   if (preparation === CONFIGURED_REVIEW_PACKET_PIN && bundle.configDigest === undefined)
     throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
   if (isSharedPreparationPin(preparation) || isCollectionPreparationPin(preparation)) return bundle;

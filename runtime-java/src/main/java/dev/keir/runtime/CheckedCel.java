@@ -82,6 +82,11 @@ final class CheckedCel {
                     .setStandardFunctions(standard).addFunctionBindings(checkedAdd);
             if (Artifact.numeric(dcm)) builder.addFileTypes(descriptor.getDependencies())
                     .addFunctionBindings(numericBindings(decimalDescriptor(descriptor)));
+            if (Artifact.reviewText(dcm)) builder.addFunctionBindings(
+                    CelFunctionBinding.from("keir_text_contains", String.class, String.class, ReviewText::contains),
+                    CelFunctionBinding.from("keir_text_matches_any",
+                            List.of(String.class, List.class, String.class, Boolean.class), args ->
+                                    ReviewText.matchesAny((String) args[0], (List<?>) args[1], (String) args[2], (Boolean) args[3])));
             this.runtime = builder.build();
         }
 
@@ -188,7 +193,7 @@ final class CheckedCel {
         Map<String,Object> dcm = model.dcm;
         try {
             Map<String,Prepared> prepared = new HashMap<>();
-            int totalNodes = 0;
+            int totalNodes = 0, textCharge = 0;
             for (var item : plan.contexts().entrySet()) {
                 Map<String,Object> context = item.getValue();
                 CheckedExpr checked = decode(CheckedExpr.parser(), CheckedExpr.getDescriptor(),
@@ -211,7 +216,8 @@ final class CheckedCel {
                 require(checked.getTypeMapMap().keySet().equals(gate.ids)
                         && checked.getReferenceMapMap().keySet().equals(gate.references), EXPRESSIONS);
                 totalNodes += gate.ids.size();
-                budget(totalNodes <= 512);
+                textCharge += gate.textCharge;
+                budget(totalNodes <= 512 && textCharge <= 34_816);
                 var program = model.runtime.createProgram(CelProtoAbstractSyntaxTree.fromCheckedExpr(checked).getAst());
                 prepared.put(item.getKey(), new Prepared(program,
                         Map.copyOf(guardedResults == null ? gate.usedVariables : variables), resultType,
@@ -392,6 +398,7 @@ final class CheckedCel {
         private final Map<String,Object> usedVariables = new HashMap<>();
         private final CheckedExpr checked;
         private final Set<Long> ids = new HashSet<>(), references = new HashSet<>();
+        private int textCharge;
 
         Gate(Map<String,Object> dcm, CheckedExpr checked, Map<String,Object> variables, Map<String,Object> guardedResults) {
             this.dcm = dcm; this.checked = checked; this.variables = variables; this.guardedResults = guardedResults;
@@ -446,21 +453,39 @@ final class CheckedCel {
                 String function = call.getFunction();
                 boolean addition = function.equals("_+_");
                 boolean constructor = function.equals("timestamp") || function.equals("duration");
-                int arity = Artifact.numeric(dcm) && NUMERIC_ARITIES.containsKey(function) ? NUMERIC_ARITIES.get(function)
+                boolean text = Artifact.reviewText(dcm) && (function.equals("contains") || function.equals("matchesAny"));
+                int arity = text && function.equals("matchesAny") ? 4
+                        : Artifact.numeric(dcm) && NUMERIC_ARITIES.containsKey(function) ? NUMERIC_ARITIES.get(function)
                         : constructor || function.equals("!_") ? 1 : function.equals("_?_:_") ? 3 : 2;
-                require((addition || OVERLOADS.containsKey(function) || Artifact.numeric(dcm) && NUMERIC_ARITIES.containsKey(function)) && !call.hasTarget()
+                require((text || addition || OVERLOADS.containsKey(function) || Artifact.numeric(dcm) && NUMERIC_ARITIES.containsKey(function)) && !call.hasTarget()
                         && call.getArgsCount() == arity, EXPRESSIONS);
                 List<Value> args = new ArrayList<>();
                 for (int i = 0; i < arity; i++) args.add(visit(call.getArgs(i), depth + 1,
                         branchProofs(call, i, proofs), branchGuards(call, i, guards), false));
                 boolean temporalAdd = addition && pair(args, "Timestamp", "Duration");
                 Operation numeric=Artifact.numeric(dcm) ? numericCall(call,args) : null;
-                String overload = numeric != null ? numeric.overload : addition ? (temporalAdd ? "add_timestamp_duration" : "add_string") : OVERLOADS.get(function);
+                String overload = text ? (function.equals("contains") ? "keir_text_contains" : "keir_text_matches_any")
+                        : numeric != null ? numeric.overload : addition ? (temporalAdd ? "add_timestamp_duration" : "add_string") : OVERLOADS.get(function);
                 var reference = checked.getReferenceMapMap().get(id);
                 require(reference != null && reference.getName().isEmpty() && !reference.hasValue()
                         && reference.getOverloadIdList().equals(List.of(overload)), EXPRESSIONS);
                 references.add(id);
-                if (numeric != null) value=new Value(numeric.type);
+                if (text) {
+                    require(args.get(0).type().equals("String"), EXPRESSIONS);
+                    if (function.equals("contains")) {
+                        require(args.get(1).type().equals("String"), EXPRESSIONS);
+                        textCharge += 2048;
+                    } else {
+                        var terms = Artifact.definition(dcm, args.get(1).type());
+                        var mode = Artifact.definition(dcm, args.get(2).type());
+                        require("list".equals(terms.get("kind")) && "String".equals(terms.get("element"))
+                                && "enum".equals(mode.get("kind")) && list(mode.get("values"), EXPRESSIONS).size() == 2
+                                && list(mode.get("values"), EXPRESSIONS).containsAll(List.of("WHOLE_WORD", "SUBSTRING"))
+                                && args.get(3).type().equals("Boolean"), EXPRESSIONS);
+                        textCharge += (1 + ((Number) terms.get("maxItems")).intValue()) * 1024;
+                    }
+                    value = new Value("Boolean");
+                } else if (numeric != null) value=new Value(numeric.type);
                 else if (constructor) {
                     Expr argument = call.getArgs(0);
                     require(argument.hasConstExpr() && argument.getConstExpr().hasStringValue(), EXPRESSIONS);

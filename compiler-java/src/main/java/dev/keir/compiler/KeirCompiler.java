@@ -13,6 +13,7 @@ public final class KeirCompiler {
     public static final String IDENTITY = "keir-compiler-java/0.5.0";
     private static final String EVALUATION_PRODUCER = "keir-compiler-java/0.6.0";
     private static final String CONFIGURED_PRODUCER = "keir-compiler-java/0.7.0";
+    private static final String TEXT_PRODUCER = "keir-compiler-java/0.8.0";
     private static final Map<String, String> PACKAGES = Map.of("celJava", "0.14.0", "celNode", "0.6.1",
             "protobufJava", "4.35.1", "protobufNode", "2.6.2");
     private static final Set<String> RESERVED = Set.of("input", "as", "break", "const", "continue", "else",
@@ -43,7 +44,7 @@ public final class KeirCompiler {
             Map<String, Object> source = sourceShape(parsedSource);
             Dcm dcm = Dcm.parse(parsedDcm);
             boolean configured = dcm.params() != null;
-            if (!(configured ? "keir/4" : dcm.numeric() ? "keir/3" : "keir/2").equals(source.get("language")))
+            if (!(dcm.reviewText() ? "keir/5" : configured ? "keir/4" : dcm.numeric() ? "keir/3" : "keir/2").equals(source.get("language")))
                 fail("PROFILE_UNSUPPORTED", "/source/language");
             if (StrictData.canonical(dcm.root()).length > StrictData.MAX_BYTES) fail("BUDGET_EXCEEDED", "/dcm");
             if (environment == null || !IDENTITY.equals(environment.compiler()) || !PACKAGES.equals(environment.packages()))
@@ -67,7 +68,7 @@ public final class KeirCompiler {
             var guardedResults = new TreeMap<String, String>();
             var expressions = new TreeMap<String, Object>();
             var steps = new ArrayList<Map<String, Object>>();
-            int[] nodes = {0};
+            int[] budgets = {0, 0};
             var sourceSteps = (List<?>) source.get("steps");
             for (int i = 0; i < sourceSteps.size(); i++) {
                 String path = "/source/steps/" + i;
@@ -84,7 +85,7 @@ public final class KeirCompiler {
                         if (!parameter.getValue().binding().equals("agent") || !supplied.containsKey(parameter.getKey())) continue;
                         String name = parameter.getKey(), argPath = pointer(path + "/args", name);
                         args.put(name, binding(supplied.get(name), parameter.getValue().type(), variables, guardedResults,
-                                dcm, expressions, nodes, argPath));
+                                 dcm, expressions, budgets, argPath));
                     }
                     var call = new TreeMap<String,Object>(Map.of("op", "CALL", "id", id, "capability", capability,
                             "version", definition.version(), "args", args, "resultType", definition.result()));
@@ -96,7 +97,7 @@ public final class KeirCompiler {
                             var fields = object(object(handler.getValue(), handlerPath).get("record"), handlerPath + "/record");
                             handlers.put(handler.getKey(), Map.of("type", entry.output(), "fields",
                                     lowerRecord(fields, dcm.record(entry.output()).fields(), variables, guardedResults, dcm,
-                                            expressions, nodes, handlerPath + "/record")));
+                                             expressions, budgets, handlerPath + "/record")));
                         }
                         call.put("onError", handlers);
                     }
@@ -104,7 +105,7 @@ public final class KeirCompiler {
                     variables.put(id, definition.result());
                     if (step.containsKey("when")) guardedResults.put(id, (String) step.get("when"));
                 } else {
-                    var value = binding(step.get("let"), null, variables, guardedResults, dcm, expressions, nodes, path + "/let");
+                     var value = binding(step.get("let"), null, variables, guardedResults, dcm, expressions, budgets, path + "/let");
                     String type = (String) value.get("type");
                     steps.add(Map.of("op", "BIND", "id", id, "value", value, "resultType", type));
                     variables.put(id, type);
@@ -112,12 +113,13 @@ public final class KeirCompiler {
             }
             var output = dcm.record(entry.output()).fields();
             var returned = object(object(source.get("return"), "/source/return").get("record"), "/source/return/record");
-            var fields = lowerRecord(returned, output, variables, guardedResults, dcm, expressions, nodes, "/source/return/record");
-            if (nodes[0] > 512) fail("BUDGET_EXCEEDED", "/source/steps");
+            var fields = lowerRecord(returned, output, variables, guardedResults, dcm, expressions, budgets, "/source/return/record");
+            if (budgets[0] > 512 || budgets[1] > 34_816) fail("BUDGET_EXCEEDED", "/source/steps");
             if (dcm.descriptors().getSerializedSize() > 65_536) fail("BUDGET_EXCEEDED", "/dcm/types");
             var artifact = new TreeMap<String, Object>();
-            artifact.put("format", configured ? "keir-artifact/5" : "keir-artifact/4");
-            artifact.put("compiler", configured ? CONFIGURED_PRODUCER : dcm.hasEvaluation() ? EVALUATION_PRODUCER : environment.compiler());
+            artifact.put("format", dcm.reviewText() ? "keir-artifact/6" : configured ? "keir-artifact/5" : "keir-artifact/4");
+            artifact.put("compiler", dcm.reviewText() ? TEXT_PRODUCER : configured ? CONFIGURED_PRODUCER
+                    : dcm.hasEvaluation() ? EVALUATION_PRODUCER : environment.compiler());
             if (configured) artifact.put("params", source.get("params"));
             artifact.put("environment", environment.packages());
             artifact.put("sourceDigest", StrictData.digest(source)); artifact.put("entrypoint", entryId);
@@ -134,7 +136,7 @@ public final class KeirCompiler {
     }
 
     private static Map<String, Object> binding(Object raw, String expected, Map<String, String> variables,
-            Map<String, String> guardedResults, Dcm dcm, Map<String, Object> expressions, int[] nodes, String path) {
+            Map<String, String> guardedResults, Dcm dcm, Map<String, Object> expressions, int[] budgets, String path) {
         var binding = object(raw, path);
         if (binding.containsKey("literal")) {
             Object value = binding.get("literal");
@@ -147,18 +149,19 @@ public final class KeirCompiler {
         if (dcm.numeric()) Expressions.numericTokens(parsed, (String)binding.get("cel"), path + "/cel");
         var compiled = Expressions.compile(parsed, expected, variables, guardedResults, dcm, path + "/cel");
         String id = "e" + expressions.size();
-        nodes[0] += compiled.nodes();
+        budgets[0] += compiled.nodes();
+        budgets[1] += compiled.textCharge();
         expressions.put(id, compiled.metadata());
         return Map.of("expr", id, "type", compiled.type());
     }
 
     private static Map<String,Object> lowerRecord(Map<String,Object> fields, Map<String,String> types,
             Map<String,String> variables, Map<String,String> guardedResults, Dcm dcm,
-            Map<String,Object> expressions, int[] nodes, String path) {
+             Map<String,Object> expressions, int[] budgets, String path) {
         var lowered = new TreeMap<String,Object>();
         for (var field : types.entrySet()) {
             if (fields.containsKey(field.getKey())) lowered.put(field.getKey(), binding(fields.get(field.getKey()),
-                    field.getValue(), variables, guardedResults, dcm, expressions, nodes, pointer(path, field.getKey())));
+                     field.getValue(), variables, guardedResults, dcm, expressions, budgets, pointer(path, field.getKey())));
         }
         return lowered;
     }
@@ -273,7 +276,7 @@ public final class KeirCompiler {
 
     private static Map<String, Object> sourceShape(Object parsed) {
         var source = object(parsed, "/source");
-        boolean configured = "keir/4".equals(source.get("language"));
+        boolean configured = "keir/4".equals(source.get("language")) || "keir/5".equals(source.get("language"));
         shape(source, configured ? Set.of("language", "domain", "entrypoint", "name", "steps", "return", "params")
                 : Set.of("language", "domain", "entrypoint", "name", "steps", "return"), "/source");
         if (!configured && !Set.of("keir/2", "keir/3").contains(source.get("language"))) fail("PROFILE_UNSUPPORTED", "/source/language");

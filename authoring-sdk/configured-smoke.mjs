@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createAuthoring, sqliteStore } from '@keir/authoring';
 import { digest, json } from '@keir/authoring/identity';
-import { SHARED_PACKET_PIN, SHARED_V8_PACKET_PIN } from '@keir/authoring/preparation-packet';
+import { CONFIGURED_REVIEW_PACKET_PIN, SHARED_PACKET_PIN, SHARED_V8_PACKET_PIN } from '@keir/authoring/preparation-packet';
 import { observe, readBundle } from '@keir/authoring/verification';
 import { bindModel, invokeProgram } from '@keir/runtime-node';
 import { prepareMiniApp } from '@keir/runtime-node/mini-app';
@@ -139,7 +139,7 @@ await command('activate');
 const selected = await authoring.selected();
 assert.deepEqual(selected.params, defaults);
 assert.deepEqual(await createAuthoring({ host: fixed, provider, store }).selected(), selected);
-assert.equal(state.active.source.preparation, SHARED_PACKET_PIN);
+assert.equal(state.active.source.preparation, CONFIGURED_REVIEW_PACKET_PIN);
 assert.equal(state.active.evidence.configDigest, selected.configDigest);
 
 const source = { ...state.active.source, artifacts: selected.artifacts };
@@ -152,6 +152,7 @@ const retainedSettings = readBundle({ ...source, preparation: 'sha256:d570d49e3f
 assert.equal(retainedSettings.bundleDigest, live.bundleDigest);
 assert.equal(retainedSettings.configDigest, live.configDigest);
 assert.deepEqual(readBundle({ ...source, preparation: SHARED_V8_PACKET_PIN }, host.resolveDefinition), live);
+assert.deepEqual(readBundle({ ...source, preparation: SHARED_PACKET_PIN }, host.resolveDefinition), live);
 assert.throws(() => readBundle({ ...source, params: undefined }, host.resolveDefinition), { code: 'SETTINGS_INVALID' });
 const options = { host, isolation, actor: session.actor, target: host.id };
 const [ordinary, someday] = source.cases;
@@ -270,7 +271,7 @@ if (process.argv[2]) {
     await run(upgraded, 'confirm', 'new-confirm');
     const successor = (await upgraded.read(session)).draft;
     assert.equal(successor.current, true);
-    assert.equal(successor.source.preparation, SHARED_PACKET_PIN);
+    assert.equal(successor.source.preparation, CONFIGURED_REVIEW_PACKET_PIN);
     await run(upgraded, 'approve', 'new-approve');
     assert.deepEqual(await upgraded.selected(), oldSelection);
     await run(upgraded, 'activate', 'new-activate');

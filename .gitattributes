@@ -54,3 +54,10 @@
 /docs/agents/keir-authoring-loop-v10.json -text
 /authoring/collection-packet.mjs -text
 /authoring/review-configured-v9.mjs -text
+/docs/agents/keir-authoring-loop-v11.json -text
+/authoring/review-configured-v11.mjs -text
+/conformance/keir-6/text-artifact.json -text
+/runtime-node/src/unicode-15.1.json -text
+/docs/agents/keir-authoring-loop-v12.json -text
+/docs/agents/keir-authoring-loop-v12.md -text
+/authoring/review-text-v12.mjs -text

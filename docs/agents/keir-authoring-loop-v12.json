@@ -1,0 +1,8 @@
+{
+  "edition": 12,
+  "protocol": "keir-authoring-preparation/1",
+  "retained": "sha256:2b088f66361ef6eb6b8ee5543b57cc14020e22f5801db916369333b5d14aad9a",
+  "profile": {"language":"keir/5","model":"keir-dcm/6","producer":"keir-compiler-java/0.8.0","bundle":"keir-mini-app/1"},
+  "instructions": {"bytes":1189,"sha256":"e00bd114c9fb96132a558355da4e87a3a6ef1fc868e10ae90d7ad824f9fda6fa"},
+  "review": {"bytes":2783,"sha256":"878eada032cc196afd6c74e1cc06ee946a10d6e5d59657b553577582e312e290"}
+}

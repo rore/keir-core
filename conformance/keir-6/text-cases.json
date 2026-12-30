@@ -1,0 +1,18 @@
+[
+  {"id":"accent","text":"CAFÉ","needle":"CAFÉ","terms":["café"],"mode":"WHOLE_WORD","ignoreCase":true,"literal":true,"match":true},
+  {"id":"case-sensitive","text":"CAFÉ","needle":"café","terms":["café"],"mode":"WHOLE_WORD","ignoreCase":false,"literal":false,"match":false},
+  {"id":"full-fold","text":"Straße","needle":"ss","terms":["STRASSE"],"mode":"WHOLE_WORD","ignoreCase":true,"literal":false,"match":true},
+  {"id":"default-fold","text":"İ","needle":"I","terms":["i"],"mode":"WHOLE_WORD","ignoreCase":true,"literal":false,"match":false},
+  {"id":"punctuation","text":"(proposal)—renewal","needle":"posal)—","terms":["proposal","renewal"],"mode":"WHOLE_WORD","ignoreCase":false,"literal":true,"match":true},
+  {"id":"whole-boundary","text":"proposals _proposal proposal2","needle":"proposal","terms":["proposal"],"mode":"WHOLE_WORD","ignoreCase":false,"literal":true,"match":false},
+  {"id":"substring","text":"proposals _proposal proposal2","needle":"proposal","terms":["proposal"],"mode":"SUBSTRING","ignoreCase":false,"literal":true,"match":true},
+  {"id":"hebrew-mark","text":"שָׁלוֹם!","needle":"ש","terms":["שָׁלוֹם","שָׁלוֹם"],"mode":"WHOLE_WORD","ignoreCase":false,"literal":true,"match":true},
+  {"id":"no-compatibility-fold","text":"Ⓐ","needle":"A","terms":["a"],"mode":"SUBSTRING","ignoreCase":true,"literal":false,"match":false},
+  {"id":"empty-text","text":"","needle":"a","terms":["a"],"mode":"WHOLE_WORD","ignoreCase":true,"literal":false,"match":false},
+  {"id":"empty-list","text":"a","needle":"a","terms":[],"mode":"WHOLE_WORD","ignoreCase":true,"literal":true,"match":false},
+  {"id":"bad-later-term","text":"a","needle":"a","terms":["a","　"],"mode":"SUBSTRING","ignoreCase":false,"error":"EXPRESSION_FAILED"},
+  {"id":"bad-whole-term","text":"a","needle":"a","terms":["__"],"mode":"WHOLE_WORD","ignoreCase":false,"error":"EXPRESSION_FAILED"},
+  {"id":"bad-empty-needle","text":"","needle":"","terms":[],"mode":"SUBSTRING","ignoreCase":false,"error":"EXPRESSION_FAILED"},
+  {"id":"byte-boundary","text":"é","repeat":128,"needle":"é","terms":["é"],"mode":"SUBSTRING","ignoreCase":false,"literal":true,"match":true},
+  {"id":"over-byte-boundary","text":"é","repeat":129,"needle":"é","terms":["é"],"mode":"SUBSTRING","ignoreCase":false,"error":"BUDGET_EXCEEDED"}
+]

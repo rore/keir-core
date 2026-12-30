@@ -1,6 +1,6 @@
 {
   "name": "@keir/authoring",
-  "version": "0.1.3-configured-review",
+  "version": "0.1.3-review-text",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",

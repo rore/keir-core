@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:keir:schema:artifact:6",
+  "title": "Keir bounded text artifact structure",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "compiler", "environment", "sourceDigest", "modelRef", "entrypoint", "expressions", "steps", "return", "params"],
+  "properties": {
+    "format": {"const": "keir-artifact/6"},
+    "compiler": {"const": "keir-compiler-java/0.8.0"},
+    "environment": {"$ref": "urn:keir:schema:artifact:5#/properties/environment"},
+    "sourceDigest": {"$ref": "urn:keir:schema:artifact:5#/properties/sourceDigest"},
+    "modelRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["domainId", "domainVersion", "format", "digest", "descriptorRecipe"],
+      "properties": {
+        "domainId": {"$ref": "urn:keir:schema:artifact:5#/properties/modelRef/properties/domainId"},
+        "domainVersion": {"$ref": "urn:keir:schema:artifact:5#/properties/modelRef/properties/domainVersion"},
+        "format": {"const": "keir-dcm/6"},
+        "digest": {"$ref": "urn:keir:schema:artifact:5#/properties/modelRef/properties/digest"},
+        "descriptorRecipe": {"$ref": "urn:keir:schema:artifact:5#/properties/modelRef/properties/descriptorRecipe"}
+      }
+    },
+    "entrypoint": {"$ref": "urn:keir:schema:artifact:5#/properties/entrypoint"},
+    "expressions": {"$ref": "urn:keir:schema:artifact:5#/properties/expressions"},
+    "steps": {"$ref": "urn:keir:schema:artifact:5#/properties/steps"},
+    "return": {"$ref": "urn:keir:schema:artifact:5#/properties/return"},
+    "params": {"$ref": "urn:keir:schema:artifact:5#/properties/params"}
+  }
+}

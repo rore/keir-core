@@ -7,12 +7,17 @@ const compare = (left, right) => left < right ? -1 : left > right ? 1 : 0;
 const text = value => typeof value === 'string' && value.length > 0 && value.isWellFormed();
 
 export function validCollectionFields(fields) {
-  return exact(fields, ['collation', 'groups', 'sort', 'maxPerGroup'])
+  const declared = ['collation', 'groups', 'sort', 'maxPerGroup'];
+  const hasOutputs = Object.hasOwn(fields ?? {}, 'outputFields');
+  return exact(fields, hasOutputs ? [...declared, 'outputFields'] : declared)
     && fields.collation === 'utf16-code-unit'
     && Array.isArray(fields.groups) && Array.from(fields.groups).every(text)
     && new Set(fields.groups).size === fields.groups.length
     && fields.sort !== null && typeof fields.sort === 'object' && !Array.isArray(fields.sort)
     && Object.entries(fields.sort).every(([field, type]) => text(field) && ['text', 'integer'].includes(type))
+    && (!hasOutputs || fields.outputFields !== null && typeof fields.outputFields === 'object' && !Array.isArray(fields.outputFields)
+      && Object.entries(fields.outputFields).every(([key, output]) => Object.hasOwn(fields.sort, key)
+        && fields.sort[key] === 'integer' && text(output)))
     && Number.isSafeInteger(fields.maxPerGroup) && fields.maxPerGroup > 0;
 }
 
@@ -33,6 +38,25 @@ export function validCollection(collection, declarations, sections) {
     && new Set(order.map(key => key.field)).size === order.length;
 }
 
+export function validCollectionOutputs(view, declaration, model) {
+  const { entrypoint, collection } = view;
+  const { outputFields = {} } = declaration.fields;
+  const output = model?.entrypoints?.[entrypoint]?.output;
+  const fields = model?.types?.[output]?.fields ?? {};
+  return collection.order.every(({ field }) => {
+    if (!Object.hasOwn(outputFields, field)) return true;
+    const name = outputFields[field];
+    return model?.format === 'keir-dcm/6' && model.entrypoints[entrypoint]?.consumer?.kind === 'EVALUATION'
+      && Object.hasOwn(fields, name) && (fields[name] === 'Integer' || fields[name]?.type === 'Integer' && fields[name].optional !== true);
+  });
+}
+
+function checkedInteger(value) {
+  if (typeof value !== 'string' || value.length > 20 || /^(?:0|-?[1-9][0-9]*)$/.exec(value)?.[0] !== value) return undefined;
+  const decoded = BigInt(value);
+  return BigInt.asIntN(64, decoded) === decoded ? decoded : undefined;
+}
+
 // The host authorizes and deduplicates one bounded snapshot before evaluation.
 // Only the display projection and the reviewed order/limit run here.
 export function projectReviewCollection({ rows, sections, collection, declarations, complete }) {
@@ -45,6 +69,8 @@ export function projectReviewCollection({ rows, sections, collection, declaratio
   if (groupBy === null) {
     for (const { id, label } of sections) groups.set(id, { id, label, rows: [] });
   }
+  const validKey = (field, value) => declarations.sort[field] === 'text'
+    ? typeof value === 'string' && value.isWellFormed() : Number.isSafeInteger(value);
   let hidden = 0, failed = 0, unprocessed = 0, matched = 0, displayed = 0;
   for (const row of rows) {
     if (!text(row.id) || byId.has(row.id)) throw new TypeError('Invalid or repeated review row ID.');
@@ -53,6 +79,29 @@ export function projectReviewCollection({ rows, sections, collection, declaratio
     if (row.state === 'FAILED') { failed++; continue; }
     if (row.state === 'UNPROCESSED') { unprocessed++; continue; }
     if (row.state !== 'SHOWN' || !text(row.reason)) throw new TypeError('Invalid review row.');
+    const keys = [];
+    let unavailable = false;
+    for (const { field } of order) {
+      if (Object.hasOwn(declarations.outputFields ?? {}, field)) {
+        const output = declarations.outputFields[field];
+        const value = Object.hasOwn(row.output ?? {}, output) ? checkedInteger(row.output[output]) : undefined;
+        if (Object.hasOwn(row.keys ?? {}, field) || value === undefined) {
+          unavailable = true;
+          break;
+        }
+        keys.push(value);
+      } else {
+        if (!row.keys || !Object.hasOwn(row.keys, field)) throw new TypeError('Missing collection key.');
+        const value = row.keys[field];
+        if (value !== null && !validKey(field, value)) throw new TypeError('Invalid collection key.');
+        keys.push(value);
+      }
+    }
+    if (unavailable) {
+      byId.set(row.id, 'FAILED');
+      failed++;
+      continue;
+    }
     const id = groupBy === null ? row.sectionId : row.group?.id;
     if (groupBy !== null) {
       if (row.sectionId !== sections[0].id || !text(id) || !text(row.group.label))
@@ -63,14 +112,6 @@ export function projectReviewCollection({ rows, sections, collection, declaratio
     const group = groups.get(id);
     if (!group) throw new TypeError('Unknown review section.');
     reasons.set(row.id, row.reason);
-    const keys = order.map(({ field }) => {
-      if (!row.keys || !Object.hasOwn(row.keys, field)) throw new TypeError('Missing collection key.');
-      const value = row.keys[field];
-      if (value !== null && !(declarations.sort[field] === 'text'
-        ? typeof value === 'string' && value.isWellFormed() : Number.isSafeInteger(value)))
-        throw new TypeError('Invalid collection key.');
-      return value;
-    });
     group.rows.push({ row, keys });
     matched++;
   }
@@ -161,17 +202,20 @@ export function collectionExampleFacts(view, declaration, actions, rows) {
     const visible = row.facts?.[visibleField];
     const sectionId = row.facts?.[view.sectionField];
     const reason = row.facts?.[reasonField];
+    const { group, keys } = args?.collection ?? {};
+    if (collection.order.some(({ field }) => Object.hasOwn(fields.outputFields ?? {}, field)
+        && Object.hasOwn(keys ?? {}, field))) return null;
     if (visible === false && sectionId === '' && reason === '') {
       projected.push({ id, state: 'HIDDEN' });
     } else if (visible === true && text(sectionId) && text(reason)) {
-      const { group, keys } = args?.collection ?? {};
-      projected.push({ id, state: 'SHOWN', sectionId, reason, group, keys });
+      projected.push({ id, state: 'SHOWN', sectionId, reason, group, keys, output: row.facts });
     } else return null;
   }
   try {
-    return collectionFacts(projectReviewCollection({
+    const result = projectReviewCollection({
       rows: projected, sections, collection, declarations: fields, complete: true,
-    }));
+    });
+    return result.definitive ? collectionFacts(result) : null;
   } catch {
     return null;
   }

@@ -4,8 +4,9 @@ import { isReflectMessage } from '@bufbuild/protobuf/reflect';
 import { BinaryReader } from '@bufbuild/protobuf/wire';
 import { CheckedExprSchema } from '@bufbuild/cel-spec/cel/expr/checked_pb.js';
 import { celEnv, celError, celFunc, objectType, listType, CelScalar, plan, isCelError, isCelList } from '@bufbuild/cel';
-import { Fault, fieldType, numericModel, numericType, pointer, requireThat as ok, validateValue } from './validation.js';
+import { Fault, fieldType, numericModel, numericType, pointer, requireThat as ok, textModel, validateValue } from './validation.js';
 import * as numeric from './numeric.js';
+import { contains, matchesAny } from './review-text.js';
 
 const pairs = {
   '_==_': ['equals', 2], '_!=_': ['not_equals', 2], '!_': ['logical_not', 1],
@@ -14,6 +15,7 @@ const pairs = {
   timestamp: ['string_to_timestamp', 1], duration: ['string_to_duration', 1],
 };
 const p = '/artifact/expressions';
+const textPairs = { contains: ['keir_text_contains', 2], matchesAny: ['keir_text_matches_any', 4] };
 const decimalName = 'keir.numeric.Decimal';
 const numericArity = { decimal: 1, toDecimal: 1, toInteger: 1, size: 1, '-_': 1, '_+_': 2, '_-_': 2, '_*_': 2, '_/_': 2,
   '_<_': 2, '_<=_': 2, '_>_': 2, '_>=_': 2, round: 3, multiplyRounded: 4, divideRounded: 4 };
@@ -160,9 +162,20 @@ export function prepareModelTypes(dcm, path = '/binding/dcm/types') {
 
 export function prepareExpressions(contexts, { dcm, types: { registry } }) {
   const prepared = new Map();
-  let totalNodes = 0;
+  let totalNodes = 0, textCharge = 0;
   const numbers = numericModel(dcm);
+  const text = textModel(dcm);
   const functions = [checkedAddition, ...(numbers ? numericFunctions(registry) : [])];
+  if (text) {
+    const S = CelScalar.STRING, B = CelScalar.BOOL;
+    functions.push(
+      celFunc('contains', [S, S], B, (value, needle) => {
+        try { return contains(value, needle); } catch (error) { throw celError(error); }
+      }),
+      celFunc('matchesAny', [S, listType(S), S, B], B, (value, terms, mode, ignoreCase) => {
+        try { return matchesAny(value, Array.from(terms), mode, ignoreCase); } catch (error) { throw celError(error); }
+      }));
+  }
   const scalar = type => type === 'Boolean' || type === 'String' || type === 'Timestamp' || numericType(dcm, type) || ['nominal', 'enum'].includes(dcm.types[type]?.kind);
   const list = type => dcm.types[type]?.kind === 'list';
   const literals = value => ({ type: 'String', literals: [value] });
@@ -245,8 +258,9 @@ export function prepareExpressions(contexts, { dcm, types: { registry } }) {
         } else inferred = { type: field };
       } else if (kind.case === 'callExpr') {
         const operation = value.function;
-        const pair = numbers && Object.hasOwn(numericArity, operation) ? [null, numericArity[operation]]
-          : Object.hasOwn(pairs, operation) ? pairs[operation] : undefined;
+        const textCall = text && Object.hasOwn(textPairs, operation) ? textPairs[operation] : undefined;
+        const pair = textCall ?? (numbers && Object.hasOwn(numericArity, operation) ? [null, numericArity[operation]]
+          : Object.hasOwn(pairs, operation) ? pairs[operation] : undefined);
         ok(pair && !value.target && value.args.length === pair[1], p);
         const first = visit(value.args[0], depth + 1, present, guards);
         const args = [first, ...value.args.slice(1).map((arg, index) => {
@@ -261,11 +275,24 @@ export function prepareExpressions(contexts, { dcm, types: { registry } }) {
         })];
         const timeAddition = operation === '_+_' && args[0].type === 'Timestamp' && args[1].type === 'Duration';
         const numericCall = numbers ? admitNumeric(operation, value.args, args) : undefined;
-        const overload = numericCall?.overload ?? (timeAddition ? 'add_timestamp_duration' : pairs[operation]?.[0]);
+        const overload = textCall?.[0] ?? numericCall?.overload ?? (timeAddition ? 'add_timestamp_duration' : pairs[operation]?.[0]);
         const ref = checked.referenceMap[node];
         ok(ref && ref.name === '' && ref.value === undefined && ref.overloadId.length === 1 && ref.overloadId[0] === overload, p);
         references.add(node);
-        if (numericCall) inferred = { type: numericCall.type };
+        if (textCall) {
+          ok(first.type === 'String', p);
+          if (operation === 'contains') {
+            ok(args[1].type === 'String', p);
+            textCharge += 2048;
+          } else {
+            const terms = dcm.types[args[1].type], mode = dcm.types[args[2].type];
+            ok(terms?.kind === 'list' && terms.element === 'String' && mode?.kind === 'enum' && mode.values.length === 2
+              && mode.values.includes('WHOLE_WORD') && mode.values.includes('SUBSTRING')
+              && args[3].type === 'Boolean', p);
+            textCharge += (1 + terms.maxItems) * 1024;
+          }
+          inferred = { type: 'Boolean' };
+        } else if (numericCall) inferred = { type: numericCall.type };
         else if (operation === '_+_') {
           ok(timeAddition || args.every(arg => arg.type === 'String'), p);
           inferred = { type: timeAddition ? 'Timestamp' : 'String' };
@@ -309,7 +336,7 @@ export function prepareExpressions(contexts, { dcm, types: { registry } }) {
     ok((scalar(context.resultType) || list(context.resultType)) && assignable(result, context.resultType), p);
     ok(Object.keys(checked.typeMap).length === ids.size && Object.keys(checked.typeMap).every(k => ids.has(k)), p);
     ok(Object.keys(checked.referenceMap).length === references.size && Object.keys(checked.referenceMap).every(k => references.has(k)), p);
-    totalNodes += ids.size; ok(totalNodes <= 512, p, 'BUDGET_EXCEEDED');
+    totalNodes += ids.size; ok(totalNodes <= 512 && textCharge <= 34816, p, 'BUDGET_EXCEEDED');
     const variables = Object.fromEntries(Object.entries(context.variables).map(([name, type]) => [name, engineType(type)]));
     const evaluate = plan(celEnv({ registry, variables, funcs: functions }), checked);
     prepared.set(id, { evaluate, variables: context.variables, resultType: context.resultType,

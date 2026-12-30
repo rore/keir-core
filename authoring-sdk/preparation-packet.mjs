@@ -14,16 +14,21 @@ export const SHARED_V8_PACKET_PIN = 'sha256:e1f6e73f179ddc4f98334a6479b6d7d22615
 export const SHARED_PACKET_PIN = 'sha256:ab35f8471058993f48457862100b2bc73130334f89a44cdf61ff96b2cde7f5b6';
 export const COLLECTION_PACKET_PIN = 'sha256:7e8e49383a931ece98e587e9b010620b102fd1494178fd5d3c06951049ea0cde';
 export const CONFIGURED_REVIEW_PACKET_PIN = 'sha256:2b088f66361ef6eb6b8ee5543b57cc14020e22f5801db916369333b5d14aad9a';
+export const REVIEW_TEXT_PACKET_PIN = 'sha256:974e714f3992a1e0141b1d79c42f4fbd87449c2f5a79bf937c6698012b99a464';
 export const isSharedPreparationPin = pin => pin === SHARED_V8_PACKET_PIN || pin === SHARED_PACKET_PIN;
-export const isCollectionPreparationPin = pin => pin === COLLECTION_PACKET_PIN || pin === CONFIGURED_REVIEW_PACKET_PIN;
-export const preparationPinForView = (packet, view, configured) => {
-  const pin = packet?.manifestDigest;
+export const isCollectionPreparationPin = pin =>
+  pin === COLLECTION_PACKET_PIN || pin === CONFIGURED_REVIEW_PACKET_PIN || pin === REVIEW_TEXT_PACKET_PIN;
+export const preparationPinForView = (packet, view, configured, reviewText = false) => {
+  const selected = packet?.manifestDigest;
+  if (selected === REVIEW_TEXT_PACKET_PIN && reviewText) return selected;
+  const pin = selected === REVIEW_TEXT_PACKET_PIN ? CONFIGURED_REVIEW_PACKET_PIN : selected;
   if (pin === CONFIGURED_REVIEW_PACKET_PIN && configured) return pin;
   return isCollectionPreparationPin(pin) ? (view?.collection ? COLLECTION_PACKET_PIN : SHARED_PACKET_PIN) : pin;
 };
 const profile = { language: 'keir/3', model: 'keir-dcm/4', producer: 'keir-compiler-java/0.5.0', bundle: 'keir-mini-app/1' };
 const evaluationProfile = { ...profile, producer: 'keir-compiler-java/0.6.0' };
 const settingsProfile = { language: 'keir/4', model: 'keir-dcm/5', producer: 'keir-compiler-java/0.7.0', bundle: 'keir-mini-app/1' };
+const textProfile = { language: 'keir/5', model: 'keir-dcm/6', producer: 'keir-compiler-java/0.8.0', bundle: 'keir-mini-app/1' };
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const matches = (bytes, pin) => bytes instanceof Uint8Array && bytes.length > 0 && bytes.length <= 65536
   && bytes.length === pin?.bytes && digest(bytes) === `sha256:${pin.sha256}`;
@@ -60,8 +65,10 @@ const settingsPackets = new WeakSet();
 const currentPackets = new WeakSet();
 export const declaresEvaluation = model => Object.values(model?.entrypoints ?? {}).some(hook => hook.consumer?.kind === 'EVALUATION');
 export const supportsEvaluation = packet => evaluationPackets.has(packet);
-export const declaresSettings = model => model?.format === 'keir-dcm/5';
+export const declaresReviewText = model => model?.format === 'keir-dcm/6';
+export const declaresSettings = model => model?.format === 'keir-dcm/5' || declaresReviewText(model);
 export const supportsSettings = packet => settingsPackets.has(packet);
+export const supportsReviewText = packet => packet?.manifestDigest === REVIEW_TEXT_PACKET_PIN && supportsSettings(packet);
 export const isCurrentPreparation = packet => currentPackets.has(packet);
 export const isEvaluationPreparationPin = pin =>
   pin === EVALUATION_PACKET_PIN || pin === EVALUATION_V6_PACKET_PIN || pin === CURRENT_EVALUATION_PACKET_PIN;
@@ -69,7 +76,9 @@ export const isSettingsPreparationPin = pin => pin === SETTINGS_V6_CHECKER_PIN |
 
 async function readPacket(pathFor, { evaluation = false, settings = false, current = false, shared = false, collection = false } = {}) {
   if (shared !== false && shared !== true && shared !== 'v8') return null;
-  if (collection !== false && collection !== true && !(collection === 'v11' && settings)) return null;
+  const text = collection === 'v12';
+  const configured = collection === 'v11' || text;
+  if (collection !== false && collection !== true && !(configured && settings)) return null;
   if (collection && (shared !== true || !(settings || evaluation))) return null;
   const read = async (key, entry) => {
     const limit = key === 'manifestBytes' || key.endsWith('Manifest') ? 4096 : 65536;
@@ -98,8 +107,10 @@ async function readPacket(pathFor, { evaluation = false, settings = false, curre
          sharedV9Review: 'authoring/review-configured-v9.mjs' }),
        ...(collection && { collectionManifest: 'docs/agents/keir-authoring-loop-v10.json',
           collectionTools: 'authoring/collection-packet.mjs' }),
-       ...(collection === 'v11' && { configuredV11Manifest: 'docs/agents/keir-authoring-loop-v11.json',
-         configuredV11Review: 'authoring/review-configured-v11.mjs' }) };
+       ...(configured && { configuredV11Manifest: 'docs/agents/keir-authoring-loop-v11.json',
+          configuredV11Review: 'authoring/review-configured-v11.mjs' }),
+       ...(text && { textManifest: 'docs/agents/keir-authoring-loop-v12.json',
+         textInstructions: 'docs/agents/keir-authoring-loop-v12.md', textReview: 'authoring/review-text-v12.mjs' }) };
     const bytes = await Promise.all(Object.entries(files).map(async ([key, entry]) => [key, await read(key, entry)]));
     return { ...Object.fromEntries(bytes), manifestDigest: PACKET_PIN };
   } catch { return null; }
@@ -136,11 +147,13 @@ export async function loadPreparationPacket({
   conversationInstructions, currentEvaluationManifest, currentEvaluationInstructions, currentEvaluationReview,
   evaluationV7Manifest, evaluationV7Instructions, evaluationV7Review,
   sharedManifest, sharedInstructions, sharedTools, sharedV9Manifest, sharedV9Review, collectionManifest, collectionTools,
-  configuredV11Manifest, configuredV11Review,
+  configuredV11Manifest, configuredV11Review, textManifest, textInstructions, textReview,
 }, { current = false, shared = false, collection = false } = {}) {
   try {
     if (shared !== false && shared !== true && shared !== 'v8') return null;
-    if (collection !== false && collection !== true && !(collection === 'v11' && settingsManifest !== undefined)) return null;
+    const text = collection === 'v12';
+    const v11 = collection === 'v11' || text;
+    if (collection !== false && collection !== true && !(v11 && settingsManifest !== undefined)) return null;
     if (collection && (shared !== true || evaluationManifest === undefined)) return null;
     if (shared) current = true;
     if (!(manifestBytes instanceof Uint8Array) || manifestBytes.length > 4096 || digest(manifestBytes) !== manifestDigest) return null;
@@ -166,7 +179,6 @@ export async function loadPreparationPacket({
       const manifest = JSON.parse(utf8.decode(sharedManifest));
       if (!matches(sharedInstructions, manifest.instructions) || !matches(sharedTools, manifest.tools)) return null;
       const v9 = shared === true;
-      const v11 = collection === 'v11';
       if (v9) {
         if (!(sharedV9Manifest instanceof Uint8Array) || sharedV9Manifest.length > 4096 || digest(sharedV9Manifest) !== SHARED_PACKET_PIN) return null;
         const successor = JSON.parse(utf8.decode(sharedV9Manifest));
@@ -179,16 +191,32 @@ export async function loadPreparationPacket({
         if (successor.edition !== 11 || successor.protocol !== manifest.protocol
             || successor.retained !== COLLECTION_PACKET_PIN || !matches(configuredV11Review, successor.review)) return null;
       }
-      const { sharedLoopTool, sharedLoopCandidate, reviewDependencies, configuredCopiesV9, configuredCopiesV11 } = await load(Buffer.concat([
-        ...modules, Buffer.from('\n'), sharedTools, ...(v9 ? [Buffer.from('\n'), sharedV9Review] : []),
-        ...(v11 ? [Buffer.from('\n'), configuredV11Review] : []),
-      ]));
+      if (text) {
+        if (!(textManifest instanceof Uint8Array) || textManifest.length > 4096 || digest(textManifest) !== REVIEW_TEXT_PACKET_PIN)
+          return null;
+        const successor = JSON.parse(utf8.decode(textManifest));
+        if (successor.edition !== 12 || successor.protocol !== manifest.protocol || successor.retained !== CONFIGURED_REVIEW_PACKET_PIN
+            || json(successor.profile) !== json(textProfile) || !matches(textInstructions, successor.instructions)
+            || !matches(textReview, successor.review)) return null;
+      }
+      const reviewModules = [...modules, Buffer.from('\n'), sharedTools, ...(v9 ? [Buffer.from('\n'), sharedV9Review] : []),
+        ...(v11 ? [Buffer.from('\n'), configuredV11Review] : [])];
+      const retainedReview = await load(Buffer.concat(reviewModules));
+      const { sharedLoopTool, sharedLoopCandidate, reviewDependencies, configuredCopiesV9, configuredCopiesV11 } = retainedReview;
+      const textReviewer = text ? await load(Buffer.concat([...reviewModules, Buffer.from('\n'), textReview])) : undefined;
+      const forText = (base, extended) => (programs, entries, ...rest) =>
+        (programs.some(program => entries.some(entry => declaresReviewText(entry) && entry.model.digest === program.model)) ? extended : base)
+          (programs, entries, ...rest);
+      const reviewProgramsFor = text
+        ? forText(guide.reviewPrograms, textReviewer.reviewEvaluationPrograms)
+        : guide.reviewPrograms;
+      const alteredFor = text ? forText(guide.alteredPrograms, textReviewer.alteredTextEvaluationV12) : guide.alteredPrograms;
       let sharedGuide = { ...guide, manifestDigest: v9 ? SHARED_PACKET_PIN : SHARED_V8_PACKET_PIN, reviewDependencies,
         instructions: `${utf8.decode(sharedInstructions)}\n\n${guide.instructions}`,
         prepareCandidateTool: sharedLoopTool(guide.prepareCandidateTool), readCandidate: sharedLoopCandidate(guide.readCandidate),
-        ...(v9 && supportsSettings(guide) && { alteredPrograms: (v11 ? configuredCopiesV11 : configuredCopiesV9)(guide.alteredPrograms) }),
+        ...(v9 && supportsSettings(guide) && { alteredPrograms: (v11 ? configuredCopiesV11 : configuredCopiesV9)(alteredFor) }),
         // Edition 8 describes only checked links. Earlier renderers inferred possible connections.
-        reviewPrograms: (programs, entries, semantics, ...rest) => guide.reviewPrograms(programs, entries, { ...semantics, relationships: [] }, ...rest),
+        reviewPrograms: (programs, entries, semantics, ...rest) => reviewProgramsFor(programs, entries, { ...semantics, relationships: [] }, ...rest),
       };
       if (collection) {
         if (!(collectionManifest instanceof Uint8Array) || collectionManifest.length > 4096
@@ -200,6 +228,28 @@ export async function loadPreparationPacket({
         sharedGuide = { ...sharedGuide, manifestDigest: v11 ? CONFIGURED_REVIEW_PACKET_PIN : COLLECTION_PACKET_PIN,
           prepareCandidateTool: collectionTool(sharedGuide.prepareCandidateTool, validCollectionFields),
           readCandidate: collectionCandidate(sharedGuide.readCandidate, validCollection) };
+      }
+      if (text) {
+        const { prepareCandidateTool, readCandidate, readHostSemantics } = sharedGuide;
+        const configuredEntries = entries => entries.map(entry => declaresReviewText(entry) ? { ...entry, format: settingsProfile.model } : entry);
+        sharedGuide = { ...sharedGuide, manifestDigest: REVIEW_TEXT_PACKET_PIN,
+          instructions: `${utf8.decode(textInstructions)}\n\n${sharedGuide.instructions}`,
+          prepareCandidateTool: (isolation, entries = [], ...rest) => prepareCandidateTool(isolation, configuredEntries(entries), ...rest),
+          readCandidate: (args, isolation, entries = []) => {
+            const result = readCandidate(args, isolation, configuredEntries(entries));
+            for (const program of result.candidate?.programs ?? []) {
+              if (entries.some(entry => declaresReviewText(entry) && entry.model.digest === program.model))
+                program.source = JSON.stringify({ ...JSON.parse(program.source), language: textProfile.language });
+            }
+            return result;
+          },
+          readHostSemantics: (document, entries) => {
+            const result = readHostSemantics(document, configuredEntries(entries));
+            return result.problem ? result : { ...result, entries: result.entries.map(entry =>
+              entries.some(original => declaresReviewText(original) && original.model.digest === entry.model.digest)
+                ? { ...entry, format: textProfile.model } : entry) };
+          },
+        };
       }
       Object.freeze(sharedGuide);
       currentPackets.add(sharedGuide);

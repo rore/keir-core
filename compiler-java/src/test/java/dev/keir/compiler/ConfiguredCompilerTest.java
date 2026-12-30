@@ -38,6 +38,33 @@ class ConfiguredCompilerTest {
         assertTrue(retained.succeeded(),retained.diagnostics().toString());
     }
 
+    @Test void emitsExactTextArtifactAndChargesAllBranches() throws Exception {
+        var directory = Path.of("..", "conformance", "keir-6");
+        byte[] dcm = Files.readAllBytes(directory.resolve("text-dcm.json"));
+        byte[] sourceBytes = Files.readAllBytes(directory.resolve("text.keir.json"));
+        var compiled = COMPILER.compile(sourceBytes, dcm, ENV);
+        assertTrue(compiled.succeeded(), compiled.diagnostics().toString());
+        assertArrayEquals(Files.readAllBytes(directory.resolve("text-artifact.json")), compiled.artifact());
+
+        var source = object(StrictData.parse(sourceBytes, "/source"));
+        String match = "matchesAny(input.text, params.terms, params.mode, params.ignoreCase)";
+        var originalSteps = source.get("steps");
+        source.put("steps", List.of(Map.of("id", "matched", Map.of("let", Map.of("cel", match.replace("params.mode", "input.needle"))))));
+        assertEquals("TYPE_MISMATCH", COMPILER.compile(StrictData.canonical(source), dcm, ENV).diagnostics().getFirst().code());
+        source.put("steps", originalSteps);
+        source.put("return", Map.of("record", Map.of("match", Map.of("cel", "matched"),
+                "literal", Map.of("cel", "false && " + match))));
+        assertTrue(COMPILER.compile(StrictData.canonical(source), dcm, ENV).succeeded());
+        source.put("return", Map.of("record", Map.of("match", Map.of("cel", "matched"),
+                "literal", Map.of("cel", "false && " + match + " && contains(input.text, input.needle)"))));
+        assertEquals("BUDGET_EXCEEDED", COMPILER.compile(StrictData.canonical(source), dcm, ENV)
+                .diagnostics().getFirst().code());
+
+        source.put("language", "keir/4");
+        assertEquals("PROFILE_UNSUPPORTED", COMPILER.compile(StrictData.canonical(source), dcm, ENV)
+                .diagnostics().getFirst().code());
+    }
+
     private static byte[] file(String name) throws Exception {
         return Files.readAllBytes(Path.of("..","conformance","keir-5","configured",name+".json"));
     }

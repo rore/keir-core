@@ -115,7 +115,7 @@ final class Dcm {
 
     static Dcm parse(Object value) {
         var root = object(value,"/dcm");
-        boolean configured = "keir-dcm/5".equals(root.get("format"));
+        boolean configured = "keir-dcm/5".equals(root.get("format")) || "keir-dcm/6".equals(root.get("format"));
         if (configured) shape(value,"/dcm","format","domain","types","capabilities","entrypoints","hostKey","params");
         else shape(value,"/dcm","format","domain","types","capabilities","entrypoints","hostKey");
         boolean numeric = configured || "keir-dcm/4".equals(root.get("format"));
@@ -290,6 +290,7 @@ final class Dcm {
     }
     String params() { return (String)root.get("params"); }
     boolean numeric() { return params() != null || "keir-dcm/4".equals(root.get("format")); }
+    boolean reviewText() { return "keir-dcm/6".equals(root.get("format")); }
     boolean numeric(String name) { return numeric() && ("Integer".equals(name) || "Decimal".equals(name)); }
     String descriptorRecipe() { return numeric() ? "keir-record-descriptors/3" : "keir-record-descriptors/2"; }
     Type record(String name) { Type t = types.get(name); return t != null && t.record() ? t : null; }

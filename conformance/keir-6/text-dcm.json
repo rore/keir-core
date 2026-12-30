@@ -1,0 +1,22 @@
+{
+  "format": "keir-dcm/6",
+  "domain": {"id": "example.text-review", "version": "1"},
+  "hostKey": {"source": "requestKey", "type": "example.Request"},
+  "params": "Settings",
+  "types": {
+    "ItemId": {"kind": "nominal", "base": "String"},
+    "Terms": {"kind": "list", "element": "String", "maxItems": 16},
+    "Mode": {"kind": "enum", "values": ["WHOLE_WORD", "SUBSTRING"]},
+    "Settings": {"kind": "record", "fields": {"terms": "Terms", "mode": "Mode", "ignoreCase": "Boolean"}},
+    "Input": {"kind": "record", "fields": {"text": "String", "needle": "String"}},
+    "Output": {"kind": "record", "fields": {"match": "Boolean", "literal": "Boolean"}}
+  },
+  "capabilities": {},
+  "entrypoints": {
+    "Review": {
+      "trigger": "REQUEST", "placement": "ON_READ", "input": "Input", "output": "Output", "effectGrant": 0,
+      "consumer": {"id": "example.review", "version": "1", "kind": "EVALUATION"},
+      "event": {"idType": "ItemId", "sourceType": "ItemId"}
+    }
+  }
+}

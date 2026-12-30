@@ -26,7 +26,7 @@ export function bindForAdmission(dcmBytes, model) {
 export function readFixedModel(bytes) {
   if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > 65536) throw new Error('Invalid model bytes');
   const model = codec.parseModelJson(Buffer.from(bytes));
-  if (!['keir-dcm/4', 'keir-dcm/5'].includes(model?.format)) throw new Error('Unsupported model format');
+  if (!['keir-dcm/4', 'keir-dcm/5', 'keir-dcm/6'].includes(model?.format)) throw new Error('Unsupported model format');
   const dcmBytes = codec.canonicalBytes(model);
   bindForAdmission(dcmBytes, model);
   return { model, dcmBytes };

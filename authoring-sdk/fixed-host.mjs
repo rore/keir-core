@@ -3,6 +3,7 @@ import { compilerForModel } from './compiler.mjs';
 import { digest, json, readFixedModel } from './identity.mjs';
 import { readAuthoringCatalog } from './mini-app-authoring.mjs';
 import { validateFixedIsolation } from './mini-app-preparation.mjs';
+import { declaresSettings } from './preparation-packet.mjs';
 
 function invalid(path) {
   return Object.assign(new AuthoringError('CONFIG_INVALID'), { path });
@@ -38,7 +39,7 @@ export function fixedHost(host) {
       hooks.set(hook, { definitionId, dcmBytes, pins: { hook, compiler, modelRef } });
     }
     return { model: modelRef, format, domain, types, entrypoints, capabilities,
-      ...(format === 'keir-dcm/5' && { params }) };
+       ...(declaresSettings(model) && { params }) };
   });
   entries.sort((a, b) => a.model.digest.localeCompare(b.model.digest, 'en'));
   const catalog = { snapshot: digest(json(entries)).slice(7), status: 'COMPLETE', entries };

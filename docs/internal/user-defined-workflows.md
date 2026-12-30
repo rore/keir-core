@@ -66,6 +66,10 @@ Edition 10 admits `view.collection` only for a host-declared evaluation entrypoi
 
 Define literal containment and bounded any-term matching. Specify case handling separately from word boundaries. Pin Unicode version, normalization, folding, punctuation rules and work limits before supporting the expressions. Update typing, admission, both runtimes, deterministic explanations and example checks together. Cover accented and decomposed text, Hebrew, punctuation, empty lists, duplicates, unsupported terms, expansion and byte boundaries.
 
+The [bounded text contract](../specs/review-text.md) defines the opt-in format, pinned Unicode behavior, both functions and their admission limits.
+
+`conformance/keir-6/` contains the source, exact compiler artifact and shared cases. To run the full pinned NFC checks in Java and Node, set `KEIR_UNICODE_NORMALIZATION_TEST` to `NormalizationTest.txt` from the Unicode 15.1.0 archive and run `ReviewTextTest` and `runtime-node/test/review-text.test.js`.
+
 Keep the 256-byte String ceiling. A 120-character title can exceed it. Use one declared bounded host read for long or private text, or show unavailable. Never truncate. Compare the portable matcher with that read on the paper fixture. Four terms and one simulated tag write must fit the call budget. Two matching terms cause one update.
 
 ## 5. Preview effects without changing records

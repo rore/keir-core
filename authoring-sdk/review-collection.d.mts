@@ -12,6 +12,7 @@ type Declarations = {
   collation: 'utf16-code-unit';
   groups: readonly string[];
   sort: Readonly<Record<string, 'text' | 'integer'>>;
+  outputFields?: Readonly<Record<string, string>>;
   maxPerGroup: number;
 };
 type Group = { id: string; label: string };
@@ -22,6 +23,7 @@ type Row = { id: string } & ({ state: Exclude<ReviewState, 'SHOWN'> } | {
   reason: string;
   group?: Group;
   keys?: Readonly<Record<string, string | number | null>>;
+  output?: Readonly<Record<string, unknown>>;
 });
 export type ReviewCollection = {
   groupBy: string | null;

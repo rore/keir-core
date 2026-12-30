@@ -17,6 +17,11 @@
     <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.12.2</version><scope>test</scope></dependency>
   </dependencies>
   <build>
+    <resources>
+      <resource><directory>${project.basedir}/../runtime-node/src</directory><targetPath>dev/keir/runtime</targetPath>
+        <includes><include>unicode-15.1.json</include><include>UNICODE-LICENSE.txt</include></includes>
+      </resource>
+    </resources>
     <testResources>
       <testResource><directory>${project.basedir}/../conformance/keir-2</directory><targetPath>keir-2</targetPath></testResource>
       <testResource><directory>${project.basedir}/../conformance/keir-3</directory><targetPath>keir-3</targetPath></testResource>

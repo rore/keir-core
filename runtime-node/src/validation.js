@@ -10,7 +10,8 @@ const idPattern = /^[A-Za-z][A-Za-z0-9.]{0,99}$/;
 const reserved = new Set(['true', 'false', 'null', 'in', 'as', 'break', 'const', 'continue', 'else', 'for', 'function', 'if', 'import', 'let', 'loop', 'package', 'namespace', 'return', 'var', 'void', 'while']);
 const builtinTypes = new Set(['Boolean', 'String', 'Timestamp', 'Duration', 'bool', 'bytes', 'double', 'dyn', 'int', 'list', 'map', 'null_type', 'string', 'type', 'uint', 'input']);
 const timestampPattern = /^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/;
-export const configuredModel = dcm => dcm.format === 'keir-dcm/5';
+export const textModel = dcm => dcm.format === 'keir-dcm/6';
+export const configuredModel = dcm => textModel(dcm) || dcm.format === 'keir-dcm/5';
 export const numericModel = dcm => dcm.format === 'keir-dcm/4' || configuredModel(dcm);
 export const numericType = (dcm, type) => numericModel(dcm) && (type === 'Integer' || type === 'Decimal');
 
@@ -222,7 +223,8 @@ export function validateValue(dcm, typeName, value, path, code, numbers) {
 }
 
 export function validateEnvelope(artifact, bound) {
-  const configured = artifact.format === 'keir-artifact/5';
+  const textProfile = artifact.format === 'keir-artifact/6';
+  const configured = textProfile || artifact.format === 'keir-artifact/5';
   shape(artifact, configured ? [...ARTIFACT_FIELDS, 'params'] : ARTIFACT_FIELDS, '/artifact');
   shape(artifact.environment, Object.keys(ENVIRONMENT), '/artifact/environment');
   shape(artifact.modelRef, ['domainId', 'domainVersion', 'format', 'digest', 'descriptorRecipe'], '/artifact/modelRef');
@@ -233,8 +235,8 @@ export function validateEnvelope(artifact, bound) {
   const legacy = artifact.format === 'keir-artifact/2';
   const modern = artifact.format === 'keir-artifact/4';
   const modernProducer = bound.model.hasEvaluation ? 'keir-compiler-java/0.6.0' : 'keir-compiler-java/0.5.0';
-  requireThat(configured ? artifact.compiler === 'keir-compiler-java/0.7.0' : modern ? artifact.compiler === modernProducer : legacy ? artifact.compiler === 'keir-compiler-java/0.2.0' : ['keir-compiler-java/0.3.0', 'keir-compiler-java/0.3.1', 'keir-compiler-java/0.4.0'].includes(artifact.compiler), '/artifact/compiler', 'PIN_MISMATCH');
-  requireThat(configured ? configuredModel(bound.dcm) : modern ? ['keir-dcm/3', 'keir-dcm/4'].includes(bound.dcm.format) : bound.dcm.format === (legacy ? 'keir-dcm/2' : 'keir-dcm/3'), '/artifact/modelRef', 'PIN_MISMATCH');
+  requireThat(configured ? artifact.compiler === (textProfile ? 'keir-compiler-java/0.8.0' : 'keir-compiler-java/0.7.0') : modern ? artifact.compiler === modernProducer : legacy ? artifact.compiler === 'keir-compiler-java/0.2.0' : ['keir-compiler-java/0.3.0', 'keir-compiler-java/0.3.1', 'keir-compiler-java/0.4.0'].includes(artifact.compiler), '/artifact/compiler', 'PIN_MISMATCH');
+  requireThat(configured ? bound.dcm.format === (textProfile ? 'keir-dcm/6' : 'keir-dcm/5') : modern ? ['keir-dcm/3', 'keir-dcm/4'].includes(bound.dcm.format) : bound.dcm.format === (legacy ? 'keir-dcm/2' : 'keir-dcm/3'), '/artifact/modelRef', 'PIN_MISMATCH');
   if (modern || configured) requireThat(artifact.modelRef.descriptorRecipe === bound.modelRef.descriptorRecipe, '/artifact/modelRef', 'PIN_MISMATCH');
   requireThat(canonicalBytes(artifact.modelRef).equals(canonicalBytes(bound.modelRef)), '/artifact/modelRef');
   requireThat(typeof artifact.sourceDigest === 'string' && /^sha256:[0-9a-f]{64}$/.test(artifact.sourceDigest), '/artifact/sourceDigest');
@@ -267,7 +269,7 @@ export function validatePlan(artifact, { dcm, model }) {
   const expressionNames = keys(artifact.expressions, '/artifact/expressions', LIMITS.totalAstNodes);
   const variables = Object.fromEntries([['input', entrypoint.input]]);
   if (configuredModel(dcm)) variables.params = dcm.params;
-  const guardedResultDataflow = ['keir-compiler-java/0.4.0', 'keir-compiler-java/0.5.0', 'keir-compiler-java/0.6.0', 'keir-compiler-java/0.7.0'].includes(artifact.compiler);
+  const guardedResultDataflow = ['keir-compiler-java/0.4.0', 'keir-compiler-java/0.5.0', 'keir-compiler-java/0.6.0', 'keir-compiler-java/0.7.0', 'keir-compiler-java/0.8.0'].includes(artifact.compiler);
   const guardedResults = Object.create(null);
   const contexts = new Map();
   let nextExpression = 0, callCount = 0, writeCount = 0;

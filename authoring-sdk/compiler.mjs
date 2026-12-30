@@ -11,6 +11,7 @@ const IDENTITY = 'keir-compiler-java/0.5.0';
 const EVALUATION_PRODUCER = 'keir-compiler-java/0.6.0';
 const SETTINGS_PRODUCER = 'keir-compiler-java/0.7.0';
 export function compilerForModel(model) {
+  if (model.format === 'keir-dcm/6') return 'keir-compiler-java/0.8.0';
   if (model.format === 'keir-dcm/5') return SETTINGS_PRODUCER;
   const evaluates = model.format === 'keir-dcm/4'
     && Object.values(model.entrypoints).some(entry => entry.consumer.kind === 'EVALUATION');

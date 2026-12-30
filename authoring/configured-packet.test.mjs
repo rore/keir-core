@@ -7,7 +7,8 @@ import { evaluationCandidate, evaluationTool } from './evaluation-packet.mjs';
 import { prepareCandidateTool, readCandidate } from './prepare-candidate-v3.mjs';
 import { digest } from '../authoring-sdk/identity-bytes.mjs';
 import { COLLECTION_PACKET_PIN, CONFIGURED_REVIEW_PACKET_PIN, isSettingsPreparationPin, loadPreparationPacket,
-  preparationPinForView, readPreparationPacket, SETTINGS_PACKET_PIN, SHARED_PACKET_PIN, supportsSettings } from '../authoring-sdk/preparation-packet.mjs';
+  preparationPinForView, readPreparationPacket, REVIEW_TEXT_PACKET_PIN, SETTINGS_PACKET_PIN, SHARED_PACKET_PIN,
+  supportsReviewText, supportsSettings } from '../authoring-sdk/preparation-packet.mjs';
 
 test('configured authoring wire adds settings only for a published configured model', async () => {
   const digest = `sha256:${'a'.repeat(64)}`;
@@ -77,6 +78,18 @@ test('configured authoring wire adds settings only for a published configured mo
   assert.equal(successor.correctsOnly('/candidate/cases/0/collectionExpected', mixed, mixed), false);
   assert.equal(await loadPreparationPacket({ ...successorBytes, configuredV11Review: Buffer.from('changed') }, successorOptions), null);
   assert.equal((await loadPreparationPacket(successorBytes, options)).manifestDigest, COLLECTION_PACKET_PIN);
+  const textOptions = { ...options, collection: 'v12' };
+  const textBytes = await readPreparationPacket(root, textOptions);
+  const textGuide = await loadPreparationPacket(textBytes, textOptions);
+  assert.equal(textGuide.manifestDigest, REVIEW_TEXT_PACKET_PIN);
+  assert.ok(supportsReviewText(textGuide));
+  assert.equal(preparationPinForView(textGuide, view, true), CONFIGURED_REVIEW_PACKET_PIN);
+  assert.equal(preparationPinForView(textGuide, view, true, true), REVIEW_TEXT_PACKET_PIN);
+  assert.deepEqual(textGuide.readCandidate(input({ ...view, collection }), scoped, [model]), projected);
+  assert.equal(await loadPreparationPacket({ ...textBytes, textInstructions: Buffer.from('changed') }, textOptions), null);
+  const textModel = { ...model, format: 'keir-dcm/6' };
+  assert.ok(textGuide.prepareCandidateTool(scoped, [textModel]).parameters.properties.candidate.properties.programs.items.required.includes('params'));
+  assert.equal(JSON.parse(textGuide.readCandidate(input(view), scoped, [textModel]).candidate.programs[0].source).language, 'keir/5');
   assert.ok(retained.readCandidate(input({ ...view, collection }), scoped, [model]).problem);
   assert.ok(packet.readCandidate(input({ ...view, collection }), isolation, [model]).problem);
   for (const change of [{ groupBy: 'other' }, { limit: 11 }, { order: [...collection.order, ...collection.order] }]) {
@@ -90,6 +103,33 @@ test('configured authoring wire adds settings only for a published configured mo
   }
   wire.programs[0].params.type = 'Forged';
   assert.equal(parse({ candidate: wire }, isolation, [model]).problem.path, '/candidate/programs/0/params');
+});
+
+test('edition 12 describes the portable text tests and keeps independent output checks', async () => {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const options = { settings: true, shared: true, collection: 'v12' };
+  const packet = await loadPreparationPacket(await readPreparationPacket(root, options), options);
+  const fixture = name => readFile(new URL(`../conformance/keir-6/${name}`, import.meta.url), 'utf8');
+  const { hostKey, ...dcm } = JSON.parse(await fixture('text-dcm.json'));
+  const source = await fixture('text.keir.json');
+  const model = JSON.parse(source).domain.fingerprint;
+  const entries = [{ ...dcm, model: { digest: model } }];
+  const programs = [{ model, entrypoint: 'Review', source }];
+  const semantics = { events: { Review: { label: 'Review', failure: 'No result is available.' } }, operations: {}, relationships: [],
+    fields: Object.fromEntries(Object.entries({
+      text: 'text', needle: 'needle', 'params.terms': 'terms', 'params.mode': 'mode',
+      'params.ignoreCase': 'ignore case', literal: 'Literal match', match: 'Term match',
+    }).map(([key, label]) => [`Review.${key}`, {
+      label, ...(key === 'params.ignoreCase' && { values: { true: 'case is ignored', false: 'case matters' } }),
+    }])) };
+  const result = packet.reviewPrograms(programs, entries, semantics);
+  assert.ok(!result.problem, JSON.stringify(result.problem));
+  assert.deepEqual(result.rules[0].returns, [
+    { label: 'Literal match', value: 'yes when text contains needle (case-sensitive substring), otherwise no' },
+    { label: 'Term match', value: 'yes when text matches any term in terms using the match mode in mode, ignoring case when case is ignored, otherwise no' },
+  ]);
+  assert.ok(packet.alteredPrograms(programs, entries, semantics).some(({ what, program }) =>
+    what === 'Term match' && JSON.parse(program.source).return.record.match.cel === '!(matched)'));
 });
 
 test('the new checker proves both polarities of empty settings without erasing other coverage', async () => {

@@ -2,9 +2,9 @@ import { compareMiniApp, prepareMiniApp } from '@keir/runtime-node/mini-app';
 import Ajv from 'ajv';
 import { admissionModel, canonicalSourceDigest, digest, json } from './identity.mjs';
 import { isCompilerDiagnosticCode, sourceBindingRepair } from './compiler.mjs';
-import { CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, declaresSettings, EVALUATION_PACKET_PIN, isCollectionPreparationPin,
-  isCurrentPreparation, preparationPinForView, SETTINGS_PACKET_PIN, supportsEvaluation, supportsSettings } from './preparation-packet.mjs';
-import { checkCollectionRows, validCollection } from './review-collection.mjs';
+import { CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, declaresReviewText, declaresSettings, EVALUATION_PACKET_PIN, isCollectionPreparationPin,
+  isCurrentPreparation, preparationPinForView, SETTINGS_PACKET_PIN, supportsEvaluation, supportsReviewText, supportsSettings } from './preparation-packet.mjs';
+import { checkCollectionRows, validCollection, validCollectionOutputs } from './review-collection.mjs';
 
 export class PreparationError extends Error {
   constructor(code, path) {
@@ -121,6 +121,9 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
   });
   const models = definitions.map(definition => JSON.parse(definition.dcmBytes));
   const configured = models.some(declaresSettings), evaluation = models.some(declaresEvaluation);
+  const reviewText = models.some(declaresReviewText);
+  if (reviewText && !supportsReviewText(packet))
+    throw new PreparationError('REVIEW_UNAVAILABLE', '/programs');
   if (configured && !supportsSettings(packet))
     throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
   if (evaluation && !supportsEvaluation(packet))
@@ -164,7 +167,7 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
   }
   check(candidate);
   const evaluationPin = isCurrentPreparation(packet) ? CURRENT_EVALUATION_PACKET_PIN : EVALUATION_PACKET_PIN;
-  const preparation = packet?.reviewDependencies ? preparationPinForView(packet, candidate.view, configured)
+  const preparation = packet?.reviewDependencies ? preparationPinForView(packet, candidate.view, configured, reviewText)
     : configured ? SETTINGS_PACKET_PIN : evaluation ? evaluationPin : undefined;
   return { bundleDigest: bundle.bundleDigest, artifacts, cases, ...(preparation && { preparation }),
     ...(configured && { params: bundle.params, configDigest: bundle.configDigest }) };
@@ -173,7 +176,7 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
 function validateEvaluationCases(programs, cases, models, view, isolation) {
   const evaluated = programs.flatMap(({ entrypoint }, index) => {
     const model = models[index], hook = model.entrypoints[entrypoint];
-    return hook?.consumer?.kind === 'EVALUATION' ? [{ entrypoint, fields: model.types[hook.output].fields }] : [];
+    return hook?.consumer?.kind === 'EVALUATION' ? [{ entrypoint, fields: model.types[hook.output].fields, model }] : [];
   });
   const sections = new Set(view?.sections.map(({ id }) => id)), covered = new Set(), shown = new Set();
   if (evaluated.length) validateScopedOperations(cases, isolation, models);
@@ -184,7 +187,8 @@ function validateEvaluationCases(programs, cases, models, view, isolation) {
     if (view.collection) {
       const declaration = isolation.collection;
       const { visibleField, reasonField } = declaration;
-      if (evaluation.fields[visibleField] !== 'Boolean' || evaluation.fields[reasonField] !== 'String' || reasonField === view.sectionField)
+      if (evaluation.fields[visibleField] !== 'Boolean' || evaluation.fields[reasonField] !== 'String'
+          || reasonField === view.sectionField || !validCollectionOutputs(view, declaration, evaluation.model))
         throw new PreparationError('INVALID_EVALUATION_VIEW', '/view/collection');
       const examples = cases.map(scenario => ({ scenario,
         expectedRows: scenario.expected.map(({ step, facts }) => ({ step, state: 'KNOWN', facts })),
@@ -242,7 +246,7 @@ export function admitPublishedMiniApp(programs, artifacts, resolveDefinition, us
       useHostRegistry ? pins => resolveDefinition(pins.modelRef.digest, pins.hook) : undefined);
     if (artifact.sourceDigest !== canonicalSourceDigest(source))
       throw new PreparationError('ARTIFACT_MISMATCH', `/programs/${index}/source`);
-    configured ||= artifact.format === 'keir-artifact/5';
+    configured ||= artifact.format === 'keir-artifact/5' || artifact.format === 'keir-artifact/6';
     const artifactDigest = digest(bytes);
     bindings[entrypoint] = { artifact: bytes, host, hook: entrypoint };
     models[entrypoint] = boundModel;
