@@ -47,6 +47,19 @@ test('effect preview isolates copies, counts observed changes and fails closed o
   const immutable = previewEffects({ ...input, snapshot: replacement });
   replacement.records[0].id = 'rewritten';
   assert.equal((await immutable).rows[0].id, 'change');
+  const sharedTags = [];
+  const aliased = await previewEffects({ ...input, snapshot: { ...input.snapshot, total: 2,
+    records: [{ id: 'a', tags: sharedTags }, { id: 'b', tags: sharedTags }] } });
+  assert.equal(aliased.counts.CHANGE, 2);
+  class InheritedOperation {
+    state = 'CHANGE';
+    before = [];
+    after = ['x'];
+    get operation() { return { add: 'x' }; }
+  }
+  const inherited = await previewEffects({ ...input, simulate: () => new InheritedOperation() });
+  assert.equal(inherited.counts.FAILED, 3);
+  assert.equal(inherited.confirmable, false);
   const abort = new AbortController();
   const cancelled = await previewEffects({ ...input, signal: abort.signal, async simulate() { abort.abort(); } });
   assert.equal(cancelled.stopped, 'CANCELLED');
