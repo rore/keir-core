@@ -24,7 +24,7 @@ First [Phase 3](../../roadmap/features/authoring-sdk-host-boundary.md) increment
 - Compatibility → reuse installed Booking and configured lifecycle controls on affected SDK code; check historic packet asset equality.
 **Plan review:** Agent technical review: independent GO on `074387a`, reaffirmed after installed baseline `6f9489f`. Keep exact current Live or Draft source, independent expected rows, typed admission, existing coverage, pending-offer fence, and separate approval and activation. Capture bounded nested data before authorization and use the existing unchecked save and retry contract.
 **Approvals:** Not required at this risk level.
-**State:** Ready for review
+**State:** Ready to implement
 <!-- agent-workflow:end -->
 
 The settings command will refuse a pending offer, stale source or review snapshot, and no-op settings before saving. It changes only resolved settings and expected outcomes on the fixed case inputs. It inherits no approval, execution, or evidence. The authenticated draft request grants no approval or native authority.
@@ -48,3 +48,7 @@ Core `277c59b857144211b5c903148c85d533c2c3e05c` implements `revise-settings` thr
 The clean offline SDK install (`0.1.3-paper-settings`, SHA-256 `10b630ee4ee11625f632070cc20824a89f0e983387c551c5782ac0db326d0df5`) passed the installed paper journey and nine Booking/model-resolution checks (10 total, 20.1 seconds). Both Live and Draft sources worked. A mismatched source, stale command, pending offer, invalid type, incomplete or contradictory expectations, and missing cutoff coverage were refused without a write. Structurally valid old expectations produced an ineligible draft. The test interrupted the new revision after save, proved the original nested input survived caller mutation, refused a replay with changed payload, and resumed by checking the same saved revision. Fresh evidence carries the new configuration digest; executable bytes and bundle digest are exact. Live and its approval remain exact through draft approval. Only explicit activation changes the selected revision. Native comparison showed `Reviewed` entering and `Newer` falling below cutoff, with no paper changes or settings-time provider or compiler calls.
 
 The installed configured wording/settings and stock/store lifecycle smokes also passed. The installed command declaration passed strict TypeScript checking, including a rejected Proposal source. All 89 installed files match staging and the lock integrity; 62 retained assets are byte-identical. Redline is gray with zero boundary violations. Daymark is not repinned, and the existing manual-action recovery fixture is outside this increment. The exact revision and archive are submitted for independent result review.
+
+## Result review
+
+Independent review held `277c59b` on two findings. A configured revision left unchecked by a late host plan veto could bypass that veto through `check`; malformed command roots could run an `action` accessor before authorization. Keep the same scope: enforce the configured plan on initial save, before observation and at evidence commit, including recovery. Screen malformed command roots without reading their values. Add installed regressions and submit the correction for focused re-review.

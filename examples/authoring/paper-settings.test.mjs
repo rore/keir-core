@@ -49,6 +49,8 @@ const semantics = {
   },
 };
 let refusePlan = false;
+let refuseAfterObservation = false;
+let observations = 0;
 const host = {
   id: domain.id, models: [model], semantics,
   isolation: { initial: record({}), collection, operations: [{ id: collection.operation, entrypoints: [entrypoint],
@@ -60,6 +62,8 @@ const host = {
     if (refusePlan) throw new Error('Paper scope changed.');
   },
   async observeCase({ actions, caseDigest, manifestBytes, artifacts, params }) {
+    observations++;
+    if (refuseAfterObservation) refusePlan = true;
     const bundle = prepareMiniApp(manifestBytes, artifacts, { [entrypoint]: boundModel }, params);
     const rows = [], invocations = [];
     for (const { id, args } of actions) {
@@ -174,6 +178,19 @@ await refused(settingsCommand('missing-cutoff-witness', { ...edit(), expectation
     { id: 'theory', matched: 1, shown: ['Atlas'] }], hidden: 2, belowCutoff: 0 },
 }] }), { code: 'CASE_COVERAGE_UNAVAILABLE' });
 let getterCalls = 0;
+for (const root of [[], () => {}]) {
+  Object.defineProperties(root, {
+    action: { get() { getterCalls++; throw new Error('Unexpected root action access.'); } },
+    operationId: { value: 'invalid-root' },
+  });
+  await refused(root, { code: 'STALE_CONTEXT' }, { ...session, authorize: () => false });
+  await refused(root, { code: 'INVALID_COMMAND' });
+}
+const proxy = new Proxy({ operationId: 'proxy-root' }, {
+  ownKeys() { getterCalls++; throw new Error('Unexpected proxy access.'); },
+});
+await refused(proxy, { code: 'STALE_CONTEXT' }, { ...session, authorize: () => false });
+await refused(proxy, { code: 'INVALID_COMMAND' });
 const malformed = settingsCommand('accessor', { ...edit(), params: { get statuses() {
   getterCalls++;
   return params.statuses;
@@ -193,16 +210,14 @@ assert.equal(state.draft.evidence.passed, false);
 await refused(command('approve', 'refuse-wrong-approval'), { code: 'STALE_CONTEXT' });
 assert.deepEqual(store.read().active, active);
 
-// Interrupt between saving and storing evidence, then resume without a second save.
-const interrupted = createAuthoring({ ...config, store: { ...store, append(next, verify) {
-  return next.phase === 'COMPLETE' ? false : store.append(next, verify);
-} } });
+// Lose plan clearance during observation, after saving but before committing evidence.
+refuseAfterObservation = true;
 const original = settingsCommand('settings-draft');
 const mutable = structuredClone(original);
-const pending = interrupted.command({ ...session, async authorize() {} }, mutable);
+const pending = studio.command({ ...session, async authorize() {} }, mutable);
 mutable.params.statuses[1] = 'UNKNOWN';
 mutable.expectations[0].expected[1].facts.visible = false;
-await assert.rejects(pending, { code: 'STALE_CONTEXT' });
+await assert.rejects(pending, /Paper scope changed/);
 const reopened = createAuthoring(config);
 const beforeReplay = store.read();
 assert.equal(beforeReplay.phase.status, 'SAVED_UNCHECKED');
@@ -214,6 +229,20 @@ state = await reopened.command(session, original);
 assert.deepEqual(state.replay, { status: 'SAVED_UNCHECKED', revisionId: state.draft.revisionId });
 assert.deepEqual(store.read(), beforeReplay);
 const revisionId = state.draft.revisionId;
+const beforeDeniedCheck = observations;
+await refused(command('check', 'denied-recovery'), /Paper scope changed/);
+assert.equal(observations, beforeDeniedCheck);
+await refused(command('approve', 'denied-approval'), { code: 'STALE_CONTEXT' });
+await refused(command('activate', 'denied-activation'), { code: 'STALE_CONTEXT' });
+assert.deepEqual(await reopened.selected(), live);
+
+// Check must also revalidate before storing evidence if the plan changed again.
+refusePlan = false;
+await refused(command('check', 'late-denied-recovery'), /Paper scope changed/);
+assert.equal(observations, beforeDeniedCheck + 1);
+assert.deepEqual(store.read(), beforeReplay);
+refuseAfterObservation = false;
+refusePlan = false;
 await run('check', 'check-settings');
 assert.equal(state.draft.revisionId, revisionId);
 assert.equal(state.draft.evidence.eligible, true);

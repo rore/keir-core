@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { types } from 'node:util';
 import { compareMiniApp } from '@keir/runtime-node/mini-app';
 import { compareSemantics, digest, json, semanticsIdentity } from './identity.mjs';
 import { createCompiler } from './compiler.mjs';
@@ -320,12 +321,14 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
         ...(revision.source.view && { view: structuredClone(revision.source.view) }) };
     },
     async command(session, input) {
-      input = captureAuthoringInput(input);
-      if (input?.action === 'revise-settings') input = captureSettingsRevision(input);
+      const action = input && typeof input === 'object' && !types.isProxy(input) && !Array.isArray(input)
+        ? Object.getOwnPropertyDescriptor(input, 'action')?.value : undefined;
+      input = action === 'revise-settings' ? captureSettingsRevision(input)
+        : action === undefined ? null : captureAuthoringInput(input);
       const { actor, sessionId, signal } = session;
       await authorizeSession(session);
-      if (!input || typeof input !== 'object' || Array.isArray(input)) throw new AuthoringError('INVALID_COMMAND');
-      const { action, operationId, version } = input;
+      if (!input) throw new AuthoringError('INVALID_COMMAND');
+      const { operationId, version } = input;
       if (action === 'send') {
         const { explainOnly: _explain, edit: _edit, ...rest } = input;
         input = { ...rest, ...normalizeSendOptions(input) };
@@ -347,7 +350,13 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       }
       requireState(state.version === version);
       delete state.reservedMicros; // Older checkpoints stay readable; new snapshots carry no SDK allowance.
-      let validateSettingsPlan;
+      let checkConfiguredPlan = false;
+      async function validateDraftPlan() {
+        const { programs, cases, view } = state.draft.source;
+        host.validatePlan(structuredClone({ programs, cases, ...(view && { view }) }));
+        await authorizeSession(session);
+        signal?.throwIfAborted();
+      }
       async function current() {
         const latest = await store.read();
         await authorizeSession(session);
@@ -361,11 +370,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
           await authorizeSession(session);
           signal?.throwIfAborted();
           checkSend?.();
-          if (validateSettingsPlan) {
-            validateSettingsPlan();
-            await authorizeSession(session);
-            signal?.throwIfAborted();
-          }
+          if (checkConfiguredPlan) await validateDraftPlan();
           if (action === 'confirm' || action === 'check' || action === 'revise-settings' || action === 'approve' || action === 'activate') {
             requireState(currentDecision(state.draft));
             if (action === 'confirm' || action === 'check' || action === 'revise-settings') admitted(state.draft);
@@ -406,9 +411,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
             else validateScopedOperations(source.cases, context.isolation, context.catalog.entries);
             for (const [index, scenario] of source.cases.entries())
               validateExpectedRows(scenario.expected, bundle.bundleDigest, identity(scenario), index);
-            if (host.validatePlan) validateSettingsPlan = () => host.validatePlan(structuredClone({
-              programs: source.programs, cases: source.cases, ...(source.view && { view: source.view }),
-            }));
+            checkConfiguredPlan = !!host.validatePlan;
             requireState(await current());
           }
           state.draft = { ...next, revisionId: randomUUID(), draftVersion: state.version + 1 };
@@ -420,14 +423,16 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
         requireState(revision && currentDecision(revision));
         const context = inputs();
         const bundle = admitted(revision, context), cases = [];
+        if (action === 'check') checkConfiguredPlan = bundle.configDigest !== undefined && !!host.validatePlan;
+        if (checkConfiguredPlan) await validateDraftPlan();
         for (const scenario of revision.source.cases) {
           requireState(await current());
-           cases.push(await observe(bundle, scenario, { host, isolation: context.isolation, actor, target: host.id, signal,
-             view: revision.source.view }));
+          cases.push(await observe(bundle, scenario, { host, isolation: context.isolation, actor, target: host.id, signal,
+            view: revision.source.view }));
         }
         admitted(revision);
         const outcomes = cases.map(item => item.outcome), passed = outcomes.every(result => result.status === 'PASS');
-         const eligible = passed && observedLinks(revision.source, cases, context.isolation) && Object.keys(bundle.bindings).every(hook =>
+        const eligible = passed && observedLinks(revision.source, cases, context.isolation) && Object.keys(bundle.bindings).every(hook =>
           cases.some(item => item.invocations.some(({ entrypoint }) => entrypoint === hook)));
         const proof = checkReceipt(revision.revisionId, revision.draftVersion, { passed, outcomes }, eligible);
         const evidence = { ...proof, id: proof.evidenceId, cases, bundleDigest: bundle.bundleDigest, sourceDigest: revision.sourceDigest,
