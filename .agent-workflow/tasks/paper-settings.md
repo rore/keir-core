@@ -1,6 +1,6 @@
 # Author and revise a grouped paper view from installed Keir packages
 
-First [Phase 3](../../roadmap/features/authoring-sdk-host-boundary.md) increment. Core base `35d855b`. Use a disposable, headless consumer.
+First [Phase 3](../../roadmap/features/authoring-sdk-host-boundary.md) increment. Initial Core base `35d855b`, updated to `1139eb3` after the packet-source move. Use a disposable, headless consumer.
 
 <!-- agent-workflow:start -->
 **Outcome:** An independent paper host authors and checks a grouped view, then checks a settings-only revision through installed Keir exports.
@@ -34,3 +34,5 @@ The grouped authoring baseline is independently testable using the current insta
 An isolated consumer of Core `f99ef6f`'s SDK (`0.1.3-semantics-compatibility`) and Node runtime `0.6.0-review-text` authored the paper view in one scripted Send through `createAuthoring()`. The real compiler and runtime checked it; separate Confirm, Approve and Activate succeeded, and reopening read the selected revision. The Methods shelf matched two papers and showed `Newer`; Theory showed `Atlas`. One paper was hidden and one fell below the cutoff. Both SDK packages were imported only by their exported paths.
 
 The same installed `readBundle()` and `observe()` rejected an invalid status setting and the old expected rows. With independently supplied expectations, a typed setting that includes reviewed papers passed: Methods now matches three and shows `Reviewed`, Theory is unchanged, and two papers fall below cutoff. Bundle digest `cd760757…e33ef` and executable bytes stayed exact, while the configuration digest changed from `e0cbe3a6…9a16` to `4948aff2…fb82`. No further provider calls or saved changes occurred. This checks alternate settings on the compiled view; it does not yet create a saved settings revision.
+
+After the packet-source move in Core `1139eb3`, an isolated install built from that commit verified all 62 bundled files against the earlier archive. The source-path and installed configured-collection packets returned identical bytes and both validated. The move did not change the authoring command, public types, or paper example. Reuse the original grouped authoring and observation evidence; focus the next check on saving and checking an exact settings revision.
