@@ -208,10 +208,11 @@ function evaluationGapHint(hint, gaps, altered, rules) {
 export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefinition, validatePlan, target, base, snapshot, isolation, isolationDigest, hostId, described, examine, names, saved, comparison = saved, params, admit, kind = 'keir.prepared-mini-app/1' }) {
   // One follow-up for each message: a correction of the reported place, added examples, or replaced saved examples.
   let retry, tested;
-  const refuse = (cause, path, hint, fallback, facts) => Object.defineProperty(Object.assign(new AuthoringError('INVALID_TOOL_ARGUMENTS'), {
+  const refuse = (cause, path, hint, fallback, facts) => Object.defineProperties(Object.assign(new AuthoringError('INVALID_TOOL_ARGUMENTS'), {
     diagnostics: [{ code: cause.code, path }], repairHint: hint, stopRepair: !hint, ...(fallback !== undefined && { fallback }),
-  }), 'preparationRejection', {
-    value: { code: rejectionCodes.has(cause.code) ? cause.code : 'OTHER', ...facts },
+  }), {
+    preparationRejection: { value: { code: rejectionCodes.has(cause.code) ? cause.code : 'OTHER', ...facts } },
+    ...(cause.linkClaims && { linkClaims: { value: cause.linkClaims } }),
   });
   return {
     invalidOfferCode: 'SHARED_OFFER_INVALID',
@@ -352,7 +353,6 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
         }
          // A contradiction invalidates this turn's provisional result, even if the earlier examples passed.
          const error = refuse(cause, path, hint, cause.code === 'EXAMPLES_FAILED' || cause.priorContradiction ? false : undefined, facts);
-         if (cause.linkClaims) Object.defineProperty(error, 'linkClaims', { value: cause.linkClaims });
          if (wording && hint) error.wordingRepair = true;
         throw error;
       }

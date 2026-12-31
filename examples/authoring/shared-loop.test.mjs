@@ -110,7 +110,7 @@ const packet = await loadPreparationPacket(await readPackagedPreparationPacket({
 assert.ok(packet);
 const compiler = createCompiler();
 async function exercise(path, { relationships = load('semantics').relationships, first, retry, independent, correction, correctionText,
-  clarify, nested, renewal, inspectLinkRefusal, omitWitness } = {}) {
+  clarify, nested, renewal, inspectLinkRefusal, omitWitness, forbidLinkRepair } = {}) {
   const semantics = { ...load('semantics'), relationships: nested ? [{
     kind: 'causality', from: 'parcel.flag', during: arrive, to: dispatch,
     fact: 'Flagging also checks whether dispatch must wait.', condition: 'A parcel is flagged.',
@@ -124,6 +124,7 @@ async function exercise(path, { relationships = load('semantics').relationships,
   const question = 'Which labels should trigger the hold?';
   const calls = [], hints = [];
   const host = { async observeCase(input) {
+    assert.ok(!forbidLinkRepair, 'An invalid link must fail before running examples');
     const result = await observeCase(input, nested);
     if (omitWitness) result.invocations = result.invocations.filter(({ entrypoint }) => entrypoint !== dispatch);
     const first = input.actions[0].id;
@@ -250,8 +251,12 @@ async function exercise(path, { relationships = load('semantics').relationships,
       return Response.json({ status: 'completed', output, usage: { input_tokens: 10, output_tokens: 20 } });
     },
   }) : reply;
-   const tool = inspectLinkRefusal ? { ...handler, async run(...args) {
-     try { return await handler.run(...args); }
+   const tool = inspectLinkRefusal ? { ...handler, async run(host, args, controls) {
+     const wording = forbidLinkRepair ? { check() {}, canRepair(slot) {
+       assert.equal(slot, undefined);
+       return false;
+     } } : controls.wording;
+     try { return await handler.run(host, args, { ...controls, wording }); }
      catch (error) { inspectLinkRefusal(error); throw error; }
    } } : handler;
    const result = await runAuthoringTurn({ provider, host: { readDraft: () => ({ revisionId: null, draftVersion: 0, suiteDigest: null }),
@@ -414,6 +419,17 @@ test('scoped link claims stay on the immediate refusal and never guess an unknow
   assert.equal(exhausted.proposal, undefined);
   assert.equal(exhausted.calls.length, 2);
   assert.deepEqual(claims.splice(0), [expected, expected]);
+  const wording = await exercise('component', { first: { link: 'wrong-step' }, forbidLinkRepair: true,
+    inspectLinkRefusal(error) {
+      assert.equal(error.stopRepair, true);
+      assert.equal(error.fallback, false);
+      inspectLinkRefusal(error);
+    },
+  });
+  assert.equal(wording.failure, 'LINK_UNAVAILABLE');
+  assert.equal(wording.proposal, undefined);
+  assert.equal(wording.calls.length, 1);
+  assert.deepEqual(claims.splice(0), [expected]);
   const unknown = await exercise('component', { first: { link: 'wrong-index' }, inspectLinkRefusal });
   assert.ok(unknown.proposal);
   assert.deepEqual(claims.splice(0), [undefined]);
