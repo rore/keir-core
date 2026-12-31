@@ -53,6 +53,27 @@ test('text artifact admission verifies producer, overload and aggregate charge',
   assert.equal(admit(document), 'BUDGET_EXCEEDED');
 });
 
+test('a rule without settings runs in the current format and never accepts any', async () => {
+  const plain = file('plain-artifact.json');
+  const bound = bindModel(file('plain-dcm.json'), {}).boundModel;
+  const { prepared, diagnostic, configDigest } = prepareProgram(plain, bound);
+  assert.equal(diagnostic, null);
+  assert.equal(configDigest, undefined);
+  const input = { text: 'one proposal', needle: 'proposal', count: '41' };
+  assert.deepEqual((await invokeProgram(prepared, input, context)).result, { match: true, next: '42' });
+
+  const configured = { terms: [], mode: 'WHOLE_WORD', ignoreCase: false };
+  for (const supplied of [configured, {}, null, undefined])
+    assert.equal(prepareProgram(plain, bound, supplied).diagnostic.code, 'ADMISSION_INVALID');
+  const { params, ...withoutParams } = JSON.parse(artifact);
+  assert.equal(prepareProgram(canonicalBytes({ ...JSON.parse(plain), params }), bound).diagnostic.code, 'ARTIFACT_INVALID');
+  assert.equal(prepareProgram(canonicalBytes(withoutParams), boundModel, configured).diagnostic.code, 'ARTIFACT_INVALID');
+  assert.equal(prepareProgram(artifact, boundModel).diagnostic.code, 'ADMISSION_INVALID');
+  assert.equal(prepareProgram(plain, boundModel, configured).diagnostic.code, 'ARTIFACT_INVALID');
+  const emptyName = file('plain-dcm.json').toString().replace('"types":', '"params": null, "types":');
+  assert.equal(bindModel(Buffer.from(emptyName), {}).boundModel, null);
+});
+
 test('pinned Unicode NFC passes the complete normalization corpus', { skip: !process.env.KEIR_UNICODE_NORMALIZATION_TEST }, () => {
   let count = 0;
   for (const line of readFileSync(process.env.KEIR_UNICODE_NORMALIZATION_TEST, 'utf8').split(/\r?\n/)) {

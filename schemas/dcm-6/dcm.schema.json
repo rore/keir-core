@@ -4,7 +4,7 @@
   "title": "Keir bounded text model structure",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "domain", "types", "capabilities", "entrypoints", "hostKey", "params"],
+  "required": ["format", "domain", "types", "capabilities", "entrypoints", "hostKey"],
   "properties": {
     "format": {"const": "keir-dcm/6"},
     "domain": {"$ref": "urn:keir:schema:dcm:5#/properties/domain"},

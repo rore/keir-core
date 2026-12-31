@@ -66,6 +66,34 @@ class ReviewTextTest {
         assertEquals("BUDGET_EXCEEDED", KeirRuntime.prepareProgram(canonical(document), binding.boundModel(), params).diagnostic().code());
     }
 
+    @Test void ruleWithoutSettingsRunsInTheCurrentFormatAndNeverAcceptsAny() throws Exception {
+        byte[] plain = file("plain-artifact.json"), text = file("text-artifact.json");
+        var bound = KeirRuntime.bindModel(file("plain-dcm.json"), Map.of()).boundModel();
+        var configured = KeirRuntime.bindModel(file("text-dcm.json"), Map.of()).boundModel();
+        var prepared = KeirRuntime.prepareProgram(plain, bound);
+        assertTrue(prepared.succeeded(), String.valueOf(prepared.diagnostic()));
+        assertNull(prepared.configDigest());
+        var context = new KeirRuntime.BoundEffectInvocation(Map.of(), new KeirRuntime.Deadline(() -> 0, 1000),
+                new Object(), Map.of("id", "request", "source", "item"));
+        var outcome = KeirRuntime.invokeBoundEffectProgram(prepared.prepared(),
+                Map.of("text", "one proposal", "needle", "proposal", "count", "41"), context).toCompletableFuture().join();
+        assertEquals(Map.of("match", true, "next", "42"), map(parseJson(outcome.toJson(), 65_536), "").get("result"));
+
+        var settings = Map.of("terms", List.of(), "mode", "WHOLE_WORD", "ignoreCase", false);
+        for (Object supplied : Arrays.asList(settings, Map.of(), null))
+            assertEquals("ADMISSION_INVALID", KeirRuntime.prepareProgram(plain, bound, supplied).diagnostic().code());
+        var stray = map(parseJson(plain, 65_536), "");
+        var missing = map(parseJson(text, 65_536), "");
+        stray.put("params", missing.remove("params"));
+        assertEquals("ARTIFACT_INVALID", KeirRuntime.prepareProgram(canonical(stray), bound).diagnostic().code());
+        assertEquals("ARTIFACT_INVALID", KeirRuntime.prepareProgram(canonical(missing), configured, settings).diagnostic().code());
+        assertEquals("ADMISSION_INVALID", KeirRuntime.prepareProgram(text, configured).diagnostic().code());
+        assertEquals("ARTIFACT_INVALID", KeirRuntime.prepareProgram(plain, configured, settings).diagnostic().code());
+        String emptyName = new String(file("plain-dcm.json"), java.nio.charset.StandardCharsets.UTF_8)
+                .replace("\"types\":", "\"params\": null, \"types\":");
+        assertFalse(KeirRuntime.bindModel(emptyName.getBytes(java.nio.charset.StandardCharsets.UTF_8), Map.of()).succeeded());
+    }
+
     @Test void pinnedUnicodeNfcPassesCompleteNormalizationCorpus() throws Exception {
         String path = System.getenv("KEIR_UNICODE_NORMALIZATION_TEST");
         assumeTrue(path != null, "Set KEIR_UNICODE_NORMALIZATION_TEST to the pinned Unicode 15.1.0 corpus.");

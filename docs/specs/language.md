@@ -14,13 +14,13 @@ The compiler accepts UTF-8 JSON or [restricted YAML](compiler-artifact.md#input-
 | `domain` | Exactly `id`, `version` and `fingerprint`. The first two equal the model's domain fields. The fingerprint is the model's [canonical digest](compiler-artifact.md#canonical-bytes-and-digest-rules): `sha256:` plus 64 lowercase hexadecimal digits. |
 | `entrypoint` | The ID of a declared [entrypoint](domain-model.md#entrypoints). It sets the input and output records and which calls are allowed. |
 | `name` | A label matching `[a-z][a-z0-9-]{0,63}`. |
-| `params` | Required in `keir/5`, not allowed in `keir/3`. Exactly `{type, defaults}`. See [settings](configured-settings.md#declare-and-compile). |
+| `params` | Required if the model has settings, otherwise not allowed. Exactly `{type, defaults}`. See [settings](configured-settings.md#declare-and-compile). |
 | `steps` | An ordered list of one to eight steps. |
 | `return` | Exactly `{record: {field: binding, ...}}`, with every required field of the entrypoint's output record. Optional scalar fields can be left out. |
 
 All fields are required, except as noted for `params`.
 
-Step IDs, argument names and output field names match `[A-Za-z][A-Za-z0-9]{0,63}`. Step IDs are unique within the document. A step ID can't be `input`, a [reserved word](domain-model.md#identifiers), a built-in type name or the name of a type in the model. In `keir/5` it also can't be `params`. Entrypoint and capability IDs match `[A-Za-z][A-Za-z0-9.]{0,99}`.
+Step IDs, argument names and output field names match `[A-Za-z][A-Za-z0-9]{0,63}`. Step IDs are unique within the document. A step ID can't be `input`, a [reserved word](domain-model.md#identifiers), a built-in type name or the name of a type in the model. If the model has settings, it also can't be `params`. Entrypoint and capability IDs match `[A-Za-z][A-Za-z0-9.]{0,99}`.
 
 ## Steps and data flow
 
@@ -29,7 +29,7 @@ Step IDs, argument names and output field names match `[A-Za-z][A-Za-z0-9]{0,63}
 | Work out a value | `{id, let}`. Evaluates the [binding](#bindings) in `let` and names its result with `id`. The result is a scalar or a bounded list. A `let` always runs. |
 | Call an operation | `{id, call, args}`, with optional `when` and `onError`. `call` names a capability. `args` supplies its `agent` parameters by name. Leave out an optional argument by leaving out its key, and use `{}` when there are none. |
 
-An expression can use `input`, earlier `let` values and the results of earlier calls that always run. In `keir/5` it can also use `params`. It can't see values that the host protects, event metadata or the request key. The compiler reports a reference to a later step, the step itself or anything else that isn't available as `DATAFLOW_UNAVAILABLE`.
+An expression can use `input`, earlier `let` values and the results of earlier calls that always run. If the model has settings, it can also use `params`. It can't see values that the host protects, event metadata or the request key. The compiler reports a reference to a later step, the step itself or anything else that isn't available as `DATAFLOW_UNAVAILABLE`.
 
 ### Guards
 

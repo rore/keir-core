@@ -4,7 +4,7 @@
   "title": "Keir bounded text artifact structure",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "compiler", "environment", "sourceDigest", "modelRef", "entrypoint", "expressions", "steps", "return", "params"],
+  "required": ["format", "compiler", "environment", "sourceDigest", "modelRef", "entrypoint", "expressions", "steps", "return"],
   "properties": {
     "format": {"const": "keir-artifact/6"},
     "compiler": {"const": "keir-compiler-java/0.8.0"},

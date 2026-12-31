@@ -56,8 +56,8 @@ final class Artifact {
         return SCALARS.contains(type) || numeric(dcm,type) || "nominal".equals(kind) || "enum".equals(kind);
     }
     static boolean reviewText(Map<String,Object> dcm) { return "keir-dcm/6".equals(dcm.get("format")); }
-    static boolean configured(Map<String,Object> dcm) { return reviewText(dcm) || "keir-dcm/5".equals(dcm.get("format")); }
-    static boolean numeric(Map<String,Object> dcm) { return "keir-dcm/4".equals(dcm.get("format")) || configured(dcm); }
+    static boolean configured(Map<String,Object> dcm) { return "keir-dcm/5".equals(dcm.get("format")) || reviewText(dcm) && dcm.containsKey("params"); }
+    static boolean numeric(Map<String,Object> dcm) { return Set.of("keir-dcm/4","keir-dcm/5","keir-dcm/6").contains(dcm.get("format")); }
     static boolean numeric(Map<String,Object> dcm,String type) {
         return numeric(dcm) && ("Integer".equals(type) || "Decimal".equals(type));
     }
@@ -87,7 +87,7 @@ final class Artifact {
         boolean configured = configured(dcm);
         if (configured) exact(dcm, p, "format", "domain", "types", "capabilities", "entrypoints", "hostKey", "params");
         else exact(dcm, p, "format", "domain", "types", "capabilities", "entrypoints", "hostKey");
-        require(configured || Set.of("keir-dcm/2","keir-dcm/3","keir-dcm/4").contains(dcm.get("format")), p);
+        require(numeric(dcm) || Set.of("keir-dcm/2","keir-dcm/3").contains(dcm.get("format")), p);
         require(canonical(dcm).length <= Profile.DCM_BYTES, p, "BUDGET_EXCEEDED");
         exact(dcm.get("hostKey"),p+"/hostKey","source","type");
         Map<String,Object> key = map(dcm.get("hostKey"),p+"/hostKey");
@@ -272,24 +272,25 @@ final class Artifact {
 
     static void validateEnvelope(Map<String,Object> artifact, Map<String,Object> dcm) {
         boolean textProfile = "keir-artifact/6".equals(artifact.get("format"));
-        boolean configured = textProfile || "keir-artifact/5".equals(artifact.get("format"));
+        boolean profiled = textProfile || "keir-artifact/5".equals(artifact.get("format"));
+        boolean configured = profiled && configured(dcm);
         if (configured) exact(artifact,"/artifact","format","compiler","environment","sourceDigest","modelRef","entrypoint","expressions","steps","return","params");
         else exact(artifact,"/artifact","format","compiler","environment","sourceDigest","modelRef","entrypoint","expressions","steps","return");
         text(artifact.get("compiler"),"/artifact/compiler",true,256);
         require(map(dcm.get("entrypoints"),MODEL).containsKey(artifact.get("entrypoint")),"/artifact/entrypoint");
         require(Profile.ENVIRONMENT.equals(artifact.get("environment")),"/artifact/environment","PIN_MISMATCH");
-        require(configured || Set.of("keir-artifact/2","keir-artifact/3","keir-artifact/4").contains(artifact.get("format")),"/artifact/format");
+        require(profiled || Set.of("keir-artifact/2","keir-artifact/3","keir-artifact/4").contains(artifact.get("format")),"/artifact/format");
         boolean modern="keir-artifact/4".equals(artifact.get("format")), current="keir-artifact/3".equals(artifact.get("format"));
         boolean evaluation = map(dcm.get("entrypoints"),MODEL).values().stream()
                 .map(entry -> map(entry,MODEL))
                 .anyMatch(entry -> "EVALUATION".equals(map(entry.get("consumer"),MODEL).get("kind")));
         String modernProducer = evaluation ? "keir-compiler-java/0.6.0" : "keir-compiler-java/0.5.0";
-        require(configured ? (textProfile ? "keir-compiler-java/0.8.0" : "keir-compiler-java/0.7.0").equals(artifact.get("compiler")) : modern ? modernProducer.equals(artifact.get("compiler")) : current
+        require(profiled ? (textProfile ? "keir-compiler-java/0.8.0" : "keir-compiler-java/0.7.0").equals(artifact.get("compiler")) : modern ? modernProducer.equals(artifact.get("compiler")) : current
                 ? Set.of("keir-compiler-java/0.3.0", "keir-compiler-java/0.3.1", "keir-compiler-java/0.4.0").contains(artifact.get("compiler"))
                 : "keir-compiler-java/0.2.0".equals(artifact.get("compiler")),"/artifact/compiler","PIN_MISMATCH");
-        require(configured ? (textProfile ? "keir-dcm/6" : "keir-dcm/5").equals(dcm.get("format")) : modern ? Set.of("keir-dcm/3","keir-dcm/4").contains(dcm.get("format"))
+        require(profiled ? (textProfile ? "keir-dcm/6" : "keir-dcm/5").equals(dcm.get("format")) : modern ? Set.of("keir-dcm/3","keir-dcm/4").contains(dcm.get("format"))
                 : (current?"keir-dcm/3":"keir-dcm/2").equals(dcm.get("format")),"/artifact/modelRef","PIN_MISMATCH");
-        if (modern || configured) require(Objects.equals(modelRef(dcm).get("descriptorRecipe"),map(artifact.get("modelRef"),"/artifact/modelRef").get("descriptorRecipe")),"/artifact/modelRef","PIN_MISMATCH");
+        if (modern || profiled) require(Objects.equals(modelRef(dcm).get("descriptorRecipe"),map(artifact.get("modelRef"),"/artifact/modelRef").get("descriptorRecipe")),"/artifact/modelRef","PIN_MISMATCH");
         require(modelRef(dcm).equals(artifact.get("modelRef")),"/artifact/modelRef");
         require(artifact.get("sourceDigest") instanceof String text && text.matches("sha256:[0-9a-f]{64}"),"/artifact/sourceDigest");
         if (configured) {

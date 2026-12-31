@@ -18,7 +18,7 @@ Objects are closed, with unique keys and no extra fields. A null value is invali
 | `capabilities` | Zero to eight named host operations. An empty catalog supports extensions that use only their input and local bindings. |
 | `entrypoints` | One to four named hooks that can run an extension. |
 | `hostKey` | Exactly `{source, type}`. The source is `requestKey`. The type is a nonempty label for the host's native key contract. |
-| `params` | Required in `keir-dcm/6`, not allowed in `keir-dcm/4`. Names the [settings record](configured-settings.md#declare-and-compile) shared by every entrypoint. |
+| `params` | Optional in `keir-dcm/6`, not allowed in `keir-dcm/4`. Names the [settings record](configured-settings.md#declare-and-compile) shared by every entrypoint. |
 
 The [source document](language.md#source-document) names the domain ID, version and canonical digest. The [compiled artifact](compiler-artifact.md) references the exact model, including its format and descriptor recipe. The digest covers the complete DCM, including unused types and operations. Changing a model field changes the digest. To adopt the new model, recompile and select the new artifact. Existing artifacts continue to require the model they reference.
 
@@ -70,7 +70,7 @@ The DCM supplies numeric meaning, not the JSON spelling. String `"10"`, Integer 
 
 Type names, record field names and parameter names match `[A-Za-z][A-Za-z0-9]{0,63}`. Capability, entrypoint and consumer IDs match `[A-Za-z][A-Za-z0-9.]{0,99}`.
 
-These identifiers exclude the reserved words `as`, `break`, `const`, `continue`, `else`, `false`, `for`, `function`, `if`, `import`, `in`, `let`, `loop`, `namespace`, `null`, `package`, `return`, `true`, `var`, `void` and `while`. Type names also exclude `Boolean`, `String`, `Integer`, `Decimal`, `Timestamp`, `Duration`, `bool`, `bytes`, `double`, `dyn`, `int`, `list`, `map`, `null_type`, `string`, `type`, `uint` and `input`. In `keir-dcm/6` they also exclude `params`.
+These identifiers exclude the reserved words `as`, `break`, `const`, `continue`, `else`, `false`, `for`, `function`, `if`, `import`, `in`, `let`, `loop`, `namespace`, `null`, `package`, `return`, `true`, `var`, `void` and `while`. Type names also exclude `Boolean`, `String`, `Integer`, `Decimal`, `Timestamp`, `Duration`, `bool`, `bytes`, `double`, `dyn`, `int`, `list`, `map`, `null_type`, `string`, `type`, `uint` and `input`. If the model has settings, they also exclude `params`.
 
 Names are case-sensitive and unique within their defining maps. A capability and an entrypoint can use the same ID, and different capabilities can reuse a parameter name. When an extension uses the same protected parameter name in multiple calls, the host supplies one value under that name. The runtime validates it against every required declaration, including those on guarded calls.
 

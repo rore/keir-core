@@ -11,8 +11,8 @@ const reserved = new Set(['true', 'false', 'null', 'in', 'as', 'break', 'const',
 const builtinTypes = new Set(['Boolean', 'String', 'Timestamp', 'Duration', 'bool', 'bytes', 'double', 'dyn', 'int', 'list', 'map', 'null_type', 'string', 'type', 'uint', 'input']);
 const timestampPattern = /^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/;
 export const textModel = dcm => dcm.format === 'keir-dcm/6';
-export const configuredModel = dcm => textModel(dcm) || dcm.format === 'keir-dcm/5';
-export const numericModel = dcm => dcm.format === 'keir-dcm/4' || configuredModel(dcm);
+export const configuredModel = dcm => dcm.format === 'keir-dcm/5' || textModel(dcm) && Object.hasOwn(dcm, 'params');
+export const numericModel = dcm => ['keir-dcm/4', 'keir-dcm/5', 'keir-dcm/6'].includes(dcm.format);
 export const numericType = (dcm, type) => numericModel(dcm) && (type === 'Integer' || type === 'Decimal');
 
 export class Fault extends Error {
@@ -78,7 +78,7 @@ export function narrowPolicy(dcm, policy, previous, path) {
 export function validateModel(dcm, p) {
   const configured = configuredModel(dcm);
   shape(dcm, ['format', 'domain', 'types', 'capabilities', 'entrypoints', 'hostKey', ...(configured ? ['params'] : [])], p);
-  requireThat(configured || ['keir-dcm/2', 'keir-dcm/3', 'keir-dcm/4'].includes(dcm.format), p);
+  requireThat(numericModel(dcm) || ['keir-dcm/2', 'keir-dcm/3'].includes(dcm.format), p);
   requireThat(canonicalBytes(dcm).length <= LIMITS.dcmBytes, p, 'BUDGET_EXCEEDED');
   shape(dcm.domain, ['id', 'version'], p + '/domain');
   text(dcm.domain.id, p, true); text(dcm.domain.version, p, true);
@@ -224,20 +224,21 @@ export function validateValue(dcm, typeName, value, path, code, numbers) {
 
 export function validateEnvelope(artifact, bound) {
   const textProfile = artifact.format === 'keir-artifact/6';
-  const configured = textProfile || artifact.format === 'keir-artifact/5';
+  const profiled = textProfile || artifact.format === 'keir-artifact/5';
+  const configured = profiled && configuredModel(bound.dcm);
   shape(artifact, configured ? [...ARTIFACT_FIELDS, 'params'] : ARTIFACT_FIELDS, '/artifact');
   shape(artifact.environment, Object.keys(ENVIRONMENT), '/artifact/environment');
   shape(artifact.modelRef, ['domainId', 'domainVersion', 'format', 'digest', 'descriptorRecipe'], '/artifact/modelRef');
   text(artifact.compiler, '/artifact/compiler', true);
   requireThat(typeof artifact.entrypoint === 'string' && Object.hasOwn(bound.dcm.entrypoints, artifact.entrypoint), '/artifact/entrypoint');
   requireThat(Object.keys(ENVIRONMENT).every(k => artifact.environment[k] === ENVIRONMENT[k]), '/artifact/environment', 'PIN_MISMATCH');
-  requireThat(configured || ['keir-artifact/2', 'keir-artifact/3', 'keir-artifact/4'].includes(artifact.format), '/artifact/format');
+  requireThat(profiled || ['keir-artifact/2', 'keir-artifact/3', 'keir-artifact/4'].includes(artifact.format), '/artifact/format');
   const legacy = artifact.format === 'keir-artifact/2';
   const modern = artifact.format === 'keir-artifact/4';
   const modernProducer = bound.model.hasEvaluation ? 'keir-compiler-java/0.6.0' : 'keir-compiler-java/0.5.0';
-  requireThat(configured ? artifact.compiler === (textProfile ? 'keir-compiler-java/0.8.0' : 'keir-compiler-java/0.7.0') : modern ? artifact.compiler === modernProducer : legacy ? artifact.compiler === 'keir-compiler-java/0.2.0' : ['keir-compiler-java/0.3.0', 'keir-compiler-java/0.3.1', 'keir-compiler-java/0.4.0'].includes(artifact.compiler), '/artifact/compiler', 'PIN_MISMATCH');
-  requireThat(configured ? bound.dcm.format === (textProfile ? 'keir-dcm/6' : 'keir-dcm/5') : modern ? ['keir-dcm/3', 'keir-dcm/4'].includes(bound.dcm.format) : bound.dcm.format === (legacy ? 'keir-dcm/2' : 'keir-dcm/3'), '/artifact/modelRef', 'PIN_MISMATCH');
-  if (modern || configured) requireThat(artifact.modelRef.descriptorRecipe === bound.modelRef.descriptorRecipe, '/artifact/modelRef', 'PIN_MISMATCH');
+  requireThat(profiled ? artifact.compiler === (textProfile ? 'keir-compiler-java/0.8.0' : 'keir-compiler-java/0.7.0') : modern ? artifact.compiler === modernProducer : legacy ? artifact.compiler === 'keir-compiler-java/0.2.0' : ['keir-compiler-java/0.3.0', 'keir-compiler-java/0.3.1', 'keir-compiler-java/0.4.0'].includes(artifact.compiler), '/artifact/compiler', 'PIN_MISMATCH');
+  requireThat(profiled ? bound.dcm.format === (textProfile ? 'keir-dcm/6' : 'keir-dcm/5') : modern ? ['keir-dcm/3', 'keir-dcm/4'].includes(bound.dcm.format) : bound.dcm.format === (legacy ? 'keir-dcm/2' : 'keir-dcm/3'), '/artifact/modelRef', 'PIN_MISMATCH');
+  if (modern || profiled) requireThat(artifact.modelRef.descriptorRecipe === bound.modelRef.descriptorRecipe, '/artifact/modelRef', 'PIN_MISMATCH');
   requireThat(canonicalBytes(artifact.modelRef).equals(canonicalBytes(bound.modelRef)), '/artifact/modelRef');
   requireThat(typeof artifact.sourceDigest === 'string' && /^sha256:[0-9a-f]{64}$/.test(artifact.sourceDigest), '/artifact/sourceDigest');
   if (configured) {

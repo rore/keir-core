@@ -20,7 +20,7 @@ params:
   defaults: {excluded: [], enabled: true}
 ```
 
-- **Model:** `params` names one declared record. Every field is required. Fields may use Boolean, String, nominal String, enum, or bounded lists of these types. Record, Timestamp, Integer and Decimal settings fields are invalid.
+- **Model:** `params` names one declared record. Leave it out if the extensions have no settings. The source must then leave out `params` too. Every field is required. Fields may use Boolean, String, nominal String, enum, or bounded lists of these types. Record, Timestamp, Integer and Decimal settings fields are invalid.
 - **Source:** `params` is exactly `{type, defaults}`. `type` must match the DCM's `params`. `defaults` is a complete record of literal JSON values. The compiler validates defaults against the closed type, including list, string and total value limits, and copies the declaration into the artifact.
 - **Expressions** can use `params` alongside `input` from the first step through the return, with the same CEL type and field rules. `params` is reserved as a type name and step ID. The settings record cannot supply protected arguments or change capability grants.
 

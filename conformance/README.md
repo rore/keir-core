@@ -8,7 +8,7 @@ The compiler and both runtimes use shared fixtures to verify that the same rule 
 | --- | --- |
 | [`keir-4/`](keir-4/) | Extensions without settings: numbers, descriptors, host boundaries and [read-only evaluation](keir-4/evaluation/). The [stock and quote examples](../examples/numeric/README.md) run complete programs |
 | [`keir-5/`](keir-5/) | Settings |
-| [`keir-6/`](keir-6/) | Text matching, with settings |
+| [`keir-6/`](keir-6/) | Text matching, with and without settings |
 | [`mini-app/`](mini-app/) | Mini-apps |
 | [`model-binding/`](model-binding/) | Connecting a model to host code |
 

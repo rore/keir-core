@@ -11,7 +11,7 @@ Pick the row that fits what your application offers to extensions, and use every
 | Have no settings | [`keir/3`](../../schemas/source-3/source.schema.json) | [`keir-dcm/4`](../../schemas/dcm-4/dcm.schema.json) | [`keir-artifact/4`](../../schemas/artifact-4/artifact.schema.json) | [`keir-scenario/4`](../../schemas/scenario-4/scenario.schema.json) |
 | Have [settings](configured-settings.md) that people can change, or use [text matching](review-text.md) | [`keir/5`](../../schemas/source-5/source.schema.json) | [`keir-dcm/6`](../../schemas/dcm-6/dcm.schema.json) | [`keir-artifact/6`](../../schemas/artifact-6/artifact.schema.json) | [`keir-scenario/6`](../../schemas/scenario-6/scenario.schema.json) |
 
-Both rows have the same types, numbers, entrypoints and limits. The second adds the required settings record and the two text functions. Formats from different rows don't work together. A schema checks only a document's structure. The compiler and runtimes check the rest.
+Both rows have the same types, numbers, entrypoints and limits. The second adds the two text functions and an optional settings record. The model decides whether its extensions have settings. Formats from different rows don't work together. A schema checks only a document's structure. The compiler and runtimes check the rest.
 
 The released packages support the first row, without [read-only evaluation](domain-model.md#entrypoints). For evaluation and the second row, [build Keir from source](../../CONTRIBUTING.md#build-and-test).
 

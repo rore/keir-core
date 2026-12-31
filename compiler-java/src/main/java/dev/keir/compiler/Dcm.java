@@ -115,10 +115,11 @@ final class Dcm {
 
     static Dcm parse(Object value) {
         var root = object(value,"/dcm");
-        boolean configured = "keir-dcm/5".equals(root.get("format")) || "keir-dcm/6".equals(root.get("format"));
+        boolean reviewText = "keir-dcm/6".equals(root.get("format"));
+        boolean configured = "keir-dcm/5".equals(root.get("format")) || reviewText && root.containsKey("params");
         if (configured) shape(value,"/dcm","format","domain","types","capabilities","entrypoints","hostKey","params");
         else shape(value,"/dcm","format","domain","types","capabilities","entrypoints","hostKey");
-        boolean numeric = configured || "keir-dcm/4".equals(root.get("format"));
+        boolean numeric = configured || reviewText || "keir-dcm/4".equals(root.get("format"));
         if (!numeric) supported(root.get("format"),"keir-dcm/3","/dcm/format");
         var key = shape(root.get("hostKey"),"/dcm/hostKey","source","type");
         if (!"requestKey".equals(key.get("source"))) throw invalid("/dcm/hostKey/source");
@@ -289,7 +290,7 @@ final class Dcm {
         return BUILTIN_TYPES.contains(name) || numeric(name) ? new Type("builtin",name,List.of()) : types.get(name);
     }
     String params() { return (String)root.get("params"); }
-    boolean numeric() { return params() != null || "keir-dcm/4".equals(root.get("format")); }
+    boolean numeric() { return params() != null || reviewText() || "keir-dcm/4".equals(root.get("format")); }
     boolean reviewText() { return "keir-dcm/6".equals(root.get("format")); }
     boolean numeric(String name) { return numeric() && ("Integer".equals(name) || "Decimal".equals(name)); }
     String descriptorRecipe() { return numeric() ? "keir-record-descriptors/3" : "keir-record-descriptors/2"; }

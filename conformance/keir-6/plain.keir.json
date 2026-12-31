@@ -1,0 +1,10 @@
+{
+  "language": "keir/5",
+  "domain": {"id": "example.text-search", "version": "1", "fingerprint": "sha256:9894595825d4addce26a7ebf5cae171f04d165cf79bb30bbd4309f7e6b73fc2f"},
+  "entrypoint": "Review",
+  "name": "text-without-settings",
+  "steps": [
+    {"id": "matched", "let": {"cel": "contains(input.text, input.needle)"}}
+  ],
+  "return": {"record": {"match": {"cel": "matched"}, "next": {"cel": "matched ? input.count + 1 : input.count"}}}
+}

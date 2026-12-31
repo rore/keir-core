@@ -4,7 +4,7 @@
   "title": "Keir bounded text source structure",
   "type": "object",
   "additionalProperties": false,
-  "required": ["language", "domain", "entrypoint", "name", "steps", "return", "params"],
+  "required": ["language", "domain", "entrypoint", "name", "steps", "return"],
   "properties": {
     "language": {"const": "keir/5"},
     "domain": {"$ref": "urn:keir:schema:source:4#/properties/domain"},

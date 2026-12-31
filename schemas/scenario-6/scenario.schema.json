@@ -8,8 +8,14 @@
   "properties": {
     "format": {"const": "keir-scenario/6"},
     "id": {"$ref": "urn:keir:schema:scenario:5#/properties/id"},
-    "given": {"$ref": "urn:keir:schema:scenario:5#/properties/given"},
+    "given": true,
     "stubs": {"$ref": "urn:keir:schema:scenario:5#/properties/stubs"},
-    "expect": {"$ref": "urn:keir:schema:scenario:5#/properties/expect"}
-  }
+    "expect": true
+  },
+  "oneOf": [
+    {"description": "With settings", "properties": {
+      "given": {"$ref": "urn:keir:schema:scenario:5#/properties/given"}, "expect": {"$ref": "urn:keir:schema:scenario:5#/properties/expect"}}},
+    {"description": "Without settings", "properties": {
+      "given": {"$ref": "urn:keir:schema:scenario:3#/properties/given"}, "expect": {"$ref": "urn:keir:schema:scenario:3#/properties/expect"}}}
+  ]
 }

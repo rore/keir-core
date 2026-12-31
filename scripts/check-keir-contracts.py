@@ -13,7 +13,7 @@ from referencing.exceptions import NoSuchResource
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMES = ("source", "dcm", "artifact", "scenario")
-REVISIONS = (1, 2, 3, 4, 5)
+REVISIONS = (1, 2, 3, 4, 5, 6)
 
 
 def deny_retrieval(uri):
@@ -80,6 +80,8 @@ def check_scenario_rejections(validator, fixtures):
 def check_fixtures(schemas, revision):
     if revision == 5:
         return check_configured_schemas(schemas)
+    if revision == 6:
+        return check_current_schemas(schemas)
     if revision == 4:
         return check_numeric_schemas(schemas)
     fixtures = ROOT / "conformance" / f"keir-{revision}"
@@ -199,6 +201,25 @@ def check_configured_schemas(schemas):
         if schemas[kind].is_valid(document):
             raise ValueError(f"Configured {kind} schema accepts a crossed or incomplete tuple")
     print("Validated configured fixtures and crossed or incomplete tuples. Native settings checks remain required.")
+
+
+def check_current_schemas(schemas):
+    fixture = ROOT / "conformance" / "keir-6"
+    files = {"source": "{}.keir.json", "dcm": "{}-dcm.json", "artifact": "{}-artifact.json"}
+    for name in ("text", "plain"):
+        for kind, file in files.items():
+            if not schemas[kind].is_valid(read_document(fixture / file.format(name))):
+                raise ValueError(f"Current {kind} schema rejects {name}")
+    settings = read_document(ROOT / "conformance" / "keir-5" / "configured" / "defaults.json")
+    configured = {**settings, "format": "keir-scenario/6"}
+    given = {key: value for key, value in configured["given"].items() if key != "params"}
+    outcome = {key: value for key, value in configured["expect"]["outcome"].items() if key != "configDigest"}
+    plain = {**configured, "given": given, "expect": {**configured["expect"], "outcome": outcome}}
+    for document, valid in ((configured, True), (plain, True), ({**configured, "given": given}, False),
+                            ({**plain, "given": configured["given"]}, False)):
+        if schemas["scenario"].is_valid(document) != valid:
+            raise ValueError("Current scenario schema must take settings and their digest together or not at all")
+    print("Validated the current format with and without settings. Native checks remain required.")
 
 
 def workflow_mutants(samples):

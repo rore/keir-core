@@ -46,6 +46,7 @@ public final class KeirCompiler {
             boolean configured = dcm.params() != null;
             if (!(dcm.reviewText() ? "keir/5" : configured ? "keir/4" : dcm.numeric() ? "keir/3" : "keir/2").equals(source.get("language")))
                 fail("PROFILE_UNSUPPORTED", "/source/language");
+            if (source.containsKey("params") != configured) fail("TYPE_MISMATCH", "/source/params");
             if (StrictData.canonical(dcm.root()).length > StrictData.MAX_BYTES) fail("BUDGET_EXCEEDED", "/dcm");
             if (environment == null || !IDENTITY.equals(environment.compiler()) || !PACKAGES.equals(environment.packages()))
                 fail("PIN_MISMATCH", "/source");
@@ -276,10 +277,11 @@ public final class KeirCompiler {
 
     private static Map<String, Object> sourceShape(Object parsed) {
         var source = object(parsed, "/source");
-        boolean configured = "keir/4".equals(source.get("language")) || "keir/5".equals(source.get("language"));
+        boolean text = "keir/5".equals(source.get("language"));
+        boolean configured = "keir/4".equals(source.get("language")) || text && source.containsKey("params");
         shape(source, configured ? Set.of("language", "domain", "entrypoint", "name", "steps", "return", "params")
                 : Set.of("language", "domain", "entrypoint", "name", "steps", "return"), "/source");
-        if (!configured && !Set.of("keir/2", "keir/3").contains(source.get("language"))) fail("PROFILE_UNSUPPORTED", "/source/language");
+        if (!configured && !text && !Set.of("keir/2", "keir/3").contains(source.get("language"))) fail("PROFILE_UNSUPPORTED", "/source/language");
         var domain = object(source.get("domain"), "/source/domain");
         shape(domain, Set.of("id", "version", "fingerprint"), "/source/domain");
         domain.forEach((key, value) -> text(value, pointer("/source/domain", key), 256));
