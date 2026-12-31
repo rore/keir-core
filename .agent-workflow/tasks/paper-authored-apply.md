@@ -25,7 +25,9 @@
 **State:** Blocked
 <!-- agent-workflow:end -->
 
-This is the [authored-action increment](../../docs/internal/authoring-sdk-host-boundary.md#4-connect-authored-manual-actions-to-apply-once). It does not change the [accepted M6 baseline](recoverable-apply-once.md) or adopt packages in Daymark. Paper settings merged in Core `026f296`. Implementation is blocked on human plan approval.
+This is the [authored-action increment](../../docs/internal/authoring-sdk-host-boundary.md#4-connect-authored-manual-actions-to-apply-once). It does not change the [accepted M6 baseline](recoverable-apply-once.md) or adopt packages in Daymark. Paper settings merged in Core `026f296`.
+
+The manager owns this proof. Implementation waits for explicit human plan approval and the [current-format SDK and examples cutover](one-current-version.md). The cutover owns `authoring/`, `authoring-sdk/` and `examples/` until integration. It preserves the installed paper settings and precompiled six-addition recovery controls. After integration, verify the installed exports and pins, then implement the fixture-only proof in `examples/authoring/`. Reopen plan review if the cutover changes an authority, confirmation or recovery assumption.
 
 ## Independent plan review
 
