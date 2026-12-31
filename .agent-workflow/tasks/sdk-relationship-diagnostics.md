@@ -28,3 +28,7 @@ Part of [Phase 2](../../roadmap/features/authoring-sdk-host-boundary.md). Bases:
 <!-- agent-workflow:end -->
 
 Implementation awaits independent review of the diagnostic boundary.
+
+## Baseline evidence
+
+On the installed resolver candidate (`sha256:0d3d7fb49bd10d7452765c4ee85b6c039a000bb8f9e46b4ac5b056ad82fcc1d2`), the renamed `example.parcels` host rejected the wrong read occurrence as `LINK_UNAVAILABLE` at `/agreement/dependencies/0/links/0`. One corrected reply produced the proposal (two provider calls total). The immediate host adapter received the path and repair hint but no scoped relationship facts. This isolates the missing output without changing the existing correction contract.
