@@ -43,4 +43,8 @@ Core `f99ef6f90a100c24875c34e56ece6315aa583b7f` exports the comparison from `@ke
 
 In a separate offline consumer of that exact archive, the installed comparison returned `SAME`, legacy `COMPATIBLE`, and `UNKNOWN` for conflicting lists while the entire SDK `dist` directory was unavailable. This verifies that the comparison export itself does not load bundled assets. The Daymark test separately verifies saved automation behavior without shared preparation.
 
-Independent readback in the Daymark candidate checkout matched the archive and its SHA-256 to `f99ef6f`, the package and lockfile pin and SHA-512 to provenance, and all 88 installed files to the manifest. The prior archive and all 62 bundled assets are unchanged. The Daymark owner is running the saved-rule control before freezing the review revision.
+Independent readback in the Daymark candidate checkout matched the archive and its SHA-256 to `f99ef6f`, the package and lockfile pin and SHA-512 to provenance, and all 88 installed files to the manifest. The prior archive and all 62 bundled assets are unchanged. Daymark `00978e9796cdf02b3c5c4c496d74be86cc0e2855` (tree `c75c7f740a94d0745d67ed147062e81aab9c6a52`) is submitted for independent review. The three focused controls, including the extended Personal and Team saved rules, passed on the prior pin in 55.0 seconds. Final-pin results are pending.
+
+## Core result review
+
+Independent architecture GO on `f99ef6f90a100c24875c34e56ece6315aa583b7f` (tree `af22c3d589f5c14c386d57f82ac825524a01d4cd`). The reviewer matched installed source bytes, confirmed that Core retains scoped validation and its stored pins and final fingerprint, and verified the installed boundary at 256 distinct entries per list. A 257th entry or a final overlap gives `UNKNOWN` before any `SAME` or membership result. Historical packet sources are unchanged.
