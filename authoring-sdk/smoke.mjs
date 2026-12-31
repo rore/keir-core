@@ -98,7 +98,7 @@ async function lifecycle(storage, db) {
   const pins = { definitionId: 'request', hook, compiler: 'keir-compiler-java/0.9.0', modelDigest: model.digest, modelRef: model };
   const { format, capabilities, entrypoints, types } = dcm;
   const record = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
-  let catalogVersion = 'initial', semanticsVersion = 1, compatibleWith = [], incompatibleWith = [];
+  let catalogVersion = 'initial', semanticsVersion = 1, compatibleWith = [], incompatibleWith = [], domains = [domain];
   let label = 'Before a request', isolationDescription = 'Try a request without saving.';
   let omitEvent = false, catalogStatus = 'COMPLETE';
   let allowDispatch = false, changeOnComplete = false, flipObservation = false, providerUnavailable = false, calls = 0, interruptAt;
@@ -108,7 +108,7 @@ async function lifecycle(storage, db) {
     id: 'example.request',
     discover: () => ({ snapshot: catalogVersion, status: catalogStatus, entries: [{ model, format, domain, capabilities, entrypoints, types }] }),
     semantics: () => ({
-      format: 'keir-host-semantics/1', version: semanticsVersion, compatibleWith, incompatibleWith, domains: [domain],
+      format: 'keir-host-semantics/1', version: semanticsVersion, compatibleWith, incompatibleWith, domains,
       events: omitEvent ? {} : { [hook]: { label, when: 'Before saving.', startedBy: 'A request.',
         input: 'Whether the request is restricted.', result: 'DENY blocks creation.', failure: 'Creation stops.' } },
       operations: {}, fields: { [`${hook}.restricted`]: { label: 'restricted request', values: { true: 'restricted', false: 'unrestricted' } } },
@@ -306,6 +306,16 @@ async function lifecycle(storage, db) {
   compatibleWith = [1];
   assert.equal((await authoring.read(session)).selection.status, 'LIVE');
   assert.deepEqual(await reopened.selected(), selected);
+  // A description of another domain says nothing about this rule, whatever versions it names.
+  domains = [{ id: 'other.domain', version: '1' }];
+  for (const [version, compatible] of [[2, [1]], [1, []]]) {
+    semanticsVersion = version;
+    compatibleWith = compatible;
+    assert.equal((await reopened.read(session)).selection.status, 'BLOCKED');
+    await assert.rejects(reopened.selected(), /STALE_CONTEXT/);
+  }
+  domains = [domain];
+  semanticsVersion = 2;
   compatibleWith = [];
   await assert.rejects(reopened.selected(), /STALE_CONTEXT/);
   assert.equal((await authoring.read(session)).selection.status, 'BLOCKED');

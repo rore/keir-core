@@ -96,9 +96,11 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       const revision = state.active;
       requireState(revision && state.selection === revision.revisionId);
       const context = inputs();
+      const described = (await preparationGuide()).readHostSemantics(context.semantics, context.catalog.entries);
       const previous = revision.execution.semantics;
-      requireState(/^sha256:[a-f0-9]{64}$/.test(previous?.digest) && revision.execution.digest === executionDigest(context)
-        && ['SAME', 'COMPATIBLE'].includes(compareSemantics(previous.version, context.semantics)));
+      requireState(!described.problem && described.semantics
+        && /^sha256:[a-f0-9]{64}$/.test(previous?.digest) && revision.execution.digest === executionDigest(context)
+        && ['SAME', 'COMPATIBLE'].includes(compareSemantics(previous.version, described.semantics)));
       requireState(identity(context) === fingerprint());
       const bundle = approved(revision, context, false);
       return { status: 'LIVE', revision, bundle };
