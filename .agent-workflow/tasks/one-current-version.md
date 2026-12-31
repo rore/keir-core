@@ -11,13 +11,13 @@
 **Risk:** Elevated
 **Complexity:** Large
 **Reason:** The change replaces the format in the compiler, two runtimes, the SDK and Daymark. There are no other users to migrate.
-**Discovery:** Current-only packages cannot admit older artifacts. Daymark's existing historical source and proof readers used that admission to decide what to display. The retained-store assertions found that removing those readers also removed saved selection, behavior and evidence from view.
+**Discovery:** Current-only packages cannot admit older artifacts. Daymark's historical source and proof readers used that admission to decide what to display. Removing that path exposed a gap in the one-off migration of the existing demo.
 **Material assumptions:** Retired artifacts remain readable through their stored identities but have no new execution or approval authority. A fixture that is pending before startup has no saved outcome to reproduce. If either assumption fails, stop the cutover and reconcile the exact saved record.
-**Plan:** Follow the sequence below. Keep the exact frozen retained-store expectations. Restore the historical display separately from executable admission, and isolate any intentional differences in current eligibility or handling of work pending at cutover. Preserve old source and artifact pins, recorded proof, original receipt keys, and read scope.
+**Plan:** Follow the sequence below. Use frozen retained-store expectations to diagnose what could be lost in the local migration. Keep earlier product formats retired. Preserve historical source, proof and receipt identities and access scope in the migrated local store, independently of current execution eligibility. Verify the exact released-package adoption and authorize live migration separately.
 **Verification plan:**
 - Preserved semantic coverage → review the obligation map and run shared compiler, Java and Node conformance.
 - One pinned preparation path → offline schema, review and scripted Send comparisons.
-- Historical read and recovery behavior → original schema-12 and earlier-store regressions, saved-row checks, explicit no-dispatch controls, and migration rehearsal on a copy.
+- Local saved work and recovery → saved-row and readback checks, the original-key recovery control, and a migration rehearsal on a copy. Use synthetic earlier-store regressions as diagnostic evidence.
 - Exact adoption candidate → one same-SHA full hosted run within ten minutes, with full Node, both Chromium lanes and all three mandatory JVM cases.
 **Plan review:** Agent technical review: Core `213477b` and the plan review below. Daymark review requires separate saved-history checks without reactivating retired behavior.
 **Approvals:** On 2026-12-31 the owner supported the direction and asked for the architect's review before building. The owner then approved ending support for the older formats without backward compatibility, because Keir has no users, and asked for the local demo's existing customizations to be migrated so it still works.
@@ -80,4 +80,12 @@ Daymark `f2f5af9` has unpublished package provenance, omits the original histori
 
 Daymark contribution `82a31bc8cb7b141e94d20df3b71d5977278d107e` restores the retired Personal selection, exact source and artifact reads, historical proof inspection and the previous-selection marker. It restores the original 32-store fixture bytes, recorded expectations and test unchanged. The build and the original schema-12 and Apply once checks passed (8/8), with additional original-source and cross-owner assertions. The strict earlier-store suite is still 9/32. An integration dry run found no overlap with the three in-progress browser test changes. Independent review held this contribution because contradictory saved artifact pins and mismatched evidence identities could escape the historical reader.
 
-The follow-up `da44172816adb572caa688a80625dd0cfe4ea062` binds saved artifact model and environment pins, producer and byte hashes, and verifies historical suite and proof identity before reporting a verdict. All three focused cutover tests passed, including corrupted reads over genuine single-rule, shared and bundled fixtures. The frozen earlier-store suite remains unchanged. Focused independent re-review is pending. A combined adoption candidate still needs historical Studio and Personal display fixes, explicit pending-work controls and the normal adoption checks.
+The follow-up `da44172816adb572caa688a80625dd0cfe4ea062` strengthened those identity checks. All three focused cutover tests passed, including corrupted reads over genuine single-rule, shared and bundled fixtures. This was prototype evidence, not a requirement for the current-format product.
+
+### Current decision: verify the one-off migration
+
+The owner approved a current-only product and a separate migration of the existing local demo. The adoption owner declined integration of the generic historical reader accordingly. The synthetic old-store results are diagnostic evidence, not a requirement to support every historical format in Daymark. Preserving usable saved work in the authorized local migration remains an acceptance requirement.
+
+The adoption owner reported that a disposable migration preserved nine working customizations and their examples, 79 task-create keys, 16 Team control receipts, 101 tasks, 83 events, six effect receipts, 41 conversations, and 216 messages. The copy had no pending or uncertain work. The rehearsal also reported that 27 of 32 older Personal revisions remain stored but no longer open. Verify the migration evidence and make those saved records accessible as a local migration outcome before claiming preservation. Keep the live demo and the release unchanged.
+
+Daymark `8c69bb4bbaf5aae3ff1b9176e3e8991b62006fe6` adds browser fixture fixes to `f2f5af9`. [Hosted attempt 1](https://github.com/rore/keir-demo-app/actions/runs/52973100157/attempts/1) started on that exact candidate using unpublished packages. Even a successful run cannot qualify a different commit that pins released assets.
