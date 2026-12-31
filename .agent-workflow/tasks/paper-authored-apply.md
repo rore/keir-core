@@ -49,6 +49,8 @@ The restart control now runs in a fresh Node process with a provider that throws
 
 A race control uses a disposable SQLite copy and disables the selection after its last asynchronous read but before the native transaction. It initially observed a commit from the stale selection. The paper host now reads the public authoring store version before verifying the selection and rechecks that version under the same SQLite transaction as the tag and receipt. Both installed runs reported `lateDisableWrites: 0` with unchanged tags and no receipt in the copy. Their valid cases still produced two exact receipts, including original-key recovery for `reviewed-yellow`.
 
+The fixture applies the same version check to the separate confirmation transaction. Disabling the selection just after the asynchronous read originally allowed the confirmation; both corrected runs refused it and left no confirmed actor, claim or receipt. Two simultaneous confirmations of the valid plan yielded exactly one acceptance, and both apply and recovery cases still passed.
+
 The cutover's source checker accepted both unchanged scripted replies through `readHostSemantics`, `readCandidate` and `reviewPrograms`. Each produced one declared tag action with the expected condition, `yellow` or `not yellow`, and three independent expected rows. This checks the fixture's wire format and review wording before packaging.
 
 The full run still uses pre-cutover packages. Core main points to `11a68a1`. The in-progress SDK checker does not yet match its trusted preparation pin, and the loader rejects it. Reuse the probe on the exact installed cutover packages, then verify the reproducible example through result review.
