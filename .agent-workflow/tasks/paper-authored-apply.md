@@ -27,7 +27,7 @@
 
 This is the [authored-action increment](../../docs/internal/authoring-sdk-host-boundary.md#4-connect-authored-manual-actions-to-apply-once). It does not change the [accepted M6 baseline](recoverable-apply-once.md) or adopt packages in Daymark. Paper settings merged in Core `026f296`.
 
-Human plan approval is recorded. The [current-format SDK and examples cutover](one-current-version.md) is on Core `main`; this increment adds only the standalone fixture in `examples/authoring/`. The completed result still needs independent and human review.
+Human plan approval is recorded. The [current-format SDK and examples cutover](one-current-version.md) is on Core `main`; this increment adds only the standalone fixture in `examples/authoring/`.
 
 ## Independent plan review
 
@@ -79,4 +79,6 @@ Agent technical review: Independent GO on the corrected installed paper proof; t
 
 Reviewed revision: Fixture SHA-256 `4fe878147435002df4605464686c0002a325b245cf31eef6cfb023f5b01e3e94`, carried byte for byte into Core `9a771e9`, with SDK and runtime from Core `9080d3e`.
 
-Verification adequacy: The reviewer independently reran both requests. The fresh process verifies the untouched OPEN claim and original receipt. Missing and conflicting receipts are tested on a backup and leave Resume blocked. The original `reviewed-yellow` receipt reconciles with no dispatch, then explicit Resume runs. The non-yellow run covers cancellation separately. Both have two exact writes and receipts, zero preview or late-disable writes, and distinct bundles with the same configuration. Changing only the original native receipt to incorrect tags fails the fresh-process test before reconciliation. This evidence is for a disposable host with one run per store. Separate human review of the result is pending.
+Verification adequacy: The reviewer independently reran both requests. The fresh process verifies the untouched OPEN claim and original receipt. Missing and conflicting receipts are tested on a backup and leave Resume blocked. The original `reviewed-yellow` receipt reconciles with no dispatch, then explicit Resume runs. The non-yellow run covers cancellation separately. Both have two exact writes and receipts, zero preview or late-disable writes, and distinct bundles with the same configuration. Changing only the original native receipt to incorrect tags fails the fresh-process test before reconciliation. This evidence is for a disposable host with one run per store.
+
+Human result decision (2026-12-31): After receiving the exact fixture and result summary, the owner directed completion without further questions. This clears integration of the reviewed disposable fixture.
