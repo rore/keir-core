@@ -110,3 +110,7 @@ The Team authoring guidance correction passed independent offline review, recove
 **The final M4 live Send passed all four grades.** Both settings edits, exact order after reload and both Restores passed with zero calls after authoring. Independent readback confirmed unchanged executable bytes and exact prior approvals. See the [M4 work record](../../.agent-workflow/tasks/bounded-review-text.md#frozen-m4-live-acceptance) for the usage and evidence and the [M6 work record](../../.agent-workflow/tasks/recoverable-apply-once.md) for recovery and untested paths.
 
 **Test runtime:** Core retained a matched **48.85%** reduction. Daymark retained the browser JVM fixture improvement (**13.75%** in the matched two-case check). The candidate for the whole Daymark suite was slower and had four Chromium failures; no aggregate Daymark reduction is verified.
+
+## First-use follow-up
+
+The reported task-to-Studio routing, detached view options and stale results after detail completion have fixes verified in isolation. A separate walkthrough starts from normal Tasks with existing saved views and asks the reviewer to complete everyday goals without a prescribed click sequence. Resolve reproduced blockers and confusing choices, then verify keyboard and pointer use at desktop, phone and short-landscape sizes before merging. This proceeds independently of the [SDK boundary work](authoring-sdk-host-boundary.md).

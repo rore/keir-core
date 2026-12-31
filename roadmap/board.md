@@ -31,6 +31,7 @@
 - reusable-mini-app-bundles
 - broader-language-types
 - response-projection-consumer
+- authoring-sdk-host-boundary
 - proposed-task-patches
 - multi-binding-composition
 - tenant-capability-overlays
