@@ -36,10 +36,10 @@ export function RuleSummary({ rules, title, renderRule = rule => <RuleLines rule
   return <>{rules.map(rule => <div key={rule.entrypoint} className="rule-summary">{!titled && <strong>{rule.event}</strong>}{renderRule(rule)}</div>)}</>;
 }
 
-export function RuleChangeList({ changes, before, after, version, inUse, baselineLabel, afterLabel = "Proposed",
+export function RuleChangeList({ changes, before, after, version, inUse, baselineLabel, afterLabel = "Proposed", details,
   formatValue = value => value ?? "not set", formatField = field => field }: {
   changes: RuleChange[]; before: RuleFacts[]; after: RuleFacts[]; version: number | string; inUse: boolean;
-  baselineLabel?: string; afterLabel?: string;
+  baselineLabel?: string; afterLabel?: string; details?: ReactNode;
   formatValue?: (value: string | undefined, field: string | undefined) => string; formatField?: (field: string) => string;
 }) {
   const parts = (event: string) => Math.max(...[before, after].map(items => items.filter(item => item.event === event).reduce((sum, item) => sum + item.actions.length + (item.refuses || item.returns ? 1 : 0), 0)));
@@ -54,6 +54,7 @@ export function RuleChangeList({ changes, before, after, version, inUse, baselin
           const [start, middle, end] = compared[at];
           return <div key={name}><dt>{name}</dt><dd>{start}{start && middle && " "}{middle && <strong>{middle}</strong>}{(start || middle) && end && " "}{end}</dd></div>;
         })}</dl>}</section>;
-    }) : <p>The rule reads the same as before.</p>}
+    }) : !details && <p>The rule reads the same as before.</p>}
+    {details}
   </section>;
 }

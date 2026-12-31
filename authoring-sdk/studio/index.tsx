@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import StudioComposer from "./StudioComposer";
 import { DecisionButton, RuleChangeList, RuleSummary, RuleVersionSwitch, type RulePane } from "./rules";
-import { ruleChanges, type RuleChange, type RuleFacts } from "./rule-changes";
+import { ruleChanges, type RuleFacts } from "./rule-changes";
 import type { EvaluationView, StudioAction, StudioComparison, StudioSendOptions, StudioSource, StudioState } from "./state";
 
 export { StudioComposer };
@@ -59,31 +59,41 @@ function Examples({ cases, evidence, view }: {
 const baselineLabel = { live: "Live", draft: "Draft", proposal: "Previous proposal" } as const;
 const setting = (value: unknown) => value === undefined ? undefined : JSON.stringify(value, (_key, item) =>
   record(item) ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item);
-const grouping = (view: StudioComparison["source"]["view"]) =>
-  view?.collection ? view.collection.groupBy ?? "None" : undefined;
+const grouping = (view: StudioComparison["source"]["view"]) => view?.collection &&
+  (view.collection.groupBy === null ? "Fixed sections" : `Field ${setting(view.collection.groupBy)}`);
 const ordering = (view: StudioComparison["source"]["view"]) => view?.collection &&
   (view.collection.order.map(({ field, direction, missing }) =>
-    `${field} (${direction === "asc" ? "ascending" : "descending"}, missing ${missing})`).join(", then ") || "None");
+    `${setting(field)} (${direction === "asc" ? "ascending" : "descending"}, missing ${missing})`).join("\n") || "None");
 const limit = (view: StudioComparison["source"]["view"]) =>
   view?.collection ? String(view.collection.limit ?? "Unlimited") : undefined;
 const sections = (view: StudioComparison["source"]["view"]) => view &&
-  (view.sections.map(({ id, label }) => `${label} (${id})`).join(", ") || "None");
+  (view.sections.map(({ id, label }) => `${setting(label)} (${setting(id)})`).join("\n") || "None");
 
-function presentationChanges(previous: StudioComparison["source"], source: StudioSource): RuleChange[] {
-  const changes: RuleChange[] = [];
-  const add = (event: string, label: string, before: string | undefined, after: string | undefined) => {
-    if (before !== after) changes.push({ event, label, part: label, field: label, before, after });
-  };
+function definitionChanges(previous: StudioComparison["source"], source: StudioSource) {
   const keys = new Set([...Object.keys(previous.params ?? {}), ...Object.keys(source.params ?? {})]);
-  for (const key of keys) {
+  const settings = Array.from(keys, key => {
     const value = (params: StudioSource["params"]) => params && Object.hasOwn(params, key) ? setting(params[key]) : undefined;
-    add("Settings", key, value(previous.params), value(source.params));
-  }
-  add("Presentation", "Section order", sections(previous.view), sections(source.view));
-  add("Presentation", "Group by", grouping(previous.view), grouping(source.view));
-  add("Presentation", "Sort order", ordering(previous.view), ordering(source.view));
-  add("Presentation", "Limit", limit(previous.view), limit(source.view));
-  return changes;
+    return { label: key, before: value(previous.params), after: value(source.params) };
+  }).filter(({ before, after }) => before !== after);
+  const presentation = [
+    { label: "Section order", value: sections, changed: setting(previous.view?.sections) !== setting(source.view?.sections) },
+    { label: "Group by", value: grouping, changed: previous.view?.collection?.groupBy !== source.view?.collection?.groupBy },
+    { label: "Sort order", value: ordering, changed: setting(previous.view?.collection?.order) !== setting(source.view?.collection?.order) },
+    { label: "Limit", value: limit, changed: previous.view?.collection?.limit !== source.view?.collection?.limit },
+  ].filter(({ changed }) => changed).map(({ label, value }) => ({ label, before: value(previous.view), after: value(source.view) }));
+  return { settings, presentation };
+}
+
+function DefinitionChanges({ changes, oldLabel, newLabel }: {
+  changes: ReturnType<typeof definitionChanges>; oldLabel: string; newLabel: string;
+}) {
+  const groups = [["Settings", changes.settings], ["Presentation", changes.presentation]] as const;
+  return <>{groups.map(([name, entries]) => entries.length ? <section key={name} aria-label={name}><h5>{name}</h5>
+    {entries.map(({ label, before, after }) => <section key={label}><h6>{label}</h6><dl>
+      <dt>{oldLabel}</dt><dd style={{ whiteSpace: "pre-wrap" }}>{before ?? "Not set"}</dd>
+      <dt>{newLabel}</dt><dd style={{ whiteSpace: "pre-wrap" }}>{after ?? "Not set"}</dd>
+    </dl></section>)}
+  </section> : null)}</>;
 }
 
 function Source({ source, comparison, evidence, draft = false }: { source: StudioSource; comparison?: StudioComparison;
@@ -91,12 +101,15 @@ function Source({ source, comparison, evidence, draft = false }: { source: Studi
   const before = comparison?.source.rules, after = source.review.rules;
   // Compare rule descriptions, not host-specific compiled program storage.
   const programs = (rules: RuleFacts[]) => rules.map(rule => ({ entrypoint: rule.entrypoint, source: JSON.stringify(rule) }));
+  const changes = comparison && definitionChanges(comparison.source, source);
+  const afterLabel = draft ? "Draft" : "Proposed";
   return <>
-    {comparison && before && <RuleChangeList changes={[
-      ...ruleChanges({ rules: before, programs: programs(before) }, { rules: after, programs: programs(after) }),
-      ...presentationChanges(comparison.source, source),
-    ]} before={before} after={after} version={comparison.id} inUse={comparison.kind === "live"}
-      baselineLabel={baselineLabel[comparison.kind]} afterLabel={draft ? "Draft" : "Proposed"} />}
+    {comparison && before && <RuleChangeList
+      changes={ruleChanges({ rules: before, programs: programs(before) }, { rules: after, programs: programs(after) })}
+      before={before} after={after} version={comparison.id} inUse={comparison.kind === "live"}
+      baselineLabel={baselineLabel[comparison.kind]} afterLabel={afterLabel}
+      details={changes && (changes.settings.length || changes.presentation.length)
+        ? <DefinitionChanges changes={changes} oldLabel={baselineLabel[comparison.kind]} newLabel={afterLabel} /> : undefined} />}
     <h4>What it does</h4><RuleSummary rules={after} />
     {source.review.dependencies?.map(({ outcome, mode, links }) => <section key={outcome} aria-label={`Outcome ${outcome} dependencies`}>
       {mode === "independent" ? <p>Outcome {outcome}: independent hooks</p> : <ul>{links.map(({ declaration, example }, index) =>
@@ -107,7 +120,11 @@ function Source({ source, comparison, evidence, draft = false }: { source: Studi
     </section>}
     {source.params && <section aria-label="Resolved settings"><h4>Resolved settings</h4><Exact value={source.params} /></section>}
     {source.view?.collection && <section aria-label="Collection presentation"><h4>Collection presentation</h4>
-      <Facts value={{ "Group by": grouping(source.view), "Sort order": ordering(source.view), Limit: limit(source.view) }} />
+      <dl>
+        <dt>Group by</dt><dd>{grouping(source.view)}</dd>
+        <dt>Sort order</dt><dd style={{ whiteSpace: "pre-wrap" }}>{ordering(source.view)}</dd>
+        <dt>Limit</dt><dd>{limit(source.view)}</dd>
+      </dl>
     </section>}
     {!!source.review.gaps.length && <section aria-label="Not tested by the examples"><h4>Example coverage</h4><ul>
       {source.review.gaps.map((gap, index) => <li key={index}>{gap.rule}: {gap.what}{!gap.checked && " (coverage could not be determined)"}</li>)}

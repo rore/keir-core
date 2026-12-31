@@ -22,6 +22,7 @@ const state = { version: 8, messages: [],
   draft: { revisionId: 'draft-b', source: proposal } };
 const compareWith = (kind, id, { params, view }) => ({ kind, id, source: { rules, params, view } });
 const render = (value = state) => renderToStaticMarkup(createElement(Studio, { state: value, pending: false, act: async () => false }));
+const changes = markup => markup.split('<section aria-label="What changes">')[1]?.split('<h4>What it does</h4>')[0] ?? '';
 
 test('proposals label the exact comparison source, separately from Live', () => {
   const markup = render({ ...state, proposal: { id: 'offer-q', source: proposal,
@@ -29,10 +30,11 @@ test('proposals label the exact comparison source, separately from Live', () => 
   assert.match(markup, /What changes from Previous proposal offer-p/);
   assert.match(markup, /Live revision live-a is in use/);
   assert.doesNotMatch(markup, /What changes from Draft draft-b|The rule reads the same as before/);
-  assert.match(markup, /Exclude.*Previous proposal.*not set.*Proposed.*\[\]/s);
-  assert.match(markup, /Group by.*None.*journal/s);
-  assert.match(markup, /Sort order.*author \(ascending, missing last\), then year \(descending, missing first\).*year \(descending, missing first\), then author \(ascending, missing last\)/s);
-  assert.match(markup, /Limit.*Previous proposal.*4.*Proposed.*Unlimited/s);
+  const comparison = changes(markup);
+  assert.match(comparison, /<h6>exclude<\/h6>.*Previous proposal.*Not set.*Proposed.*\[\]/s);
+  assert.match(comparison, /<h6>Group by<\/h6>.*Fixed sections.*Field &quot;journal&quot;/s);
+  assert.match(comparison, /<h6>Sort order<\/h6>.*author&quot; \(ascending, missing last\)\n&quot;year.*year&quot; \(descending, missing first\)\n&quot;author/s);
+  assert.match(comparison, /<h6>Limit<\/h6>.*Previous proposal.*4.*Proposed.*Unlimited/s);
 });
 
 test('a limit-only change is visible and legacy proposals have no invented comparison', () => {
@@ -41,8 +43,20 @@ test('a limit-only change is visible and legacy proposals have no invented compa
   const label = 'What changes from Live live-a';
   const markup = render({ ...state, proposal: { ...offer, comparison: compareWith('live', 'live-a', live) } });
   assert.ok(markup.includes(label));
-  assert.match(markup, /Limit.*<dt>Live<\/dt><dd><strong>4<\/strong>.*<dt>Proposed<\/dt><dd><strong>Unlimited<\/strong>/s);
+  assert.match(changes(markup), /<h6>Limit<\/h6>.*<dt>Live<\/dt><dd[^>]*>4<\/dd>.*<dt>Proposed<\/dt><dd[^>]*>Unlimited<\/dd>/s);
   assert.doesNotMatch(markup, /The rule reads the same as before/);
   assert.doesNotMatch(render({ ...state, proposal: offer }), /What changes from/);
   assert.ok(render().includes(label), 'A saved Draft still compares to the active Live revision.');
+});
+
+test('structured changes preserve exact case, whitespace and grouping identity', () => {
+  const previous = source({ tag: 'alpha beta', flag: false, Flag: true }, { groupBy: null, order: [], limit: 3 });
+  const current = source({ tag: 'alpha  beta', flag: true, Flag: false }, { groupBy: 'None', order: [], limit: 3 });
+  const markup = changes(render({ ...state, proposal: { id: 'offer', source: current,
+    comparison: compareWith('live', 'live-a', previous) } }));
+  assert.match(markup, /<h6>tag<\/h6>.*&quot;alpha beta&quot;<\/dd>.*&quot;alpha  beta&quot;<\/dd>/s);
+  assert.match(markup, /<h6>flag<\/h6>.*>false<\/dd>.*>true<\/dd>/s);
+  assert.match(markup, /<h6>Flag<\/h6>.*>true<\/dd>.*>false<\/dd>/s);
+  assert.match(markup, /<h6>Group by<\/h6>.*>Fixed sections<\/dd>.*>Field &quot;None&quot;<\/dd>/s);
+  assert.doesNotMatch(markup, /The rule reads the same as before/);
 });
