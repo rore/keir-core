@@ -7,13 +7,6 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NumericCompilerTest {
-    // Only the selected new identities change; every other historical authoring byte stays pinned.
-    static byte[] retainedAuthoringArtifact(byte[] golden) {
-        var expected=parse(golden);
-        expected.put("format","keir-artifact/4"); expected.put("compiler",KeirCompiler.IDENTITY);
-        return bytes(expected);
-    }
-    static String retainedAuthoringDigest(byte[] golden) { return StrictData.digest(parse(retainedAuthoringArtifact(golden))); }
     private final KeirCompiler compiler=new KeirCompiler();
     @SuppressWarnings("unchecked") private static Map<String,Object> map(Object value) { return (Map<String,Object>)value; }
     private static byte[] bytes(Object value) { return StrictData.canonical(value); }
@@ -28,14 +21,14 @@ class NumericCompilerTest {
                 ? Map.of("maybe",Map.of("type","Decimal","optional",true),"zero",Map.of("type","Integer","optional",true))
                 : Map.of("flag","Boolean","text","String","tags","Tags")));
         types.put("Output",Map.of("kind","record","fields",Map.of("value",output)));
-        return new TreeMap<>(Map.of("format","keir-dcm/4","domain",Map.of("id","numeric.test","version","1"),
+        return new TreeMap<>(Map.of("format","keir-dcm/6","domain",Map.of("id","numeric.test","version","1"),
                 "hostKey",Map.of("source","requestKey","type","numeric.Key"),"types",types,"capabilities",Map.of(),
                 "entrypoints",Map.of("Run",Map.of("input","Input","output","Output","trigger","EVENT","placement","AFTER_COMMIT",
                         "consumer",Map.of("id","numeric.report","version","1","kind","EVENT_REPORT"),
                         "event",Map.of("idType","EventId","sourceType","OwnerId")))));
     }
     private Map<String,Object> source(Map<String,Object> model,List<Object> steps,Object returned) {
-        return new TreeMap<>(Map.of("language","keir/3","domain",Map.of("id","numeric.test","version","1","fingerprint",StrictData.digest(model)),
+        return new TreeMap<>(Map.of("language","keir/5","domain",Map.of("id","numeric.test","version","1","fingerprint",StrictData.digest(model)),
                 "entrypoint","Run","name","numeric-rule","steps",steps,"return",Map.of("record",Map.of("value",returned))));
     }
     private KeirCompiler.Compilation compile(Object source,Object model) {
@@ -51,17 +44,16 @@ class NumericCompilerTest {
         var fields=new TreeMap<>(map(map(types.get("Input")).get("fields"))); fields.put("at",Map.of("type","Timestamp","optional",true));
         types.put("Input",Map.of("kind","record","fields",fields));
         models.put("numeric-timestamp",timestamp);
-        models.put("retained-names",map(parse(Files.readAllBytes(Path.of("..","conformance","keir-4","retained-names.json"))).get("dcm")));
-        models.put("retained-current",parse(Files.readAllBytes(Path.of("..","conformance","keir-3","dcm-guarded-result.json"))));
+        models.put("guarded-result",parse(Files.readAllBytes(Path.of("..","conformance","core","dcm-guarded-result.json"))));
         for (String name:List.of("stock","quote")) models.put(name,parse(Files.readAllBytes(Path.of("..","examples","numeric",name,"dcm.json"))));
         var rows=new ArrayList<Object>();
         for (var entry:models.entrySet()) {
             var dcm=Dcm.parse(entry.getValue()); byte[] descriptor=dcm.descriptorBytes();
             var names=dcm.descriptors().getFileList().stream().map(com.google.protobuf.DescriptorProtos.FileDescriptorProto::getName).toList();
             assertEquals("keir_read.proto",names.getLast());
-            assertEquals("keir-dcm/4".equals(entry.getValue().get("format")),names.contains("keir_numeric.proto"));
+            assertTrue(names.contains("keir_numeric.proto"));
             if (names.contains("google/protobuf/timestamp.proto")) assertEquals("google/protobuf/timestamp.proto",names.getFirst());
-            if (names.contains("keir_numeric.proto")) assertEquals("keir_numeric.proto",names.get(names.size()-2));
+            assertEquals("keir_numeric.proto",names.get(names.size()-2));
             if (entry.getKey().equals("numeric-optionals")) {
                 var record=dcm.fileDescriptor().findMessageTypeByName("Input");
                 assertTrue(record.findFieldByName("zero").toProto().getProto3Optional());
@@ -74,8 +66,8 @@ class NumericCompilerTest {
                     "sha256",HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(descriptor))));
         }
         byte[] batch=bytes(Map.of("cases",rows));
-        assertArrayEquals(Files.readAllBytes(Path.of("..","conformance","keir-4","descriptors.json")),batch);
         Files.write(Path.of("target","numeric-descriptors.json"),batch);
+        assertArrayEquals(Files.readAllBytes(Path.of("..","conformance","numbers","descriptors.json")),batch);
     }
 
     @Test void compileRealNonnumericIntegerAndDecimalMeasurementRules() throws Exception {
@@ -85,12 +77,11 @@ class NumericCompilerTest {
             map(model.get("types")).put("Input",Map.of("kind","record","fields",Map.of("owner","OwnerId","value",type,"divisor",type)));
             map(model.get("types")).put("Output",Map.of("kind","record","fields",Map.of("owner","OwnerId","value",type)));
             boolean plain=type.equals("Boolean"), decimal=type.equals("Decimal");
-            if (plain) model.put("format","keir-dcm/3");
             var steps=List.<Object>of(Map.of("id","a","let",Map.of("cel","input.value")),
                     Map.of("id","b","let",Map.of("cel",plain ? "a != input.divisor" : decimal ? "a * decimal(\"1.5\")" : "a * 3")),
                     Map.of("id","c","let",Map.of("cel",plain ? "b" : "b / input.divisor")),
                     Map.of("id","d","let",Map.of("cel",plain ? "c" : decimal ? "round(c,2,\"HALF_EVEN\")" : "c + 1")));
-            var source=source(model,steps,Map.of("cel","d")); if (plain) source.put("language","keir/2");
+            var source=source(model,steps,Map.of("cel","d"));
             source.put("return",Map.of("record",Map.of("owner",Map.of("cel","input.owner"),"value",Map.of("cel","d"))));
             var compiled=compile(source,model); assertTrue(compiled.succeeded(),type+": "+compiled.diagnostics());
             assertArrayEquals(compiled.artifact(),compile(source,model).artifact());
@@ -133,8 +124,8 @@ class NumericCompilerTest {
         var target=Path.of("target","numeric-integration.json");
         Files.createDirectories(target.getParent());
         byte[] batch=bytes(Map.of("cases",rows));
-        assertArrayEquals(Files.readAllBytes(Path.of("..","conformance","keir-4","engine-matrix.json")),batch);
         Files.write(target,batch);
+        assertArrayEquals(Files.readAllBytes(Path.of("..","conformance","numbers","engine-matrix.json")),batch);
         assertEquals(97,rows.size());
     }
 
@@ -182,7 +173,7 @@ class NumericCompilerTest {
     }
 
     @Test void compileMissingSectionElevenCasesWithIndependentLiteralOracles() throws Exception {
-        var fixture=parse(Files.readAllBytes(Path.of("..","conformance","keir-4","acceptance.json")));
+        var fixture=parse(Files.readAllBytes(Path.of("..","conformance","numbers","acceptance.json")));
         var rows=new ArrayList<Object>();
         for (Object raw:(List<?>)fixture.get("rounding")) {
             var table=map(raw); String mode=(String)table.get("mode");
@@ -217,14 +208,14 @@ class NumericCompilerTest {
             for (boolean maskFirst:List.of(true,false)) acceptanceRow(rows,"masked-"+op+"-"+timeFirst+"-"+maskFirst,
                     maskFirst ? mask+" "+op+" ("+joined+")" : "("+joined+") "+op+" "+mask,"Boolean",op.equals("||"),Map.of());
         }
-        var boundaries=parse(Files.readAllBytes(Path.of("..","conformance","keir-4","host-boundaries.json")));
+        var boundaries=parse(Files.readAllBytes(Path.of("..","conformance","numbers","host-boundaries.json")));
         var handlerSource=map(boundaries.get("source"));
         map(map(map(((List<?>)handlerSource.get("steps")).get(4)).get("onError")).get("DENIED")).put("record",Map.of(
                 "integer",Map.of("literal","-7","type","Integer"),"decimal",Map.of("literal","0.5","type","Decimal")));
         var handler=compile(handlerSource,boundaries.get("dcm")); assertTrue(handler.succeeded(),handler.diagnostics().toString());
         byte[] batch=bytes(Map.of("cases",rows,"handlerArtifact",parse(handler.artifact()))); assertTrue(batch.length<1_048_576);
-        assertArrayEquals(Files.readAllBytes(Path.of("..","conformance","keir-4","acceptance-artifacts.json")),batch);
         Files.write(Path.of("target","numeric-acceptance.json"),batch);
+        assertArrayEquals(Files.readAllBytes(Path.of("..","conformance","numbers","acceptance-artifacts.json")),batch);
     }
 
     @Test void compileCompleteStockAndQuoteProgramsOnceForBothRuntimes() throws Exception {
@@ -244,12 +235,12 @@ class NumericCompilerTest {
     }
 
     @Test void compileGuardedNumericHostBoundariesOnceForBothRuntimes() throws Exception {
-        var document=parse(Files.readAllBytes(Path.of("..","conformance","keir-4","host-boundaries.json")));
+        var document=parse(Files.readAllBytes(Path.of("..","conformance","numbers","host-boundaries.json")));
         var model=map(document.get("dcm")); var source=map(document.get("source"));
         var compiled=compile(source,model);
         assertTrue(compiled.succeeded(),compiled.diagnostics().toString());
-        assertArrayEquals(Files.readAllBytes(Path.of("..","conformance","keir-4","host-boundaries-artifact.json")),compiled.artifact());
         Files.write(Path.of("target","numeric-host-boundaries.json"),compiled.artifact());
+        assertArrayEquals(Files.readAllBytes(Path.of("..","conformance","numbers","host-boundaries-artifact.json")),compiled.artifact());
         // Unguarded access, mixed numeric branches and unguarded presence tests fail closed.
         for (String forbidden:List.of("read.integer","g ? read.integer : decimal(\"0\")",
                 "has(read.optionalInteger) ? read.optionalInteger : 0", "!g ? read.integer : 0")) {
@@ -269,30 +260,7 @@ class NumericCompilerTest {
         }
     }
 
-    @Test void retainedNominalNamesAndDescriptorBytesDoNotAcquireNumericMeaning() throws Exception {
-        var retained=model("Boolean",false); retained.put("format","keir-dcm/3");
-        var types=map(retained.get("types"));
-        types.put("Integer",Map.of("kind","nominal","base","String"));
-        types.put("Decimal",Map.of("kind","nominal","base","String"));
-        types.put("Input",Map.of("kind","record","fields",Map.of("integer","Integer","decimal","Decimal")));
-        var source=source(retained,List.of(Map.of("id","value","let",Map.of("literal","not-a-number","type","Integer"))),
-                Map.of("cel","value == input.integer")); source.put("language","keir/2");
-        var compiled=compile(source,retained);
-        assertTrue(compiled.succeeded(),compiled.diagnostics().toString());
-        var dcm=Dcm.parse(retained);
-        assertEquals("nominal",dcm.type("Integer").kind());
-        assertEquals("keir-record-descriptors/2",map(parse(compiled.artifact()).get("modelRef")).get("descriptorRecipe"));
-        assertEquals(1,dcm.descriptors().getFileCount());
-        assertEquals(com.google.protobuf.Descriptors.FieldDescriptor.Type.STRING,
-                dcm.fileDescriptor().findMessageTypeByName("Input").findFieldByName("integer").getType());
-        byte[] batch=bytes(Map.of("dcm",retained,"artifact",parse(compiled.artifact()),
-                "input",Map.of("integer","not-a-number","decimal","also-not-a-number")));
-        assertArrayEquals(Files.readAllBytes(Path.of("..","conformance","keir-4","retained-names.json")),batch);
-        Files.write(Path.of("target","numeric-retained.json"),batch);
-        source.put("return",Map.of("record",Map.of("value",Map.of("cel","1 == 1"))));
-        assertFalse(compile(source,retained).succeeded());
-        source.put("language","keir/3");
-        assertFalse(compile(source,retained).succeeded());
+    @Test void numberTypeNamesAreReserved() {
         var numeric=model("Boolean",false);
         map(numeric.get("types")).put("Integer",Map.of("kind","nominal","base","String"));
         assertFalse(compile(source(numeric,List.of(Map.of("id","marker","let",Map.of("literal",true))),Map.of("literal",true)),numeric).succeeded());

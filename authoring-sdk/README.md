@@ -6,15 +6,18 @@ You supply the parts that only your application knows: what extensions may use, 
 
 This guide is for developers. If Keir is new to you, read [Inside Keir](https://github.com/rore/keir-core/blob/main/docs/inside-keir.md) first.
 
-**What's released.** Authoring SDK 0.1.2 works with `@keir/runtime-node` 0.5.2 and [models without settings](https://github.com/rore/keir-core/blob/main/docs/specs/compiler-artifact.md#source-and-artifact-identity). Sections marked *not released yet* describe the `main` branch. The SDK is experimental, so its API can change between versions.
+**What's released.** Authoring SDK 0.1.2 with `@keir/runtime-node` 0.5.2. This guide describes the next release, which uses a newer format, so read the [guide for 0.1.2](https://github.com/rore/keir-core/blob/11a68a1bfe9ea551d6467ad32abda936d49013f5/authoring-sdk/README.md) to use the released packages. Sections marked *not released yet* are new since then. The SDK is experimental, so its API can change between versions.
 
 ## Run the example
 
 The [example](https://github.com/rore/keir-core/tree/main/examples/authoring) is a small booking app. An administrator describes what should happen to bookings with guests, and the app then does it.
 
-You need Node.js 24.14.1 or later and Java 21. From a copy of the Keir repository:
+You need Node.js 24.14.1 or later and Java 21. Get a copy of the released version and run it:
 
 ```sh
+git clone https://github.com/rore/keir-core.git
+cd keir-core
+git checkout 11a68a1  # the last version for these packages
 cd examples/authoring
 RELEASES=https://github.com/rore/keir-core/releases/download
 curl -fLO "$RELEASES/v0.5.2/keir-runtime-node-0.5.2.tgz" &&
@@ -32,6 +35,9 @@ It stops if a checksum doesn't match. If your Mac has no `sha256sum`, use `shasu
 
 ```powershell
 $ErrorActionPreference = 'Stop'
+git clone https://github.com/rore/keir-core.git
+cd keir-core
+git checkout 11a68a1  # the last version for these packages
 cd examples/authoring
 $releases = 'https://github.com/rore/keir-core/releases/download'
 $packages = @{ 'v0.5.2' = 'keir-runtime-node-0.5.2.tgz'; 'authoring-sdk-v0.1.2' = 'keir-authoring-0.1.2.tgz' }
@@ -78,6 +84,7 @@ node run.mjs "Refuse a booking with more guests than seats"
 | `send` | Sends the message, the recent conversation and what your application offers to the AI provider. The assistant answers, asks a question or makes a proposal. The SDK shows a proposal only if it compiles, can be described completely and passes its own examples |
 | `confirm` | Saves the proposal as a draft, then runs its examples again |
 | `check` | Runs the draft's examples again. This removes the draft's approval. The rule in use keeps its own approval and evidence |
+| `revise-settings` | Saves and checks a new settings draft through the headless SDK. The executable bundle and rule in use stay the same |
 | `approve` | Records that this person approved this exact version with these results. It works only if the examples passed and ran every extension in the draft |
 | `activate` | Puts the approved draft in use |
 | `disable` | Turns off the extension in use |
@@ -267,6 +274,8 @@ You can also send the same command again, from the same person and session, with
 
 If `confirm` was interrupted after it saved the draft, use `check` to finish. Offer `approve` only when `draft.evidence.eligible` is true.
 
+For `revise-settings`, pass the current command `version`, an `operationId`, the exact `source: { kind: 'live' | 'draft', id }`, and the complete typed `params`. Supply `expectations` for every source case in order: `{ caseId, expected }`, plus `collectionExpected` for a collection. Each expected row supplies the original `step` and independently chosen `facts`. The SDK keeps case inputs, program defaults, and executable bytes and checks the new configuration. A pending offer or stale source blocks the command. If interrupted after saving, replay the exact request to read its status and use `check` on the unchecked draft. Approval and activation remain separate.
+
 ## Show a saved view
 
 *Not released yet.* An evaluation answers for one record. `evaluateReviewCollection` from `@keir/authoring/review-collection` runs it for many, then groups, sorts and limits them:
@@ -349,6 +358,6 @@ The [reading list test](https://github.com/rore/keir-core/blob/main/examples/aut
 | `/compiler` | Compile |
 | `/studio/rules`, `/studio/rule-changes` | Show a rule, or what changed in it |
 
-- Save the `source.preparation` that comes back with a proposal. It names the instructions and checks that the proposal was made with.
+- Save the `source.preparation` that comes back with a proposal. It says which instructions and checks the proposal was made with.
 - `readAuthoringCatalog` and `resolvePublishedDefinition` need a synchronous permission check. A promise stops the call.
 - If the assistant claims a link between two extensions that your application doesn't support, `error.linkClaims` says which one. It's what the assistant claimed, not evidence.

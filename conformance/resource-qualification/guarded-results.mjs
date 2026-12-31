@@ -37,7 +37,7 @@ export async function runGuardedResultQualification(context) {
     const count = Math.min(256, left); value.padding[index] = 'p'.repeat(count); left -= count;
   }
   assert.equal(left, 0); assert.equal(canonicalBytes(value).length, 8192);
-  const source = canonicalBytes({ language: 'keir/2', domain: { ...model.domain, fingerprint: digest(modelBytes) },
+  const source = canonicalBytes({ language: 'keir/5', domain: { ...model.domain, fingerprint: digest(modelBytes) },
     entrypoint: 'RecordArrived', name: 'guarded-result-retention-boundary', steps: [
       { id: 'g', let: { cel: 'input.createNew' } }, { id: 'h', let: { cel: 'input.enabled' } },
       ...Array.from({ length: 4 }, (_, index) => ({ id: 'a' + index,

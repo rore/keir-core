@@ -2,8 +2,7 @@ import { compareMiniApp, prepareMiniApp } from '@keir/runtime-node/mini-app';
 import Ajv from 'ajv';
 import { admissionModel, canonicalSourceDigest, digest, json } from './identity.mjs';
 import { isCompilerDiagnosticCode, sourceBindingRepair } from './compiler.mjs';
-import { CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, declaresReviewText, declaresSettings, EVALUATION_PACKET_PIN, isCollectionPreparationPin,
-  isCurrentPreparation, preparationPinForView, SETTINGS_PACKET_PIN, supportsEvaluation, supportsReviewText, supportsSettings } from './preparation-packet.mjs';
+import { declaresEvaluation, declaresSettings } from './preparation-packet.mjs';
 import { checkCollectionRows, validCollection, validCollectionOutputs } from './review-collection.mjs';
 
 export class PreparationError extends Error {
@@ -97,7 +96,8 @@ export function validateScopedOperations(cases, isolation, entries, { checkExpec
 }
 
 // The caller parses the Core wire, owns the base/snapshot check and supplies
-// current published definitions and the native case validator.
+// current published definitions and the native case validator. Without a packet, the result only shows that the
+// programs compile and fit together. It names no preparation, so it can't become a proposal.
 export async function preparePublishedMiniApp(candidate, { compiler, resolveDefinition, validatePlan, check, signal, useHostRegistry, admit, packet, isolation, params: priorParams }) {
   check(candidate);
   // Freeze the independent expectations before compilation can return anything.
@@ -107,8 +107,8 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
   });
   if (candidate.view !== undefined) {
     const { collection, ...view } = candidate.view ?? {};
-    if (!supportsEvaluation(packet) || !packet.validView(view) || Object.hasOwn(candidate.view, 'collection')
-        && (!isCollectionPreparationPin(packet.manifestDigest) || isolation?.collection?.entrypoint !== view.entrypoint
+    if (!packet?.validView(view) || Object.hasOwn(candidate.view, 'collection')
+        && (isolation?.collection?.entrypoint !== view.entrypoint
           || !validCollection(collection, isolation.collection.fields, view.sections)))
       throw new PreparationError('INVALID_EVALUATION_VIEW', '/view');
   }
@@ -121,13 +121,6 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
   });
   const models = definitions.map(definition => JSON.parse(definition.dcmBytes));
   const configured = models.some(declaresSettings), evaluation = models.some(declaresEvaluation);
-  const reviewText = models.some(declaresReviewText);
-  if (reviewText && !supportsReviewText(packet))
-    throw new PreparationError('REVIEW_UNAVAILABLE', '/programs');
-  if (configured && !supportsSettings(packet))
-    throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
-  if (evaluation && !supportsEvaluation(packet))
-    throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
   if (candidate.view !== undefined && !evaluation)
     throw new PreparationError('INVALID_EVALUATION_VIEW', '/view');
   if (evaluation) validateEvaluationCases(candidate.programs, candidate.cases, models, candidate.view, isolation);
@@ -157,23 +150,22 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
   // their complete values explicitly, including when they match the defaults.
   const params = configured ? priorParams ?? JSON.parse(Buffer.from(artifacts[candidate.programs[0].entrypoint]).toString('utf8')).params?.defaults : undefined;
   const bundle = admitPublishedMiniApp(candidate.programs, artifacts, resolveDefinition, useHostRegistry, admit, params);
-  for (const [index, { digest: caseDigest, frozen }] of cases.entries()) {
-    const { expected } = JSON.parse(frozen);
-    const identity = { bundleDigest: bundle.bundleDigest, caseDigest };
-    const result = compareMiniApp({ ...identity, rows: expected }, {
-      ...identity, rows: expected.map(({ step }) => ({ step, state: 'UNKNOWN' })),
-    });
-    if (result.status !== 'INCONCLUSIVE') throw new PreparationError('CASE_EXPECTATIONS_INVALID', `/cases/${index}/expected`);
-  }
+  for (const [index, { digest: caseDigest, frozen }] of cases.entries())
+    validateExpectedRows(JSON.parse(frozen).expected, bundle.bundleDigest, caseDigest, index);
   check(candidate);
-  const evaluationPin = isCurrentPreparation(packet) ? CURRENT_EVALUATION_PACKET_PIN : EVALUATION_PACKET_PIN;
-  const preparation = packet?.reviewDependencies ? preparationPinForView(packet, candidate.view, configured, reviewText)
-    : configured ? SETTINGS_PACKET_PIN : evaluation ? evaluationPin : undefined;
-  return { bundleDigest: bundle.bundleDigest, artifacts, cases, ...(preparation && { preparation }),
+  return { bundleDigest: bundle.bundleDigest, artifacts, cases, ...(packet && { preparation: packet.manifestDigest }),
     ...(configured && { params: bundle.params, configDigest: bundle.configDigest }) };
 }
 
-function validateEvaluationCases(programs, cases, models, view, isolation) {
+export function validateExpectedRows(expected, bundleDigest, caseDigest, index) {
+  const identity = { bundleDigest, caseDigest };
+  const result = compareMiniApp({ ...identity, rows: expected }, {
+    ...identity, rows: expected.map(({ step }) => ({ step, state: 'UNKNOWN' })),
+  });
+  if (result.status !== 'INCONCLUSIVE') throw new PreparationError('CASE_EXPECTATIONS_INVALID', `/cases/${index}/expected`);
+}
+
+export function validateEvaluationCases(programs, cases, models, view, isolation) {
   const evaluated = programs.flatMap(({ entrypoint }, index) => {
     const model = models[index], hook = model.entrypoints[entrypoint];
     return hook?.consumer?.kind === 'EVALUATION' ? [{ entrypoint, fields: model.types[hook.output].fields, model }] : [];
@@ -246,7 +238,7 @@ export function admitPublishedMiniApp(programs, artifacts, resolveDefinition, us
       useHostRegistry ? pins => resolveDefinition(pins.modelRef.digest, pins.hook) : undefined);
     if (artifact.sourceDigest !== canonicalSourceDigest(source))
       throw new PreparationError('ARTIFACT_MISMATCH', `/programs/${index}/source`);
-    configured ||= artifact.format === 'keir-artifact/5' || artifact.format === 'keir-artifact/6';
+    configured ||= artifact.params !== undefined;
     const artifactDigest = digest(bytes);
     bindings[entrypoint] = { artifact: bytes, host, hook: entrypoint };
     models[entrypoint] = boundModel;

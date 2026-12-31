@@ -25,7 +25,7 @@ class BoundEffectRuntimeTest {
     static final String KEY_TYPE="sample.RequestUuid/1";
     static final UUID KEY=UUID.fromString("00000000-0000-4000-8000-000000000001");
     static byte[] file(String file) throws IOException {
-        try(var stream=BoundEffectRuntimeTest.class.getResourceAsStream("/keir-2/"+file)) {
+        try(var stream=BoundEffectRuntimeTest.class.getResourceAsStream("/core/"+file)) {
             assertNotNull(stream,file); return stream.readAllBytes();
         }
     }
@@ -126,7 +126,7 @@ class BoundEffectRuntimeTest {
         denied(KeirRuntime.prepareProgram(canonical(artifact),bound),"ARTIFACT_INVALID","/artifact/expressions");
         artifact=document(bytes);
         map(map(artifact.get("expressions"),"").get("e3"),"").put("variables",
-                Map.of("eligible","Boolean","eligibleProject","ProjectId","input","TaskCompletedInput","source","Task","created","CreatedTask"));
+                Map.of("eligible","Boolean","eligibleProject","ProjectId","input","TaskCompletedInput","source","Task"));
         denied(KeirRuntime.prepareProgram(canonical(artifact),bound),"ARTIFACT_INVALID","/artifact/return/fields/status");
         var prepared=prepare("handler",bound);
         assertTrue(calls.isEmpty());

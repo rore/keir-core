@@ -3,6 +3,7 @@ import json
 from io import BytesIO
 from pathlib import Path
 import runpy
+from subprocess import CompletedProcess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -16,113 +17,66 @@ verify_assets = verifier["verify_assets"]
 
 
 class ReleaseAssetTest(unittest.TestCase):
-    def test_release_versions_select_the_artifact_producer(self):
-        producer = verifier["compiler_version"]
-        self.assertEqual(
-            [producer(version) for version in ("0.2.0", "0.3.0", "0.3.1", "0.4.0", "0.5.0", "0.5.1", "0.5.2", "0.6.0")],
-            ["0.2.0", "0.3.0", "0.3.1", "0.4.0", "0.5.0", "0.5.0", "0.5.0", "0.5.0"],
-        )
-        evaluation = verifier["evaluation_compiler_version"]
-        self.assertIsNone(evaluation("0.5.2"))
-        self.assertEqual(evaluation("0.6.0"), "0.6.0")
-        configured = verifier["configured_compiler_version"]
-        self.assertIsNone(configured("0.5.2"))
-        self.assertEqual(configured("0.6.0"), "0.7.0")
-        asset = verifier["authoring_asset"]
-        self.assertEqual(asset("0.5.2"), "keir-authoring-0.1.0.tgz")
-        self.assertEqual(asset("0.6.0"), "keir-authoring-0.1.3.tgz")
-
-    def test_numeric_package_selection_keeps_old_bytes_and_complete_oracles(self):
-        from subprocess import CompletedProcess
+    def test_release_profile_matches_the_source(self):
         root = Path(__file__).resolve().parents[1]
-        select = verifier["numeric_smoke_inputs"]
-        corpus = root / "conformance/keir-4"
-        calls = []
+        java = (root / "compiler-java/src/main/java/dev/keir/compiler/KeirCompiler.java").read_text(encoding="utf-8")
+        self.assertIn(f'public static final String IDENTITY = "{verifier["COMPILER"]}";', java)
+        sdk = json.loads((root / "authoring-sdk/package.json").read_bytes())
+        self.assertEqual(verifier["AUTHORING_ASSET"], f"keir-authoring-{sdk['version']}.tgz")
 
-        def fixture_compiler(args, **kwargs):
-            # Unit transport stub only; real packaged compilation remains a hosted smoke obligation.
-            name = Path(args[-2]).name.removesuffix("-source.json")
-            calls.append(name)
-            if name == "retained-names":
-                data = verifier["canonical"](json.loads((corpus / "retained-names.json").read_bytes())["artifact"])
-            elif name == "boundaries":
-                data = (corpus / "host-boundaries-artifact.json").read_bytes()
-            else:
-                data = (root / "examples/numeric" / name / "artifact.json").read_bytes()
-            return CompletedProcess(args, 0, stdout=data)
+    def inputs(self, name, fixture_compiler):
+        # Transport stub only; real packaged compilation belongs to the installed-package smoke.
+        root, select, sources = Path(__file__).resolve().parents[1], verifier[name], []
 
-        with tempfile.TemporaryDirectory() as directory, patch.dict(select.__globals__, {"run": fixture_compiler}):
-            rows = select(root, Path("compiler.jar"), Path(directory))
-            self.assertEqual(calls, ["retained-names", "stock", "quote", "boundaries"])
-            self.assertEqual(len(rows), 109)
-            by_id = {row["scenario"]["id"]: row for row in rows}
-            self.assertEqual(by_id["matrix-expression-only-size"]["scenario"]["expect"]["outcome"]["result"], {"value": True})
-            retained = by_id["retained-names"]
-            self.assertEqual(json.loads(Path(retained["model"]).read_bytes())["types"]["Integer"], {"base": "String", "kind": "nominal"})
-            self.assertEqual(retained["scenario"]["given"]["input"]["integer"], "not-a-number")
-            self.assertEqual(by_id["stock"]["scenario"]["expect"]["calls"][1]["args"], {"itemId": "item1", "quantity": "3"})
-            self.assertEqual(by_id["quote"]["event"], {"id": "attempt1", "source": "quote1"})
-            self.assertEqual(by_id["boundary-bad-protected-integer"]["scenario"]["expect"]["calls"], [])
-            invalid = by_id["boundary-unused-confirmed-invalid"]["scenario"]["expect"]["outcome"]
-            self.assertEqual(invalid["error"]["code"], "ADAPTER_INVALID")
-            self.assertEqual(invalid["effects"][0]["state"], "CONFIRMED")
-            handler = by_id["boundary-handler-failure"]["scenario"]["expect"]["outcome"]
-            self.assertEqual(handler["error"]["cause"], {"code": "DENIED", "path": "/steps/4"})
-        with tempfile.TemporaryDirectory() as directory, patch.dict(select.__globals__, {
-                "run": lambda *args, **kwargs: CompletedProcess(args, 0, stdout=b"changed")}):
-            with self.assertRaisesRegex(ValueError, "Packaged compiler differs from numeric fixture"):
-                select(root, Path("compiler.jar"), Path(directory))
+        def compile_stub(args, **kwargs):
+            sources.append(Path(args[-2]).name)
+            return CompletedProcess(args, 0, stdout=fixture_compiler(root, sources[-1]))
 
-    def test_new_guarded_authoring_does_not_relabel_historical_package_inputs(self):
-        from subprocess import CompletedProcess
-        root = Path(__file__).resolve().parents[1]
-        fixture = root / "conformance/keir-3"
-        select = verifier["guarded_smoke_inputs"]
-        before = {path: path.read_bytes() for path in fixture.glob("artifact-guarded*.json")}
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.dict(select.__globals__, {"run": lambda args, **kwargs: CompletedProcess(args, 0, stdout=b"changed")}):
+                with self.assertRaisesRegex(ValueError, "Packaged compiler differs from the fixture"):
+                    select(root, Path("compiler.jar"), Path(directory))
+            with patch.dict(select.__globals__, {"run": compile_stub}):
+                rows = select(root, Path("compiler.jar"), Path(directory))
+            for row in rows:
+                self.assertEqual(json.loads(Path(row["artifact"]).read_bytes())["compiler"], verifier["COMPILER"])
+        return rows, sources
 
-        def current_compiler(args, **kwargs):
-            path = fixture / Path(args[-2]).name.replace("source-", "artifact-", 1)
-            artifact = json.loads(path.read_bytes())
-            artifact.update(format="keir-artifact/4", compiler="keir-compiler-java/0.5.0")
-            return CompletedProcess(args, 0, stdout=verifier["canonical"](artifact))
+    def test_core_package_cases_keep_their_outcomes(self):
+        rows, sources = self.inputs("core_smoke_inputs", lambda root, name: (
+            root / "conformance/core" / name.replace("source-", "artifact-", 1)).read_bytes())
+        self.assertEqual((len(rows), len(sources)), (18, 4))
+        self.assertEqual(rows[0]["bindings"], {"actorId": "user1"})
+        self.assertEqual(rows[-1]["bindings"], {})
+        self.assertEqual([row["scenario"]["given"]["fixture"] for row in rows].count("response-expired"), 1)
+        self.assertEqual(sum(row["scenario"]["expect"]["outcome"]["classification"] == "UNCERTAIN" for row in rows), 1)
 
-        with tempfile.TemporaryDirectory() as directory, patch.dict(select.__globals__, {"run": current_compiler}):
-            rows = select(root, Path("compiler.jar"), Path(directory), "0.5.0")
-            self.assertEqual(len(rows), 21)
-            producers = {json.loads(Path(row["artifact"]).read_bytes())["compiler"] for row in rows}
-            self.assertEqual(producers, {f"keir-compiler-java/{version}" for version in ("0.2.0", "0.3.0", "0.3.1", "0.4.0", "0.5.0")})
-            self.assertEqual([row["scenario"]["given"]["fixture"] for row in rows].count("response-expired"), 1)
-        self.assertEqual(before, {path: path.read_bytes() for path in before})
+    def test_numeric_package_cases_keep_their_outcomes(self):
+        def artifact(root, name):
+            name = name.removesuffix("-source.json")
+            return (root / "conformance/numbers/host-boundaries-artifact.json" if name == "boundaries"
+                    else root / "examples/numeric" / name / "artifact.json").read_bytes()
 
-    def test_guarded_smoke_keeps_exact_compiled_and_historical_inputs(self):
-        root = Path(__file__).resolve().parents[1]
-        fixture = root / "conformance/keir-3"
-        self.assertIn("guarded_smoke_inputs", verifier)
-        compile_inputs = verifier["guarded_smoke_inputs"]
-        calls = []
+        rows, sources = self.inputs("numeric_smoke_inputs", artifact)
+        self.assertEqual(sources, ["stock-source.json", "quote-source.json", "boundaries-source.json"])
+        self.assertEqual(len(rows), 108)
+        by_id = {row["scenario"]["id"]: row for row in rows}
+        self.assertEqual(by_id["matrix-expression-only-size"]["scenario"]["expect"]["outcome"]["result"], {"value": True})
+        self.assertEqual(by_id["stock"]["scenario"]["expect"]["calls"][1]["args"], {"itemId": "item1", "quantity": "3"})
+        self.assertEqual(by_id["quote"]["event"], {"id": "attempt1", "source": "quote1"})
+        self.assertEqual(by_id["boundary-bad-protected-integer"]["scenario"]["expect"]["calls"], [])
+        invalid = by_id["boundary-unused-confirmed-invalid"]["scenario"]["expect"]["outcome"]
+        self.assertEqual(invalid["error"]["code"], "ADAPTER_INVALID")
+        self.assertEqual(invalid["effects"][0]["state"], "CONFIRMED")
+        handler = by_id["boundary-handler-failure"]["scenario"]["expect"]["outcome"]
+        self.assertEqual(handler["error"]["cause"], {"code": "DENIED", "path": "/steps/4"})
 
-        def fixture_compiler(args, **kwargs):
-            # Explicit unit stub for inventory/pin validation, never package evidence.
-            from subprocess import CompletedProcess
-            calls.append(args)
-            name = Path(args[-2]).name.replace("source-", "artifact-", 1)
-            return CompletedProcess(args, 0, stdout=(fixture / name).read_bytes())
-
-        with tempfile.TemporaryDirectory() as directory, patch.dict(compile_inputs.__globals__, {"run": fixture_compiler}):
-            cases = compile_inputs(root, Path("compiler.jar"), Path(directory))
-            self.assertEqual(len(cases), 20)
-            self.assertEqual(len(calls), 4)
-            self.assertEqual(cases[-1]["bindings"], {})
-            self.assertEqual(cases[0]["bindings"], {"actorId": "user1"})
-            producers = {json.loads(Path(row["artifact"]).read_bytes())["compiler"] for row in cases}
-            self.assertEqual(producers, {f"keir-compiler-java/{version}" for version in ("0.2.0", "0.3.0", "0.3.1", "0.4.0")})
-            self.assertTrue(any(row["scenario"]["given"]["fixture"] == "response-expired" for row in cases))
-            self.assertEqual(sum(row["scenario"]["expect"]["outcome"]["classification"] == "UNCERTAIN" for row in cases), 1)
-        from subprocess import CompletedProcess
-        with tempfile.TemporaryDirectory() as directory, patch.dict(compile_inputs.__globals__, {
-                "run": lambda *args, **kwargs: CompletedProcess(args, 0, stdout=b"changed") }):
-            with self.assertRaisesRegex(ValueError, "Packaged compiler differs"):
-                compile_inputs(root, Path("compiler.jar"), Path(directory))
+    def test_evaluation_and_settings_package_cases(self):
+        for name, folder, count in (("evaluation_smoke_inputs", "evaluation", 2), ("configured_smoke_inputs", "settings", 6)):
+            rows, _ = self.inputs(name, lambda root, source: (
+                root / "conformance" / folder / source.replace("source", "artifact")).read_bytes())
+            self.assertEqual(len(rows), count)
+            self.assertEqual(all("params" in row["scenario"]["given"] for row in rows), folder == "settings")
 
     def test_rejects_changed_missing_and_extra_assets_or_changed_manifest(self):
         files = (
@@ -130,6 +84,7 @@ class ReleaseAssetTest(unittest.TestCase):
             "keir-compiler-cli-0.2.0.zip",
             "keir-java-runtime-maven-0.2.0.zip",
             "keir-runtime-node-0.2.0.tgz",
+            verifier["AUTHORING_ASSET"],
         )
         scratch = Path(__file__).resolve().parents[1] / ".tools"
         scratch.mkdir(exist_ok=True)
@@ -199,7 +154,7 @@ def source_probe_check():
     import subprocess
     from xml.etree import ElementTree
     root = Path(__file__).resolve().parents[1]
-    assert "GUARDED_JAVA_SMOKE" in verifier and "GUARDED_NODE_SMOKE" in verifier, "Missing guarded consumer probes"
+    assert "JAVA_SMOKE" in verifier and "NODE_SMOKE" in verifier, "Missing consumer probes"
     report = ElementTree.parse(root / "runtime-java/target/surefire-reports/TEST-dev.keir.runtime.PublicScenarioTest.xml")
     classpath = next(row.attrib["value"] for row in report.findall("./properties/property") if row.get("name") == "java.class.path")
     jars = [str(root / "runtime-java/target/keir-runtime-java-0.1.0-SNAPSHOT.jar"),
@@ -207,11 +162,9 @@ def source_probe_check():
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         assert not work.resolve().is_relative_to(root.resolve())
-        version = json.loads((root / "runtime-node/package.json").read_bytes())["version"]
-        producer = verifier["compiler_version"](version)
-        cases = verifier["guarded_smoke_inputs"](root, root / "compiler-java/target/keir-compiler-java-0.1.0-SNAPSHOT-cli.jar", work, producer)
-        guarded_count = len(cases)
-        fixture = root / "conformance/keir-3"
+        cases = verifier["core_smoke_inputs"](root, root / "compiler-java/target/keir-compiler-java-0.1.0-SNAPSHOT-cli.jar", work)
+        core_count = len(cases)
+        fixture = root / "conformance/core"
         source = json.loads((fixture / "source-guarded-result.json").read_bytes())
         fields = source["return"]["record"]
         types = {"at": "Timestamp", "enabled": "Boolean", "flag": "Boolean", "message": "String", "state": "RecordState"}
@@ -226,7 +179,7 @@ def source_probe_check():
                                   cwd=work, capture_output=True, timeout=45)
         assert compiled.returncode == 0, compiled.stderr
         artifact = json.loads(compiled.stdout)
-        assert len(artifact["steps"]) == 8 and artifact["compiler"] == f"keir-compiler-java/{producer}"
+        assert len(artifact["steps"]) == 8 and artifact["compiler"] == verifier["COMPILER"]
         for field, kind in types.items():
             name = "bound" + field[0].upper() + field[1:]
             assert next(step["resultType"] for step in artifact["steps"] if step["id"] == name) == kind
@@ -241,19 +194,20 @@ def source_probe_check():
                 trace.append({"sequence": len(trace), "event": event})
             scenario["expect"]["outcome"]["trace"] = trace
             cases.append({**cases[0], "artifact": str(artifact_path), "scenario": scenario})
+        numbers = str(root / "conformance/numeric-values.json")
         manifest = work / "cases.json"; manifest.write_text(json.dumps(cases), encoding="utf-8")
-        java = work / "GuardedResultSmoke.java"; java.write_text(verifier["GUARDED_JAVA_SMOKE"], encoding="utf-8")
+        java = work / "PackageSmoke.java"; java.write_text(verifier["JAVA_SMOKE"], encoding="utf-8")
         node = work / "smoke.mjs"
-        node.write_text(verifier["GUARDED_NODE_SMOKE"].replace("'@keir/runtime-node'", repr((root / "runtime-node/src/index.js").as_uri())), encoding="utf-8")
+        node.write_text(verifier["NODE_SMOKE"].replace("'@keir/runtime-node'", repr((root / "runtime-node/src/index.js").as_uri())), encoding="utf-8")
         outcomes = []
-        commands = (["java", "-cp", os.pathsep.join(jars), str(java), str(manifest)], ["node", str(node), str(manifest)])
+        commands = (["java", "-cp", os.pathsep.join(jars), str(java), str(manifest), numbers], ["node", str(node), str(manifest), numbers])
         for args in commands:
             result = subprocess.run(args, cwd=work, capture_output=True, text=True, timeout=45)
             assert result.returncode == 0, result.stderr
             rows = [json.loads(line) for line in result.stdout.splitlines()]
             assert rows == [row["scenario"]["expect"]["outcome"] for row in cases]
             outcomes.append(rows)
-        assert outcomes[0] == outcomes[1] and len(outcomes[0]) == guarded_count + 2
+        assert outcomes[0] == outcomes[1] and len(outcomes[0]) == core_count + 2
         cases[0]["scenario"]["expect"]["outcome"]["classification"] = "WRONG"
         manifest.write_text(json.dumps(cases), encoding="utf-8")
         for args in commands:

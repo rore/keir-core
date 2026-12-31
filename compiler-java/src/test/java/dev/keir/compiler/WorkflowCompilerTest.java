@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WorkflowCompilerTest {
-    private static final Path CORPUS = Path.of("..", "conformance", "keir-3");
+    private static final Path CORPUS = Path.of("..", "conformance", "core");
     private static final KeirCompiler COMPILER = new KeirCompiler();
     private static final KeirCompiler.Environment ENV = KeirCompiler.Environment.supported();
 
@@ -20,9 +20,9 @@ class WorkflowCompilerTest {
             byte[] selected = name.equals("inventory-enum") ? file("dcm-inventory-enum.json") : model;
             var result = COMPILER.compile(source, selected, ENV);
             assertTrue(result.succeeded(), result.diagnostics().toString());
-            assertArrayEquals(NumericCompilerTest.retainedAuthoringArtifact(file("artifact-" + name + ".json")), result.artifact());
+            assertArrayEquals(file("artifact-" + name + ".json"), result.artifact());
             assertArrayEquals(result.artifact(), COMPILER.compile(source, selected, ENV).artifact());
-            assertEquals(NumericCompilerTest.retainedAuthoringDigest(file("artifact-" + name + ".json")), result.artifactDigest());
+            assertEquals(StrictData.digest(StrictData.parse(file("artifact-" + name + ".json"),"/artifact")), result.artifactDigest());
         }
         assertEquals(Files.readString(CORPUS.resolve("dcm-inventory.sha256")).strip(),
                 StrictData.digest(StrictData.parse(model, "/dcm")));
@@ -49,14 +49,6 @@ class WorkflowCompilerTest {
         reject(1, "input.labels == input.labels", "CEL_POLICY_DENIED");
     }
 
-    @Test void oldSourceAndModelFormatsFailClosed() throws Exception {
-        Path old = CORPUS.resolveSibling("keir-1");
-        var source = COMPILER.compile(Files.readAllBytes(old.resolve("source.yaml")), file("dcm-inventory.json"), ENV);
-        var model = COMPILER.compile(file("source-inventory.json"), Files.readAllBytes(old.resolve("dcm.json")), ENV);
-        assertRejected(source, "PROFILE_UNSUPPORTED", "/source/language");
-        assertRejected(model, "PROFILE_UNSUPPORTED", "/dcm/format");
-    }
-
     @SuppressWarnings("unchecked")
     private static void reject(String sourceName, String modelName, int step, String expression, String code) throws Exception {
         var source = (Map<String,Object>)StrictData.parse(file("source-" + sourceName + ".json"), "/source");
@@ -77,6 +69,6 @@ class WorkflowCompilerTest {
     }
 
     private static byte[] file(String name) throws Exception {
-        return Files.readAllBytes((name.startsWith("artifact") ? CORPUS.resolve("producers/0.4.0") : CORPUS).resolve(name));
+        return Files.readAllBytes(CORPUS.resolve(name));
     }
 }

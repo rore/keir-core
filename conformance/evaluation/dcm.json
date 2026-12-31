@@ -1,0 +1,34 @@
+{
+  "format": "keir-dcm/6",
+  "domain": {"id": "example.review", "version": "1"},
+  "hostKey": {"source": "requestKey", "type": "example.ReviewKey"},
+  "types": {
+    "Id": {"kind": "nominal", "base": "String"},
+    "ReviewInput": {"kind": "record", "fields": {"id": "Id"}},
+    "ReviewResult": {"kind": "record", "fields": {"show": "Boolean"}}
+  },
+  "capabilities": {
+    "review.get": {"version": "1", "effect": "READ", "parameters": {
+      "id": {"type": "Id", "binding": "agent"},
+      "actor": {"type": "Id", "binding": "host"}
+    }, "result": "ReviewResult", "errors": ["ACCESS_DENIED"]},
+    "review.set": {"version": "1", "effect": "WRITE", "parameters": {
+      "id": {"type": "Id", "binding": "agent"}
+    }, "result": "ReviewResult", "errors": []}
+  },
+  "entrypoints": {
+    "Review": {
+      "trigger": "REQUEST", "placement": "ON_READ",
+      "consumer": {"id": "example.review.evaluation", "version": "1", "kind": "EVALUATION"},
+      "input": "ReviewInput", "output": "ReviewResult",
+      "event": {"idType": "Id", "sourceType": "Id"},
+      "capabilityPolicy": {"maxCalls": {"review.get": 1}}
+    },
+    "Changed": {
+      "trigger": "EVENT", "placement": "AFTER_COMMIT",
+      "consumer": {"id": "example.review.report", "version": "1", "kind": "EVENT_REPORT"},
+      "input": "ReviewInput", "output": "ReviewResult",
+      "event": {"idType": "Id", "sourceType": "Id"}
+    }
+  }
+}

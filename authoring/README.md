@@ -2,7 +2,13 @@
 
 You don't need this folder to use Keir. The [authoring SDK](../authoring-sdk/README.md) loads these files for you. To learn what they do, read [Instructions for an assistant](../docs/agents/assistant-instructions.md).
 
-- `instructions/` holds the text for AI models, and a manifest for each part.
-- The other files are the proposal tool and the code that describes and checks a proposal.
+| File | Content |
+| --- | --- |
+| `instructions/` | The text for the AI model: how to work, and the language |
+| `candidate.mjs` | The tool that the model calls with a proposal, and the reader for its answer |
+| `host-semantics.mjs` | Reads the application's description of its events and operations |
+| `programs.mjs`, `review.mjs`, `links.mjs` | Describe in words what a proposal does |
+| `altered-copies.mjs`, `examples.mjs` | Change one part at a time to find what the examples don't show |
+| `bundle.mjs` | Joins the code into the one file that the SDK ships |
 
-A number such as `v7` in a name is one part of the current set, not a version to choose. The SDK picks the parts from your options and checks their exact bytes, so don't edit or rename them.
+The SDK checks these files against one pinned digest before it uses them. After a change, run `node --test authoring/*.test.mjs`. The first test shows the new digest. Review the change, then set `PREPARATION_PIN` in `authoring-sdk/preparation-packet.mjs`.

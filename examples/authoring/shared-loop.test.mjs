@@ -26,7 +26,7 @@ const entries = models.map(({ format, domain, types, entrypoints, capabilities }
   format, domain, types, entrypoints, capabilities,
 }));
 const definitions = entries.map(({ model, entrypoints }, index) => ({ definitionId: `parcel-${index}`, dcmBytes: bytes[index],
-  pins: { modelRef: model, hook: Object.keys(entrypoints)[0], compiler: 'keir-compiler-java/0.5.0' } }));
+  pins: { modelRef: model, hook: Object.keys(entrypoints)[0], compiler: 'keir-compiler-java/0.9.0' } }));
 const resolveDefinition = (model, hook) => definitions.find(({ pins }) => pins.hook === hook && pins.modelRef.digest === model);
 const schema = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 const string = { type: 'string' }, boolean = { type: 'boolean' };
@@ -106,7 +106,7 @@ function candidate(base, snapshot, { broken, sibling, independent } = {}) {
   ], cases: [{ id: 'Both', initial: {}, actions: [...actions('One', true), ...actions('Two', false)] }] };
 }
 
-const packet = await loadPreparationPacket(await readPackagedPreparationPacket({ shared: true }), { shared: true });
+const packet = await loadPreparationPacket(await readPackagedPreparationPacket());
 assert.ok(packet);
 const compiler = createCompiler();
 async function exercise(path, { relationships = load('semantics').relationships, first, retry, independent, correction, correctionText,

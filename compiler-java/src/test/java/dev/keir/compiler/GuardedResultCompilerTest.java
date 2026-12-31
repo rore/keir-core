@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GuardedResultCompilerTest {
-    private static final Path CORPUS = Path.of("..", "conformance", "keir-3");
+    private static final Path CORPUS = Path.of("..", "conformance","core");
 
     @Test void compilesExactGuardScalarSelectionsAndOptionalPresenceWithCompleteDeclarations() throws Exception {
         var compiler = new KeirCompiler();

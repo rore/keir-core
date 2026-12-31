@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { types } from 'node:util';
 import { compareMiniApp } from '@keir/runtime-node/mini-app';
 import { compareSemantics, digest, json, semanticsIdentity } from './identity.mjs';
 import { createCompiler } from './compiler.mjs';
@@ -6,19 +7,20 @@ import { captureAuthoringInput, checkEditOffer, clarificationTool, createAuthori
 import { AuthoringError } from './authoring-provider.mjs';
 import { authoringTranscript, withCorrectionExplanation } from './authoring-transcript.mjs';
 import { displayedCandidateEdit, miniAppAuthoringHandler, readAuthoringCatalog, resolvePublishedDefinition } from './mini-app-authoring.mjs';
-import { validateScopedOperations } from './mini-app-preparation.mjs';
-import { CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN, isCollectionPreparationPin, isSharedPreparationPin, declaresEvaluation, declaresReviewText, declaresSettings, isCurrentPreparation,
-  isSettingsPreparationPin, loadPreparationPacket, readPackagedPreparationPacket, supportsEvaluation, supportsReviewText, supportsSettings } from './preparation-packet.mjs';
+import { validateEvaluationCases, validateExpectedRows, validateScopedOperations } from './mini-app-preparation.mjs';
+import { declaresEvaluation, loadPreparationPacket, PREPARATION_PIN, readPackagedPreparationPacket } from './preparation-packet.mjs';
 import { checkReceipt, linkWitness, observe, readBundle, savedReceipt, validInvocations, verifyProposal, witnessesLink } from './verification.mjs';
 import { fixedHost } from './fixed-host.mjs';
 import { checkCollectionRows } from './review-collection.mjs';
+import { captureSettingsRevision, reviseSettingsSource, validateSettingsRevision } from './settings-revision.mjs';
 
 export { sqliteStore } from './sqlite.mjs';
 
-async function packagedPacket(options) {
-  const packet = await loadPreparationPacket(await readPackagedPreparationPacket(options) ?? {}, options);
-  if (!packet) throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
-  return packet;
+let packaged;
+async function preparationGuide() {
+  packaged ??= await loadPreparationPacket(await readPackagedPreparationPacket() ?? {});
+  if (!packaged) throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
+  return packaged;
 }
 
 const requireState = ok => { if (!ok) throw new AuthoringError('STALE_CONTEXT'); };
@@ -32,11 +34,7 @@ const messagesFor = (messages, { actor, sessionId }) => messages.flatMap(({ role
 const summary = revision => ({ revisionId: revision.revisionId, source: revision.source,
   bundleDigest: revision.bundleDigest, evidence: revision.evidence, approved: !!revision.approval });
 const approvalDigest = revision => identity({ evidence: revision.evidence, source: revision.source,
-  ...(revision.execution && { snapshot: revision.snapshot, execution: revision.execution }) });
-// Older configured evidence remains readable. The edition-5 current checker
-// has the same settings witnesses; the retired checker does not grant decisions.
-const currentDecision = ({ source: { preparation } }) =>
-  !isSettingsPreparationPin(preparation) || preparation === SETTINGS_PACKET_PIN;
+  snapshot: revision.snapshot, execution: revision.execution });
 const observedLinks = (source, cases, isolation) => (source.review.dependencies ?? []).every(({ links }) =>
   links.every(link => source.cases.some((item, index) =>
     item.id === link.example && cases[index]?.outcome.status === 'PASS'
@@ -44,23 +42,13 @@ const observedLinks = (source, cases, isolation) => (source.review.dependencies 
 
 // One store represents one host-selected policy scope. The host authenticates
 // each request and atomically appends only if the previous version still matches.
-export function createAuthoring({ host: suppliedHost, store, provider, beforeDispatch, packet, compiler = createCompiler() }) {
+export function createAuthoring({ host: suppliedHost, store, provider, beforeDispatch, compiler = createCompiler() }) {
   if (provider && (Object.hasOwn(provider, 'maxMicros') || Object.hasOwn(provider, 'reserveMicros')))
     throw new AuthoringError('CONFIG_INVALID');
   const host = fixedHost(suppliedHost);
   // The catalog is static for this store. Live session checks surround every command and dispatch.
   const scope = { target: host.id, authorize() { requireState(host.id === scope.target); } };
   const catalog = () => JSON.parse(readAuthoringCatalog(host, scope));
-  async function guideFor(entries, current = false, collection = false) {
-    const settings = entries.some(declaresSettings), evaluation = entries.some(declaresEvaluation);
-    const reviewText = entries.some(declaresReviewText);
-    const guide = packet ?? await packagedPacket({ settings, evaluation, current, shared: current || reviewText,
-      collection: reviewText ? 'v12' : current && settings && evaluation ? 'v11' : collection });
-    if ((current && !isCurrentPreparation(guide)) || (evaluation && !supportsEvaluation(guide))
-        || (settings && !supportsSettings(guide)) || (reviewText && !supportsReviewText(guide)))
-      throw new AuthoringError('AUTHORING_GUIDE_UNAVAILABLE');
-    return guide;
-  }
   const inputs = () => ({ host: scope.target, catalog: catalog(), isolation: host.isolation(), semantics: host.semantics() });
   const fingerprint = () => identity(inputs());
   const executionDigest = context => identity({ host: context.host, catalog: context.catalog, isolation: context.isolation });
@@ -108,17 +96,13 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       const revision = state.active;
       requireState(revision && state.selection === revision.revisionId);
       const context = inputs();
-      if (revision.execution) {
-        const guide = await guideFor(context.catalog.entries);
-        const described = guide.readHostSemantics(context.semantics, context.catalog.entries);
-        const previous = revision.execution.semantics;
-        requireState(!described.problem && described.semantics && Number.isSafeInteger(previous?.version)
-          && /^sha256:[a-f0-9]{64}$/.test(previous.digest)
-          && revision.execution.digest === executionDigest(context)
-          && ['SAME', 'COMPATIBLE'].includes(compareSemantics(previous.version, described.semantics)));
-        requireState(identity(context) === fingerprint());
-      }
-      const bundle = approved(revision, context, !revision.execution);
+      const described = (await preparationGuide()).readHostSemantics(context.semantics, context.catalog.entries);
+      const previous = revision.execution.semantics;
+      requireState(!described.problem && described.semantics
+        && /^sha256:[a-f0-9]{64}$/.test(previous?.digest) && revision.execution.digest === executionDigest(context)
+        && ['SAME', 'COMPATIBLE'].includes(compareSemantics(previous.version, described.semantics)));
+      requireState(identity(context) === fingerprint());
+      const bundle = approved(revision, context, false);
       return { status: 'LIVE', revision, bundle };
     } catch {
       return { status: 'BLOCKED', reason: 'The selected rule could not be verified. Review a replacement or disable it.' };
@@ -129,10 +113,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
     const proposal = state.proposal;
     if (!proposal?.authority || proposal.authority.actor !== actor || proposal.authority.sessionId !== sessionId
         || proposal.authority.baseline !== decisionBaseline(state)) return;
-    if (proposal.source?.preparation !== undefined
-        && !isSharedPreparationPin(proposal.source.preparation)
-        && !isCollectionPreparationPin(proposal.source.preparation)
-        && ![CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN].includes(proposal.source.preparation)) return;
+    if (proposal.source.preparation !== PREPARATION_PIN) return; // Prepared with other instructions or checks.
     try {
       admitted(proposal, context ?? inputs());
       return proposal;
@@ -144,7 +125,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
     const proposal = pendingOffer(state, session);
     let draftCurrent = false;
     try {
-      if (draft && currentDecision(draft)) { admitted(draft); draftCurrent = true; }
+      if (draft) { admitted(draft); draftCurrent = true; }
     } catch { /* Keep the draft readable without new decision authority. */ }
     await authorizeSession(session);
     return { version, messages: messagesFor(messages, session), proposal: proposal && { id: proposal.base, source: proposal.source },
@@ -158,19 +139,18 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
     const owner = { actor, sessionId };
     const context = inputs();
     const { catalog: published, isolation, semantics } = context;
-    // Choose the fresh checker only after projecting the authorized hooks.
-    const semanticsReader = await guideFor(published.entries);
+    const guide = await preparationGuide();
     const snapshot = identity(context), resolveDefinition = resolveWith(context);
     let prior;
     try { if (state.draft) { admitted(state.draft, context); prior = state.draft.source; } } catch { /* Historical draft source is not provider context. */ }
-    let described = semanticsReader.readHostSemantics(semantics, published.entries);
+    let described = guide.readHostSemantics(semantics, published.entries);
     if (described.problem) throw host === suppliedHost ? new AuthoringError('HOST_RESULT_INVALID')
       : Object.assign(new AuthoringError('HOST_RESULT_INVALID'), { path: `/host/semantics${described.problem.path}` });
     const reachable = new Set(isolation.operations.flatMap(operation => operation.entrypoints));
     // Validate before projecting the events that can actually be exercised.
     if (Object.keys(semantics?.events ?? {}).some(hook => !reachable.has(hook))) {
       const events = Object.fromEntries(Object.entries(semantics.events).filter(([hook]) => reachable.has(hook)));
-      described = semanticsReader.readHostSemantics({ ...semantics, events }, published.entries);
+      described = guide.readHostSemantics({ ...semantics, events }, published.entries);
     }
     const offeredHooks = new Set(described.entries.flatMap(entry => Object.keys(entry.entrypoints)));
     const operations = isolation.operations.flatMap(({ nestedInvocation, ...operation }) => {
@@ -180,9 +160,6 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
         ? [{ ...operation, entrypoints, ...(nested && { nestedInvocation }) }] : [];
     });
     const caseIsolation = { ...isolation, operations };
-    const offeredModels = new Set(described.entries.map(entry => entry.model.digest));
-    const guide = await guideFor(published.entries.filter(entry => offeredModels.has(entry.model.digest)), true,
-      offeredHooks.has(caseIsolation.collection?.entrypoint));
     let unsavedProposal;
     const pending = pendingOffer(state, session, context);
     checkEditOffer(input.edit, pending?.base);
@@ -239,7 +216,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
     const turn = createAuthoringState(ids);
     turn.version = state.version;
     const draft = { revisionId: state.draft?.revisionId ?? null, draftVersion: state.version, suiteDigest: prior ? identity(prior.cases) : null };
-    const draftState = state.draft && { revisionId: state.draft.revisionId, current: !!prior && currentDecision(state.draft),
+    const draftState = state.draft && { revisionId: state.draft.revisionId, current: !!prior,
       checked: !!state.draft.evidence, passed: state.draft.evidence?.passed, approved: !!state.draft.approval };
     const selectionFacts = { status: selected.status, ...(live && { revisionId: live.revisionId }) };
     const facts = { ...describedCatalog(published, described), base, isolation: caseIsolation,
@@ -319,15 +296,19 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
         ...(revision.source.view && { view: structuredClone(revision.source.view) }) };
     },
     async command(session, input) {
-      input = captureAuthoringInput(input);
+      const action = input && typeof input === 'object' && !types.isProxy(input) && !Array.isArray(input)
+        ? Object.getOwnPropertyDescriptor(input, 'action')?.value : undefined;
+      input = action === 'revise-settings' ? captureSettingsRevision(input)
+        : action === undefined ? null : captureAuthoringInput(input);
       const { actor, sessionId, signal } = session;
       await authorizeSession(session);
-      if (!input || typeof input !== 'object' || Array.isArray(input)) throw new AuthoringError('INVALID_COMMAND');
-      const { action, operationId, version } = input;
+      if (!input) throw new AuthoringError('INVALID_COMMAND');
+      const { operationId, version } = input;
       if (action === 'send') {
         const { explainOnly: _explain, edit: _edit, ...rest } = input;
         input = { ...rest, ...normalizeSendOptions(input) };
-      } else if (Object.hasOwn(input, 'explainOnly') || Object.hasOwn(input, 'edit')) throw new AuthoringError('INVALID_COMMAND');
+      } else if (action === 'revise-settings') validateSettingsRevision(input);
+      else if (Object.hasOwn(input, 'explainOnly') || Object.hasOwn(input, 'edit')) throw new AuthoringError('INVALID_COMMAND');
       requireState([actor, sessionId, operationId].every(value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value))
         && Number.isSafeInteger(version) && version >= 0);
       const request = identity({ actor, sessionId, input });
@@ -343,7 +324,13 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
         return { ...await view(state, session), replay };
       }
       requireState(state.version === version);
-      delete state.reservedMicros; // Older checkpoints stay readable; new snapshots carry no SDK allowance.
+      let checkConfiguredPlan = false;
+      async function validateDraftPlan() {
+        const { programs, cases, view } = state.draft.source;
+        host.validatePlan(structuredClone({ programs, cases, ...(view && { view }) }));
+        await authorizeSession(session);
+        signal?.throwIfAborted();
+      }
       async function current() {
         const latest = await store.read();
         await authorizeSession(session);
@@ -357,9 +344,9 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
           await authorizeSession(session);
           signal?.throwIfAborted();
           checkSend?.();
-          if (action === 'confirm' || action === 'check' || action === 'approve' || action === 'activate') {
-            requireState(currentDecision(state.draft));
-            if (action === 'confirm' || action === 'check') admitted(state.draft);
+          if (checkConfiguredPlan) await validateDraftPlan();
+          if (action === 'confirm' || action === 'check' || action === 'revise-settings' || action === 'approve' || action === 'activate') {
+            if (action === 'confirm' || action === 'check' || action === 'revise-settings') admitted(state.draft);
             else approved(state.draft);
           }
         };
@@ -371,28 +358,54 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
         await authorizeSession(session);
         return view(state, session);
       }
-      else if (action === 'confirm' || action === 'check') {
-        if (action === 'confirm') {
-          const proposal = pendingOffer(state, session);
-          requireState(proposal);
-          const { authority: _authority, ...source } = proposal;
-          state.draft = { ...source, revisionId: randomUUID(), draftVersion: state.version + 1 };
+      else if (action === 'confirm' || action === 'check' || action === 'revise-settings') {
+        if (action !== 'check') {
+          let next;
+          if (action === 'confirm') {
+            const proposal = pendingOffer(state, session);
+            requireState(proposal);
+            const { authority: _authority, ...revision } = proposal;
+            next = revision;
+          } else {
+            requireState(!state.proposal);
+            const selected = input.source.kind === 'live' ? (await selection(state)).revision : state.draft;
+            requireState(selected?.revisionId === input.source.id);
+            const context = inputs();
+            const original = admitted(selected, context);
+            requireState(original.configDigest !== undefined);
+            const source = reviseSettingsSource(selected.source, input);
+            const { evidence: _evidence, approval: _approval, execution: _execution, ...revision } = selected;
+            next = { ...revision, source, sourceDigest: identity(source) };
+            const bundle = admitted(next, context);
+            requireState(bundle.configDigest !== original.configDigest);
+            const models = source.programs.map(({ entrypoint }) => JSON.parse(bundle.bindings[entrypoint].host.dcmBytes));
+            if (models.some(declaresEvaluation))
+              validateEvaluationCases(source.programs, source.cases, models, source.view, context.isolation);
+            else validateScopedOperations(source.cases, context.isolation, context.catalog.entries);
+            for (const [index, scenario] of source.cases.entries())
+              validateExpectedRows(scenario.expected, bundle.bundleDigest, identity(scenario), index);
+            checkConfiguredPlan = !!host.validatePlan;
+            requireState(await current());
+          }
+          state.draft = { ...next, revisionId: randomUUID(), draftVersion: state.version + 1 };
           delete state.proposal;
           const { revisionId, draftVersion } = state.draft;
           await write(savedReceipt({ revisionId, draftVersion }));
         }
         const revision = state.draft;
-        requireState(revision && currentDecision(revision));
+        requireState(revision);
         const context = inputs();
         const bundle = admitted(revision, context), cases = [];
+        if (action === 'check') checkConfiguredPlan = bundle.configDigest !== undefined && !!host.validatePlan;
+        if (checkConfiguredPlan) await validateDraftPlan();
         for (const scenario of revision.source.cases) {
           requireState(await current());
-           cases.push(await observe(bundle, scenario, { host, isolation: context.isolation, actor, target: host.id, signal,
-             view: revision.source.view }));
+          cases.push(await observe(bundle, scenario, { host, isolation: context.isolation, actor, target: host.id, signal,
+            view: revision.source.view }));
         }
         admitted(revision);
         const outcomes = cases.map(item => item.outcome), passed = outcomes.every(result => result.status === 'PASS');
-         const eligible = passed && observedLinks(revision.source, cases, context.isolation) && Object.keys(bundle.bindings).every(hook =>
+        const eligible = passed && observedLinks(revision.source, cases, context.isolation) && Object.keys(bundle.bindings).every(hook =>
           cases.some(item => item.invocations.some(({ entrypoint }) => entrypoint === hook)));
         const proof = checkReceipt(revision.revisionId, revision.draftVersion, { passed, outcomes }, eligible);
         const evidence = { ...proof, id: proof.evidenceId, cases, bundleDigest: bundle.bundleDigest, sourceDigest: revision.sourceDigest,
@@ -401,11 +414,11 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
         state.draft = { ...unchecked, evidence };
       } else if (action === 'approve') {
         const draft = state.draft;
-        requireState(draft?.evidence?.eligible && draft.evidence.passed && currentDecision(draft));
+        requireState(draft?.evidence?.eligible && draft.evidence.passed);
         const context = inputs();
         admitted(draft, context);
         const execution = { digest: executionDigest(context), semantics: semanticsIdentity(context.semantics) };
-        const guide = await guideFor(context.catalog.entries);
+        const guide = await preparationGuide();
         const described = guide.readHostSemantics(context.semantics, context.catalog.entries);
         requireState(!described.problem && described.semantics && execution.semantics);
         const toApprove = { ...draft, execution };
@@ -413,7 +426,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
         state.draft = { ...toApprove, approval };
         approved(state.draft);
       } else if (action === 'activate') {
-        requireState(state.draft && currentDecision(state.draft));
+        requireState(state.draft);
         approved(state.draft);
         state.active = structuredClone(state.draft);
         state.selection = state.draft.revisionId;

@@ -2,23 +2,14 @@ package dev.keir.runtime;
 
 import java.util.List;
 import java.util.Map;
-import java.nio.file.Path;
-import java.nio.file.Files;
 import org.junit.jupiter.api.Test;
 
 import static dev.keir.runtime.RuntimeData.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PublicScenarioTest {
-    @Test void matchesFrozenScenariosAndNativeVectorPhases() throws Exception {
+    @Test void matchesSharedEventAndDecisionScenariosAndNativeVectorPhases() throws Exception {
         var report = new PublicScenarioDriver().runCorpus();
-        assertEquals(28, list(report.get("scenarios"), "").size());
-        assertEquals(51, list(report.get("vectors"), "").size());
-    }
-
-    @Test void matchesCurrentEventAndDecisionScenariosFromTheExplicitCorpus() throws Exception {
-        Path root = Files.isDirectory(Path.of("conformance/keir-3")) ? Path.of("conformance/keir-3") : Path.of("../conformance/keir-3");
-        var report = new PublicScenarioDriver(root).runCorpus();
         var scenarios = list(report.get("scenarios"), "");
         assertEquals(39 + 15, scenarios.size());
         assertEquals(11, scenarios.stream().map(row -> map(row, "")).filter(row -> ((String)row.get("group")).startsWith("guard")
@@ -40,14 +31,11 @@ class PublicScenarioTest {
         assertTrue(error.getMessage().contains("ADAPTER_EXCEPTION"), error.getMessage());
     }
 
-    @Test void rejectsScenarioRevisionOutsideTheTrustedCorpusBeforeDispatch() throws Exception {
-        Path current = Files.isDirectory(Path.of("conformance/keir-3")) ? Path.of("conformance/keir-3") : Path.of("../conformance/keir-3");
-        var oldScenario = PublicScenarioDriver.scenario("main/normal");
-        var currentScenario = map(parseScenario(Files.readAllBytes(current.resolve("scenarios/main/normal.json"))), "");
-        oldScenario.put("format", "keir-scenario/3");
-        currentScenario.put("format", "keir-scenario/2");
-        for (var entry : Map.of(new PublicScenarioDriver(), oldScenario, new PublicScenarioDriver(current), currentScenario).entrySet()) {
-            AssertionError failure = assertThrows(AssertionError.class, () -> entry.getKey().runScenario("main", entry.getValue()));
+    @Test void rejectsEveryOtherScenarioFormatBeforeDispatch() throws Exception {
+        var driver = new PublicScenarioDriver();
+        for (int format : new int[]{1, 2, 3, 4, 5, 7}) {
+            var scenario = PublicScenarioDriver.scenario("main/normal"); scenario.put("format", "keir-scenario/" + format);
+            AssertionError failure = assertThrows(AssertionError.class, () -> driver.runScenario("main", scenario));
             assertTrue(failure.getMessage().contains("Scenario rejected at structural"), failure.getMessage());
             assertTrue(failure.getMessage().contains("Scenario format"), failure.getMessage());
         }

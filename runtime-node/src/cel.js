@@ -4,7 +4,7 @@ import { isReflectMessage } from '@bufbuild/protobuf/reflect';
 import { BinaryReader } from '@bufbuild/protobuf/wire';
 import { CheckedExprSchema } from '@bufbuild/cel-spec/cel/expr/checked_pb.js';
 import { celEnv, celError, celFunc, objectType, listType, CelScalar, plan, isCelError, isCelList } from '@bufbuild/cel';
-import { Fault, fieldType, numericModel, numericType, pointer, requireThat as ok, textModel, validateValue } from './validation.js';
+import { Fault, fieldType, numericType, pointer, requireThat as ok, validateValue } from './validation.js';
 import * as numeric from './numeric.js';
 import { contains, matchesAny } from './review-text.js';
 
@@ -122,12 +122,12 @@ function descriptorSet(dcm) {
       const list = dcm.types[type]?.kind === 'list' ? dcm.types[type] : undefined;
       const scalar = list ? list.element : type;
       const proto = { name, jsonName: name, number: index + 1, label: list ? 3 : 1,
-        type: numericType(dcm, scalar) && scalar === 'Integer' ? 3 : scalar === 'Boolean' ? 8 : 9 };
+        type: numericType(scalar) && scalar === 'Integer' ? 3 : scalar === 'Boolean' ? 8 : 9 };
       if (type === 'Timestamp') {
         usesTimestamp = true;
         proto.type = 11;
         proto.typeName = '.google.protobuf.Timestamp';
-      } else if (numericType(dcm, type) && type === 'Decimal') {
+      } else if (numericType(type) && type === 'Decimal') {
         proto.type = 11; proto.typeName = '.' + decimalName;
       } else if (typeof declaration !== 'string') {
         let oneof = '_' + name;
@@ -142,15 +142,14 @@ function descriptorSet(dcm) {
     return { name, field, oneofDecl };
   });
   const dependency = file_google_protobuf_timestamp.proto;
-  const numbers = numericModel(dcm);
   const decimal = { name: 'keir_numeric.proto', package: 'keir.numeric', syntax: 'proto3', messageType: [
     { name: 'Decimal', field: [{ name: 'value', jsonName: 'value', number: 1, label: 1, type: 9 }] },
   ] };
   return create(FileDescriptorSetSchema, { file: [
     ...(usesTimestamp ? [dependency] : []),
-    ...(numbers ? [decimal] : []),
+    decimal,
     { name: 'keir_read.proto', package: 'keir.read', syntax: 'proto3', messageType,
-      dependency: [...(usesTimestamp ? [dependency.name] : []), ...(numbers ? [decimal.name] : [])] },
+      dependency: [...(usesTimestamp ? [dependency.name] : []), decimal.name] },
   ] });
 }
 
@@ -163,20 +162,16 @@ export function prepareModelTypes(dcm, path = '/binding/dcm/types') {
 export function prepareExpressions(contexts, { dcm, types: { registry } }) {
   const prepared = new Map();
   let totalNodes = 0, textCharge = 0;
-  const numbers = numericModel(dcm);
-  const text = textModel(dcm);
-  const functions = [checkedAddition, ...(numbers ? numericFunctions(registry) : [])];
-  if (text) {
-    const S = CelScalar.STRING, B = CelScalar.BOOL;
-    functions.push(
-      celFunc('contains', [S, S], B, (value, needle) => {
-        try { return contains(value, needle); } catch (error) { throw celError(error); }
-      }),
-      celFunc('matchesAny', [S, listType(S), S, B], B, (value, terms, mode, ignoreCase) => {
-        try { return matchesAny(value, Array.from(terms), mode, ignoreCase); } catch (error) { throw celError(error); }
-      }));
-  }
-  const scalar = type => type === 'Boolean' || type === 'String' || type === 'Timestamp' || numericType(dcm, type) || ['nominal', 'enum'].includes(dcm.types[type]?.kind);
+  const functions = [checkedAddition, ...numericFunctions(registry)];
+  const S = CelScalar.STRING, B = CelScalar.BOOL;
+  functions.push(
+    celFunc('contains', [S, S], B, (value, needle) => {
+      try { return contains(value, needle); } catch (error) { throw celError(error); }
+    }),
+    celFunc('matchesAny', [S, listType(S), S, B], B, (value, terms, mode, ignoreCase) => {
+      try { return matchesAny(value, Array.from(terms), mode, ignoreCase); } catch (error) { throw celError(error); }
+    }));
+  const scalar = type => type === 'Boolean' || type === 'String' || type === 'Timestamp' || numericType(type) || ['nominal', 'enum'].includes(dcm.types[type]?.kind);
   const list = type => dcm.types[type]?.kind === 'list';
   const literals = value => ({ type: 'String', literals: [value] });
   const assignable = (value, type) => value.type === type || value.literals && (type === 'String' || dcm.types[type]?.kind === 'enum' && value.literals.every(s => dcm.types[type].values.includes(s)));
@@ -195,7 +190,7 @@ export function prepareExpressions(contexts, { dcm, types: { registry } }) {
   }
   function matchesType(checked, type) {
     const kind = checked?.typeKind;
-    if (numericType(dcm, type)) return type === 'Integer' ? kind?.case === 'primitive' && kind.value === 2
+    if (numericType(type)) return type === 'Integer' ? kind?.case === 'primitive' && kind.value === 2
       : kind?.case === 'messageType' && kind.value === decimalName;
     if (type === 'Timestamp' || type === 'Duration') return kind?.case === 'wellKnown' && kind.value === (type === 'Timestamp' ? 2 : 3);
     if (list(type)) return kind?.case === 'listType' && matchesType(kind.value.elemType, dcm.types[type].element);
@@ -203,14 +198,14 @@ export function prepareExpressions(contexts, { dcm, types: { registry } }) {
     return scalar(type) && kind?.case === 'primitive' && kind.value === (type === 'Boolean' ? 1 : 5);
   }
   function engineType(type) {
-    if (numericType(dcm, type)) return type === 'Integer' ? CelScalar.INT : objectType(registry.getMessage(decimalName));
+    if (numericType(type)) return type === 'Integer' ? CelScalar.INT : objectType(registry.getMessage(decimalName));
     if (type === 'Timestamp') return timestamp;
     if (list(type)) return listType(engineType(dcm.types[type].element));
     if (dcm.types[type]?.kind === 'record') return objectType(registry.getMessage('keir.read.' + type));
     return type === 'Boolean' ? CelScalar.BOOL : CelScalar.STRING;
   }
   for (const [id, context] of contexts) {
-    const guardedResults = context.guardedResults ?? {};
+    const { guardedResults } = context;
     const checkedBytes = base64(context.checked, 16384, p);
     const checked = decode(CheckedExprSchema, checkedBytes);
     ok(checked.expr && checked.exprVersion === '' && checked.sourceInfo && checked.sourceInfo.syntaxVersion === '' && checked.sourceInfo.extensions.length === 0 && Object.keys(checked.sourceInfo.macroCalls).length === 0, p);
@@ -227,7 +222,7 @@ export function prepareExpressions(contexts, { dcm, types: { registry } }) {
       let inferred;
       if (kind.case === 'constExpr') {
         if (value.constantKind.case === 'boolValue') inferred = { type: 'Boolean' };
-        else if (numbers && value.constantKind.case === 'int64Value') inferred = { type: 'Integer' };
+        else if (value.constantKind.case === 'int64Value') inferred = { type: 'Integer' };
         else {
           ok(value.constantKind.case === 'stringValue', p);
           validateValue(dcm, 'String', value.constantKind.value, p, 'ARTIFACT_INVALID');
@@ -258,8 +253,8 @@ export function prepareExpressions(contexts, { dcm, types: { registry } }) {
         } else inferred = { type: field };
       } else if (kind.case === 'callExpr') {
         const operation = value.function;
-        const textCall = text && Object.hasOwn(textPairs, operation) ? textPairs[operation] : undefined;
-        const pair = textCall ?? (numbers && Object.hasOwn(numericArity, operation) ? [null, numericArity[operation]]
+        const textCall = Object.hasOwn(textPairs, operation) ? textPairs[operation] : undefined;
+        const pair = textCall ?? (Object.hasOwn(numericArity, operation) ? [null, numericArity[operation]]
           : Object.hasOwn(pairs, operation) ? pairs[operation] : undefined);
         ok(pair && !value.target && value.args.length === pair[1], p);
         const first = visit(value.args[0], depth + 1, present, guards);
@@ -274,7 +269,7 @@ export function prepareExpressions(contexts, { dcm, types: { registry } }) {
             exactGuard ? new Set([...guards, guardId]) : guards);
         })];
         const timeAddition = operation === '_+_' && args[0].type === 'Timestamp' && args[1].type === 'Duration';
-        const numericCall = numbers ? admitNumeric(operation, value.args, args) : undefined;
+        const numericCall = admitNumeric(operation, value.args, args);
         const overload = textCall?.[0] ?? numericCall?.overload ?? (timeAddition ? 'add_timestamp_duration' : pairs[operation]?.[0]);
         const ref = checked.referenceMap[node];
         ok(ref && ref.name === '' && ref.value === undefined && ref.overloadId.length === 1 && ref.overloadId[0] === overload, p);
@@ -366,9 +361,9 @@ export function prepareExpressions(contexts, { dcm, types: { registry } }) {
         && mode.value.constantKind.case === 'stringValue' && roundingModes.has(mode.value.constantKind.value), p);
       return { type: 'Decimal', overload: { round: 'keir_decimal_round', multiplyRounded: 'keir_decimal_multiply_rounded', divideRounded: 'keir_decimal_divide_rounded' }[operation] };
     }
-    if (!Object.hasOwn(numericOperators, operation) || !args.some(a => numericType(dcm, a.type))) return;
+    if (!Object.hasOwn(numericOperators, operation) || !args.some(a => numericType(a.type))) return;
     const type = args[0].type, name = numericOperators[operation];
-    ok(numericType(dcm, type) && args.every(a => a.type === type), p);
+    ok(numericType(type) && args.every(a => a.type === type), p);
     return { type: ['less', 'less_equals', 'greater', 'greater_equals'].includes(name) ? 'Boolean' : type,
       overload: type === 'Integer' ? name + '_int64' : 'keir_decimal_' + name.replace('_equals', '_equal') };
   }
@@ -378,7 +373,7 @@ export function prepareExpressions(contexts, { dcm, types: { registry } }) {
 export function createActivation(dcm, prepared) {
   const slots = new Map(), counts = { projections: 0, boundaryParses: 0 };
   function project(type, canonical, path, numbers) {
-    if (numericType(dcm, type)) return type === 'Integer' ? numbers.get(path)
+    if (numericType(type)) return type === 'Integer' ? numbers.get(path)
       : decimalMessage(prepared.registry.getMessage(decimalName), numbers.get(path));
     if (type === 'Timestamp') return Object.freeze(fromJson(TimestampSchema, canonical));
     if (dcm.types[type]?.kind !== 'record') return canonical;
@@ -411,14 +406,12 @@ export function evaluateBinding(binding, state, dcm, prepared, path, activation 
   const expression = prepared.expressions.get(binding.expr);
   const variables = Object.create(null);
   for (const [name, type] of Object.entries(expression.variables)) {
-    if (expression.guardedResults !== undefined) {
-      if (Object.hasOwn(expression.guardedResults, name)) {
-        const guard = state[expression.guardedResults[name]];
-        ok(typeof guard === 'boolean', path, 'EXPRESSION_FAILED');
-        if (!guard) continue;
-      }
-      ok(Object.hasOwn(state, name), path, 'EXPRESSION_FAILED');
+    if (Object.hasOwn(expression.guardedResults, name)) {
+      const guard = state[expression.guardedResults[name]];
+      ok(typeof guard === 'boolean', path, 'EXPRESSION_FAILED');
+      if (!guard) continue;
     }
+    ok(Object.hasOwn(state, name), path, 'EXPRESSION_FAILED');
     variables[name] = activation.get(name, type, state[name], path);
   }
   let result;
@@ -426,7 +419,7 @@ export function evaluateBinding(binding, state, dcm, prepared, path, activation 
   catch { throw new Fault('EXPRESSION_FAILED', path); }
   if (isCelError(result)) throw new Fault(result.exprId === timestampOverflowId ? 'BUDGET_EXCEEDED' : 'EXPRESSION_FAILED', path);
   const type = expression.resultType;
-  if (numericType(dcm, type)) {
+  if (numericType(type)) {
     let canonical, engine;
     try {
       if (type === 'Integer') {

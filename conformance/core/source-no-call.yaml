@@ -1,0 +1,10 @@
+language: keir/5
+domain: {id: sample.tasks, version: '4', fingerprint: 'sha256:84ef854f2775ad1bf91372319da3ff63142bf9bac7475ff30d3de069cbe77168'}
+entrypoint: TaskCompleted
+name: no-call
+steps:
+  - id: eligible
+    let: {literal: false}
+return:
+  record:
+    status: {cel: 'eligible ? "CREATED" : "NO_OP"'}

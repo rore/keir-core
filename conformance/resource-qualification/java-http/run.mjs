@@ -96,7 +96,7 @@ async function portReleased(port) {
   });
 }
 function fixture(name, pin = false) {
-  const path = 'conformance/keir-3/' + name, bytes = read(path);
+  const path = 'conformance/core/' + name, bytes = read(path);
   report.fixtureSha256[path] = hash(bytes);
   if (pin) assert.equal('sha256:' + hash(bytes), read(path.replace(/\.json$/, '.sha256')).toString().trim());
   return bytes;
@@ -108,7 +108,7 @@ const dcm = JSON.parse(denseModel), inventory = JSON.parse(fixture('scenarios/in
 assert.equal(inventory.labels.length, 16);
 assert.equal(Buffer.byteLength(inventory.targetLabel), 256);
 assert.ok(inventory.labels.every(s => Buffer.byteLength(s) === 256 && s !== inventory.targetLabel));
-const denseSource = { language: 'keir/2', domain: { ...dcm.domain, fingerprint: 'sha256:' + hash(denseModel) }, entrypoint: 'InventoryArrived',
+const denseSource = { language: 'keir/5', domain: { ...dcm.domain, fingerprint: 'sha256:' + hash(denseModel) }, entrypoint: 'InventoryArrived',
   name: 'http-dense-membership', steps: Array.from({ length: 8 }, (_, i) => ({ id: 'scan' + i, let: { cel: scans(10) } })),
   return: { record: { eligible: { cel: 'scan7' } } } };
 const trace = [{ sequence: 0, event: 'INVOCATION_START' }];

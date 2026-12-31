@@ -47,8 +47,8 @@ This is the complete extension for "when a task in this project is completed, cr
 It's a simpler version of the extension in the [guided tour](guided-tour.md): it checks the project instead of a tag.
 
 ```yaml
-language: keir/3
-domain: {id: sample.tasks, version: '4', fingerprint: 'sha256:f4e042f7c6aae24aa0a95e89ba2dd0f369e5e3ba5aebe76a2802f3c2131a62d5'}
+language: keir/5
+domain: {id: sample.tasks, version: '4', fingerprint: 'sha256:84ef854f2775ad1bf91372319da3ff63142bf9bac7475ff30d3de069cbe77168'}
 entrypoint: TaskCompleted
 name: follow-up-in-selected-project
 steps:
@@ -102,7 +102,7 @@ With the same compiler version, the same source and model always give exactly th
 
 The compiler is needed only when an extension is created or changed, not when it runs.
 
-**Reference:** [Compiler and artifacts](specs/compiler-artifact.md), including [which formats go together](specs/compiler-artifact.md#source-and-artifact-identity)
+**Reference:** [Compiler and artifacts](specs/compiler-artifact.md), including [the document formats](specs/compiler-artifact.md#source-and-artifact-identity)
 
 ## 4. The runtime: running the extension
 

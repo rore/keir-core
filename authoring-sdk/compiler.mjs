@@ -7,16 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { compiler as COMPILER, batch as BATCH } from './dist/compiler-pins.mjs';
 
-const IDENTITY = 'keir-compiler-java/0.5.0';
-const EVALUATION_PRODUCER = 'keir-compiler-java/0.6.0';
-const SETTINGS_PRODUCER = 'keir-compiler-java/0.7.0';
-export function compilerForModel(model) {
-  if (model.format === 'keir-dcm/6') return 'keir-compiler-java/0.8.0';
-  if (model.format === 'keir-dcm/5') return SETTINGS_PRODUCER;
-  const evaluates = model.format === 'keir-dcm/4'
-    && Object.values(model.entrypoints).some(entry => entry.consumer.kind === 'EVALUATION');
-  return evaluates ? EVALUATION_PRODUCER : IDENTITY;
-}
+export const PRODUCER = 'keir-compiler-java/0.9.0';
 const SOURCE_LIMIT = 65_536, OUTPUT_LIMIT = 1_048_576, ERROR_LIMIT = 16_384;
 // The launcher has the same limits. All three count the framing around the documents.
 const BATCH_JOBS = 8_192, BATCH_INPUT = 48 * 1_048_576, BATCH_OUTPUT = 64 * 1_048_576;
@@ -248,7 +239,7 @@ function singleResult(code, output, errors) {
 async function readPinned(directory, provenance, { file, bytes: size, sha256 }) {
   try {
     const metadata = JSON.parse(utf8.decode(await readBounded(join(directory, provenance), SOURCE_LIMIT)));
-    if (metadata.compiler !== IDENTITY || metadata.artifact?.file !== file
+    if (metadata.compiler !== PRODUCER || metadata.artifact?.file !== file
        || metadata.artifact.bytes !== size || metadata.artifact.sha256 !== sha256) throw 0;
     const jar = await readBounded(join(directory, file), size);
     if (jar.length !== size || 'sha256:' + hash(jar) !== sha256) throw 0;
@@ -274,8 +265,7 @@ export function createCompiler({ modelBytes, javaExecutable } = {}, {
          || !Buffer.from(definition.dcmBytes).equals(trusted.dcmBytes)
          || trusted.dcmBytes.length > SOURCE_LIMIT || definition.pins.compiler !== trusted.pins.compiler
          || trusted.pins.modelRef.digest !== 'sha256:' + hash(trusted.dcmBytes)) throw 0;
-    const model = JSON.parse(utf8.decode(trusted.dcmBytes));
-    if (trusted.pins.compiler !== compilerForModel(model)) throw 0;
+    if (trusted.pins.compiler !== PRODUCER) throw 0;
     return Buffer.from(trusted.dcmBytes);
   }
 

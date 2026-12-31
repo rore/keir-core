@@ -16,7 +16,7 @@ class PreOperationCompilerTest {
     private static final KeirCompiler.Environment ENV = KeirCompiler.Environment.supported();
 
     @Test void reproducesSharedGuardAndMixedCatalogArtifactsWithTheirExactPins() throws Exception {
-        var corpus = Path.of("..", "conformance", "keir-3");
+        var corpus = Path.of("..", "conformance","core");
         for (String name : List.of("guard", "guard-input", "guard-handler", "guard-reversed", "mixed-event", "mixed-guard")) {
             String modelName = switch (name) {
                 case "guard-reversed" -> "dcm-guard-reversed";
@@ -29,9 +29,9 @@ class PreOperationCompilerTest {
             byte[] source = Files.readAllBytes(corpus.resolve("source-" + name + ".json"));
             var result = COMPILER.compile(source, model, ENV);
             assertTrue(result.succeeded(), result.diagnostics().toString());
-            byte[] golden=Files.readAllBytes(corpus.resolve("producers/0.4.0/artifact-" + name + ".json"));
-            assertArrayEquals(NumericCompilerTest.retainedAuthoringArtifact(golden), result.artifact(), name);
-            assertEquals(NumericCompilerTest.retainedAuthoringDigest(golden), result.artifactDigest(), name);
+            byte[] golden=Files.readAllBytes(corpus.resolve("artifact-" + name + ".json"));
+            assertArrayEquals(golden, result.artifact(), name);
+            assertEquals(StrictData.digest(StrictData.parse(golden,"/artifact")), result.artifactDigest(), name);
             var artifact = map(StrictData.parse(result.artifact(), "/artifact"));
             assertEquals(modelDigest, map(artifact.get("modelRef")).get("digest"), name);
         }
@@ -127,10 +127,10 @@ class PreOperationCompilerTest {
                 var source = source();
                 map(map(source.get("return")).get("record")).put("decision", Map.of("literal", value));
                 var artifact = compiled(source, model);
-                assertEquals("keir-artifact/4", artifact.get("format"));
+                assertEquals("keir-artifact/6", artifact.get("format"));
                 assertEquals(KeirCompiler.IDENTITY, artifact.get("compiler"));
-                assertEquals("keir-dcm/3", map(artifact.get("modelRef")).get("format"));
-                assertEquals("keir-record-descriptors/2", map(artifact.get("modelRef")).get("descriptorRecipe"));
+                assertEquals("keir-dcm/6", map(artifact.get("modelRef")).get("format"));
+                assertEquals("keir-record-descriptors/3", map(artifact.get("modelRef")).get("descriptorRecipe"));
                 assertEquals(ENV.packages(), artifact.get("environment"));
             }
             compiled(source(), model);
@@ -220,7 +220,7 @@ class PreOperationCompilerTest {
     }
 
     private static Map<String,Object> source() {
-        return new TreeMap<>(Map.of("language", "keir/2", "domain", new TreeMap<>(Map.of("id", "sample.tasks", "version", "1")),
+        return new TreeMap<>(Map.of("language", "keir/5", "domain", new TreeMap<>(Map.of("id", "sample.tasks", "version", "1")),
                 "entrypoint", "BeforeOperation", "name", "decide-operation",
                 "steps", new ArrayList<>(List.of(new TreeMap<>(Map.of("id", "restricted", "let", Map.of("cel", "input.restricted"))))),
                 "return", new TreeMap<>(Map.of("record", new TreeMap<>(Map.of("decision", Map.of("cel", "restricted ? \"DENY\" : \"ALLOW\"")))))));

@@ -2,7 +2,7 @@
 
 Settings let people change an extension's values without a new program. For example, a view can have an `excluded` list of up to eight projects, and the extension tests `input.project in params.excluded`. Changing the list keeps the compiled artifact, but the new values need their own check and approval.
 
-Settings need `keir/5` source and a `keir-dcm/6` model. See [which formats go together](compiler-artifact.md#source-and-artifact-identity).
+Settings are optional. The [model](domain-model.md) decides whether its extensions have them.
 
 ## Declare and compile
 
@@ -20,7 +20,7 @@ params:
   defaults: {excluded: [], enabled: true}
 ```
 
-- **Model:** `params` names one declared record. Every field is required. Fields may use Boolean, String, nominal String, enum, or bounded lists of these types. Record, Timestamp, Integer and Decimal settings fields are invalid.
+- **Model:** `params` names one declared record. Leave it out if the extensions have no settings. The source must then leave out `params` too. Every field is required. Fields may use Boolean, String, nominal String, enum, or bounded lists of these types. Record, Timestamp, Integer and Decimal settings fields are invalid.
 - **Source:** `params` is exactly `{type, defaults}`. `type` must match the DCM's `params`. `defaults` is a complete record of literal JSON values. The compiler validates defaults against the closed type, including list, string and total value limits, and copies the declaration into the artifact.
 - **Expressions** can use `params` alongside `input` from the first step through the return, with the same CEL type and field rules. `params` is reserved as a type name and step ID. The settings record cannot supply protected arguments or change capability grants.
 

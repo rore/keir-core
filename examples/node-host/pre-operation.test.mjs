@@ -29,7 +29,7 @@ test('installed runtime guards native continuation in the pre-operation command'
 });
 
 test('mixed catalog applies the selected entrypoint consumer and write grant', async () => {
-  const modelBytes = read('conformance/keir-3/dcm-mixed.json'), model = JSON.parse(modelBytes);
+  const modelBytes = read('conformance/core/dcm-mixed.json'), model = JSON.parse(modelBytes);
   const calls = [];
   const registration = { version: '1', mode: 'simulation', keyType: model.hostKey.type };
   const binding = api.bindModel(Buffer.from(modelBytes), {
@@ -46,7 +46,7 @@ test('mixed catalog applies the selected entrypoint consumer and write grant', a
   for (const [name, expected, call, effects] of [
     ['event', 'REPORTED', 'WRITE', 1], ['guard', 'ALLOWED', 'READ', 0],
   ]) {
-    const bytes = Buffer.from(read(`conformance/keir-3/artifact-mixed-${name}.json`));
+    const bytes = Buffer.from(read(`conformance/core/artifact-mixed-${name}.json`));
     const artifact = JSON.parse(bytes);
     const decision = model.entrypoints[artifact.entrypoint].consumer.kind === 'DECISION';
     const preparation = api.prepareProgram(bytes, binding.boundModel);

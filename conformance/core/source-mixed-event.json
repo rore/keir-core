@@ -1,0 +1,1 @@
+{"domain":{"fingerprint":"sha256:286c71a669211a76926a7f41dc862a5381702984b793d0310367300f4b2d94f1","id":"sample.operations","version":"1"},"entrypoint":"OperationCommitted","language":"keir/5","name":"native-operation-report","return":{"record":{"status":{"literal":"CREATED"}}},"steps":[{"id":"restricted","let":{"literal":false}},{"args":{},"call":"native.write","id":"written"}]}

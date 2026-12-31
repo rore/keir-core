@@ -124,7 +124,7 @@ A gap has the `kind`, `rule` and `what` of its copy. If the host supplies a `cop
 
 Save the `version` and a digest of the exact document with each proposal. The digest shows which text the author saw. A wording change affects only the digest.
 
-`compareSemantics(savedVersion, document)` returns:
+`compareSemantics(savedVersion, document)` from `@keir/authoring/identity` returns:
 
 | Result | Meaning |
 | --- | --- |

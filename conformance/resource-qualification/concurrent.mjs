@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { canonicalBytes, digest } from '../../runtime-node/src/canonical.js';
-import { retainedArtifact } from './retained-artifact.mjs';
 
 export async function runConcurrentQualification(context) {
   const { here, fixture, compiler, host, jdk, temporary, limits, child, requireExit, metrics, output } = context;
@@ -18,8 +17,8 @@ export async function runConcurrentQualification(context) {
     assert.equal(digest(bytes), readFileSync(join(fixture, name + '.sha256'), 'ascii').trim());
     return bytes;
   };
-  const model = pinned('dcm'), artifact = retainedArtifact(join(fixture, 'producers/0.4.0/artifact'));
-  assert.equal(JSON.parse(model).format, 'keir-dcm/3');
+  const model = pinned('dcm'), artifact = pinned('artifact');
+  assert.equal(JSON.parse(model).format, 'keir-dcm/6');
   const source = readFileSync(join(fixture, 'source.yaml'));
   const scenario = JSON.parse(readFileSync(join(fixture, 'scenarios/main/normal.json')));
   const manifest = {

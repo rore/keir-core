@@ -1,14 +1,12 @@
 // Run from a consumer of the installed configured SDK and runtime.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { createAuthoring, sqliteStore } from '@keir/authoring';
 import { createCompiler } from '@keir/authoring/compiler';
 import { digest, json } from '@keir/authoring/identity';
 import { clarificationTool, createAuthoringState, runAuthoringTurn } from '@keir/authoring/keir-authoring-agent';
 import { displayedCandidateEdit, miniAppAuthoringHandler } from '@keir/authoring/mini-app-authoring';
-import { CONFIGURED_REVIEW_PACKET_PIN, SHARED_PACKET_PIN, SHARED_V8_PACKET_PIN, loadPreparationPacket, readPackagedPreparationPacket } from '@keir/authoring/preparation-packet';
+import { loadPreparationPacket, PREPARATION_PIN, readPackagedPreparationPacket } from '@keir/authoring/preparation-packet';
 import { observe, readBundle, verifyProposal } from '@keir/authoring/verification';
 import { bindModel, invokeProgram } from '@keir/runtime-node';
 import { prepareMiniApp } from '@keir/runtime-node/mini-app';
@@ -18,7 +16,7 @@ const entrypoint = 'Review';
 const defaults = { excluded: ['someday'], other: [] };
 const empty = { ...defaults, excluded: [] };
 const dcm = {
-  format: 'keir-dcm/5', domain, hostKey: { source: 'requestKey', type: 'example.Request' },
+  format: 'keir-dcm/6', domain, hostKey: { source: 'requestKey', type: 'example.Request' },
   params: 'Settings', capabilities: {},
   types: {
     ItemId: { kind: 'nominal', base: 'String' },
@@ -33,7 +31,7 @@ const dcm = {
 };
 const dcmBytes = Buffer.from(json(dcm));
 const model = { digest: digest(dcmBytes), domainId: domain.id, domainVersion: domain.version };
-const definition = { definitionId: 'review', dcmBytes, pins: { hook: entrypoint, modelRef: model, compiler: 'keir-compiler-java/0.7.0' } };
+const definition = { definitionId: 'review', dcmBytes, pins: { hook: entrypoint, modelRef: model, compiler: 'keir-compiler-java/0.9.0' } };
 const { boundModel } = bindModel(dcmBytes, {});
 assert.ok(boundModel);
 const schema = properties => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
@@ -177,7 +175,7 @@ await command('activate');
 const selected = await authoring.selected();
 assert.deepEqual(selected.params, defaults);
 assert.deepEqual(await createAuthoring({ host: fixed, provider, store }).selected(), selected);
-assert.equal(state.active.source.preparation, CONFIGURED_REVIEW_PACKET_PIN);
+assert.equal(state.active.source.preparation, PREPARATION_PIN);
 assert.equal(state.active.evidence.configDigest, selected.configDigest);
 
 const source = { ...state.active.source, artifacts: selected.artifacts };
@@ -186,11 +184,7 @@ const draft = alternate;
 assert.equal(live.bundleDigest, draft.bundleDigest);
 assert.notEqual(live.configDigest, draft.configDigest);
 assert.deepEqual(live.bindings[entrypoint].artifact, draft.bindings[entrypoint].artifact);
-const retainedSettings = readBundle({ ...source, preparation: 'sha256:d570d49e3f6909574f602a5f771d4989c68d354788ed154a751f8d6fc92565ac' }, host.resolveDefinition);
-assert.equal(retainedSettings.bundleDigest, live.bundleDigest);
-assert.equal(retainedSettings.configDigest, live.configDigest);
-assert.deepEqual(readBundle({ ...source, preparation: SHARED_V8_PACKET_PIN }, host.resolveDefinition), live);
-assert.deepEqual(readBundle({ ...source, preparation: SHARED_PACKET_PIN }, host.resolveDefinition), live);
+assert.deepEqual(readBundle({ ...source, preparation: digest('earlier instructions') }, host.resolveDefinition), live);
 assert.throws(() => readBundle({ ...source, params: undefined }, host.resolveDefinition), { code: 'SETTINGS_INVALID' });
 const options = { host, isolation, actor: session.actor, target: host.id };
 const [ordinary, someday] = source.cases;
@@ -391,8 +385,7 @@ try {
 
 async function componentEdit(revision, scope, { turn = createAuthoringState(componentIds), scopeIsolation = isolation, afterStart } = {}) {
   expectedScope = scope;
-  const packetOptions = { settings: true, evaluation: true, current: true, shared: true, collection: 'v11' };
-  const guide = await loadPreparationPacket(await readPackagedPreparationPacket(packetOptions), packetOptions);
+  const guide = await loadPreparationPacket(await readPackagedPreparationPacket());
   const { programs, agreement, cases, params, view } = revision.source;
   const editSource = { kind: 'draft', id: revision.revisionId, programs, agreement, cases, params, view: view ?? null };
   const { entries, snapshot } = host.discover();
@@ -424,60 +417,4 @@ async function componentEdit(revision, scope, { turn = createAuthoringState(comp
   });
   afterStart?.(input);
   return result;
-}
-
-// Pass the installed previous SDK's entry point to exercise a real checkpoint upgrade.
-if (process.argv[2]) {
-  useOldValues = false;
-  const previous = await import(pathToFileURL(resolve(process.argv[2])));
-  const db = new DatabaseSync(':memory:');
-  try {
-    const oldStore = previous.sqliteStore(db);
-    const oldSdk = previous.createAuthoring({ host, provider, store: oldStore });
-    let appends = 0, observations = 0, dispatches = 0;
-    const upgraded = createAuthoring({
-      store: { ...oldStore, append(...args) { appends++; return oldStore.append(...args); } },
-      host: { ...host, observeCase(...args) { observations++; return host.observeCase(...args); } },
-      provider: { complete(...args) { dispatches++; return provider.complete(...args); } },
-    });
-    const run = async (sdk, action, operationId) => sdk.command(session, {
-      action, operationId, version: (await sdk.read(session)).version,
-      ...(action === 'send' && { text: 'Hide items in Someday.' }),
-    });
-    const refuse = async action => {
-      const before = oldStore.read();
-      await assert.rejects(run(upgraded, action, `refuse-${action}`), { code: 'STALE_CONTEXT' });
-      assert.deepEqual(oldStore.read(), before);
-      assert.deepEqual({ appends, observations, dispatches }, { appends: 0, observations: 0, dispatches: 0 });
-    };
-    await run(oldSdk, 'send', 'old-send');
-    assert.equal((await upgraded.read(session)).proposal, undefined);
-    await refuse('confirm');
-    await run(oldSdk, 'confirm', 'old-confirm');
-    const oldDraft = (await upgraded.read(session)).draft;
-    assert.equal(oldDraft.source.preparation, 'sha256:d570d49e3f6909574f602a5f771d4989c68d354788ed154a751f8d6fc92565ac');
-    assert.equal(oldDraft.current, false);
-    assert.equal(oldDraft.evidence.passed, true);
-    await refuse('check');
-    await refuse('approve');
-    await run(oldSdk, 'approve', 'old-approve');
-    await refuse('activate');
-    await run(oldSdk, 'activate', 'old-activate');
-    const oldSelection = await oldSdk.selected();
-    assert.deepEqual(await upgraded.selected(), oldSelection);
-    assert.deepEqual({ appends, observations, dispatches }, { appends: 0, observations: 0, dispatches: 0 });
-    await run(upgraded, 'send', 'new-send');
-    await run(upgraded, 'confirm', 'new-confirm');
-    const successor = (await upgraded.read(session)).draft;
-    assert.equal(successor.current, true);
-    assert.equal(successor.source.preparation, CONFIGURED_REVIEW_PACKET_PIN);
-    await run(upgraded, 'approve', 'new-approve');
-    assert.deepEqual(await upgraded.selected(), oldSelection);
-    await run(upgraded, 'activate', 'new-activate');
-    const updated = await upgraded.selected();
-    assert.notEqual(updated.revisionId, oldSelection.revisionId);
-    assert.equal(updated.configDigest, oldSelection.configDigest);
-    assert.deepEqual(updated.artifacts, oldSelection.artifacts);
-    console.log('Previous installed SDK checkpoints stay readable and Live; retired decisions do no work, and a current successor can be activated.');
-  } finally { db.close(); }
 }

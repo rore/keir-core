@@ -1,5 +1,5 @@
 {
-  "format": "keir-scenario/4", "id": "quote-discount",
+  "format": "keir-scenario/6", "id": "quote-discount",
   "given": {"input": {"subtotal": "100", "discountRate": "0.075"}, "fixture": "normal"},
   "stubs": [],
   "expect": {

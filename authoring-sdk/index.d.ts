@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { EvaluationView, StudioAction, StudioSendOptions, StudioState } from './dist/studio/state.js';
-import type { Collection, CollectionDeclaration } from './review-collection.mjs';
+import type { Collection, CollectionDeclaration, CollectionExpected } from './review-collection.mjs';
 
 type ReviewedView = EvaluationView & { collection?: Collection };
 
@@ -24,7 +24,10 @@ export function sqliteStore(db: DatabaseSync): Store;
 export type WordingEdit = { hook: string; returnField: string; expectedField: string };
 export type Command = { version: number; operationId: string; text?: string } &
   ({ action: 'send' } & Omit<StudioSendOptions, 'edit'> & { edit?: NonNullable<StudioSendOptions['edit']> & { wording?: WordingEdit } }
-    | { action: Exclude<StudioAction, 'send'> });
+    | { action: Exclude<StudioAction, 'send'> }
+    | { action: 'revise-settings'; text?: never; source: { kind: 'live' | 'draft'; id: string }; params: Record<string, unknown>;
+      expectations: readonly { caseId: string; expected: readonly { step: string; facts: Record<string, unknown> }[];
+        collectionExpected?: CollectionExpected }[] });
 export type ProviderRequest = {
   input?: string;
   instructions: string;

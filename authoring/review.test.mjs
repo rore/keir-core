@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { readHostSemantics } from './host-semantics.mjs';
-import { alteredPrograms, reviewLines, reviewPrograms, changedExamples, verifyExamples } from './review.mjs';
+import { alteredPrograms } from './altered-copies.mjs';
+import { changedExamples, verifyExamples } from './examples.mjs';
+import { flat } from './programs.mjs';
+import { reviewPrograms } from './review.mjs';
 
 // The inventory host: its own models and semantics document, with nothing about it in the code under test.
 const read = name => JSON.parse(readFileSync(new URL(`../examples/java-host/lot-verification/${name}.json`, import.meta.url)));
@@ -16,6 +19,16 @@ const mark = (condition = "'customs' in input.labels && !('cleared' in input.lab
 const hold = (result = { decision: "policy.restricted ? 'DENY' : 'ALLOW'", message: "policy.restricted ? 'Wait for customs.' : ''" }) =>
   program('release', 'BeforeLotRelease', [{ id: 'policy', call: 'policy.get', args: {} }], result);
 const review = (...programs) => reviewPrograms(programs, lots.entries, lots.semantics);
+// The review as plain lines, so a test can compare all of it.
+function reviewLines({ rules }) {
+  const values = items => items.map(({ label, value }) => `${label}: ${value}`).join('; ');
+  return rules.flatMap(rule => [rule.event, `  Started by: ${rule.startedBy}`,
+    ...(rule.refuses ? [`  Refuses when: ${flat(rule.refuses.when)}`, `    ${values(rule.refuses.shows)}`] : []),
+    ...rule.actions.flatMap(action => [`  ${action.does}, when: ${flat(action.when)}`, `    ${values(action.values)}`,
+      `    If this does not happen: ${action.ifNot}`, `    If this is unclear: ${action.ifUnknown}`]),
+    ...rule.handled.map(item => `  If “${item.does}” is rejected with ${item.code}, the rule stops there: ${rule.ifFails}`),
+    `  If this rule itself fails: ${rule.ifFails}`, ...rule.notes.map(note => `  Note: ${note}`)]);
+}
 
 test('a review says when each rule acts, what it does and what follows when it does not', () => {
   assert.equal(reviewLines(review(mark(), hold())).join('\n'), `After a lot is received
@@ -24,7 +37,6 @@ test('a review says when each rule acts, what it does and what follows when it d
     lot: the received lot; time: the time the lot was received
     If this does not happen: The lot stays in stock without a mark. The receipt is not undone.
     If this is unclear: The lot is in stock, and it may or may not be marked.
-    Then, before a lot is released: The lot is not held, so this check does not stop its release.
   If this rule itself fails: The lot stays in stock. Nothing is repeated.
   Note: The labels exactly as they were received, including letter case.
 Before a lot is released
@@ -32,11 +44,6 @@ Before a lot is released
   Refuses when: the lot is held
     message: “Wait for customs.”
   If this rule itself fails: The lot is not released.`);
-});
-
-test('a link is stated only when the other rule reads it', () => {
-  assert.deepEqual(review(mark()).rules[0].actions[0].later, []);
-  assert.equal(review(mark(), hold()).rules[0].actions[0].later.length, 1);
 });
 
 test('membership names and operation arguments are filled once, including in example gaps', () => {
@@ -54,51 +61,20 @@ test('membership names and operation arguments are filled once, including in exa
   assert.deepEqual(alteredPrograms(programs, entries, semantics).filter(c => c.kind === 'condition').map(c => c.what), expected);
 });
 
-// Two events that share their operations. The host declares what a change made in one of them means for a later read.
-const shared = (relationships, handler) => {
-  const types = { Id: { kind: 'nominal', base: 'String' }, In: { kind: 'record', fields: { id: 'Id' } }, Got: { kind: 'record', fields: { state: 'String' } },
+// An event that only checks, and an operation that can be rejected.
+function checked(handler) {
+  const types = { In: { kind: 'record', fields: { id: 'String' } }, Got: { kind: 'record', fields: { state: 'String' } },
     Verdict: { kind: 'enum', values: ['ALLOW', 'DENY'] }, Out: { kind: 'record', fields: { decision: 'Verdict', message: 'String' } } };
-  const capabilities = { 'item.get': { effect: 'READ', result: 'Got', parameters: { name: { type: 'String', binding: 'agent' } } },
-    'item.set': { effect: 'WRITE', result: 'Got', parameters: { name: { type: 'String', binding: 'agent' } } } };
-  const entries = ['First', 'Last', 'Check'].map(id => ({ model: { digest: id }, types, capabilities: id === 'Check' ? { 'item.get': capabilities['item.get'] } : capabilities,
-    entrypoints: { [id]: { input: 'In', output: 'Out', ...(id === 'Check' && { consumer: { kind: 'DECISION' } }) } } }));
-  const field = label => ({ label }), semantics = { relationships,
-    events: Object.fromEntries(['First', 'Last', 'Check'].map(id => [id, { label: id, startedBy: 'A person.', failure: `${id} failed.` }])),
-    operations: { 'item.get': { label: 'Read' }, 'item.set': { label: 'Set', outcomes: { NONE: 'Not set.', UNKNOWN: 'Unclear.' } } },
-    fields: { 'item.set.name': field('name'), 'item.get.name': field('name'), 'item.get.state': field('state'), 'Check.message': field('message') } };
-  const get = { id: 'got', call: 'item.get', args: { name: { literal: 'one' } }, ...(handler && { onError: { GONE: { record: handler } } }) };
-  const set = name => ({ id: 'put', call: 'item.set', args: { name } });
-  const act = (id, name = { literal: 'one' }) => program(id, id, [get, set(name)], {});
-  return { act, check: program('Check', 'Check', [get], { decision: "got.state == 'held' ? 'DENY' : 'ALLOW'", message: { literal: 'Held.' } }),
-    later: (...programs) => { const { rules, problem } = reviewPrograms(programs, entries, semantics); assert.equal(problem, undefined);
-      return Object.fromEntries(rules.map(rule => [rule.entrypoint, rule.actions.flatMap(action => action.later.map(link => link.in))])); },
-    review: (...programs) => reviewPrograms(programs, entries, semantics) };
-};
-const link = { from: 'item.set', to: 'item.get.state', otherwise: 'The old state.' };
-
-test('a later action is never shown as affecting an earlier event', () => {
-  const declared = shared([{ ...link, to: 'item.get', during: 'First', readDuring: 'Last' }]);
-  const ambiguous = shared([{ ...link, to: 'item.get', during: 'First' }]);
-  for (const host of [declared, ambiguous])
-    assert.deepEqual(host.later(host.check, host.act('First'), host.act('Last')).First, host === declared ? ['Last'] : []);
-  // The order of the programs in the proposal says nothing.
-  for (const programs of [[declared.act('First'), declared.act('Last')], [declared.act('Last'), declared.act('First')]])
-    assert.deepEqual(declared.later(...programs), { First: ['Last'], Last: [] });
-  // Without a named event, an operation that several events offer proves no order.
-  const silent = shared([{ ...link, to: 'item.get' }]);
-  assert.deepEqual(silent.later(silent.act('First'), silent.act('Last'), silent.check), { First: [], Last: [], Check: [] });
-});
-
-test('a match is claimed only between equal fixed values', () => {
-  const { act, later, check } = shared([{ ...link, during: 'First', readDuring: 'Check', match: { name: 'name' } }]);
-  assert.deepEqual(later(act('First'), check).First, ['Check']);
-  assert.deepEqual(later(act('First', { literal: 'two' }), check).First, []);
-  assert.deepEqual(later(act('First', { cel: 'got.state' }), check).First, []);
-});
+  const capabilities = { 'item.get': { effect: 'READ', result: 'Got', parameters: { name: { type: 'String', binding: 'agent' } } } };
+  const entries = [{ model: { digest: 'Check' }, types, capabilities, entrypoints: { Check: { input: 'In', output: 'Out', consumer: { kind: 'DECISION' } } } }];
+  const semantics = { relationships: [], events: { Check: { label: 'Check', startedBy: 'A person.', failure: 'Check failed.' } }, operations: { 'item.get': { label: 'Read' } },
+    fields: { 'item.get.name': { label: 'name' }, 'item.get.state': { label: 'state' }, 'Check.message': { label: 'message' } } };
+  const get = { id: 'got', call: 'item.get', args: { name: { literal: 'one' } }, onError: { GONE: { record: handler } } };
+  return reviewPrograms([program('Check', 'Check', [get], { decision: "got.state == 'held' ? 'DENY' : 'ALLOW'", message: { literal: 'Held.' } })], entries, semantics);
+}
 
 test('a handled rejection is never described as letting the action continue', () => {
-  const { check, review: read } = shared([], { decision: { literal: 'ALLOW' }, message: { literal: '' } });
-  const result = read(check);
+  const result = checked({ decision: { literal: 'ALLOW' }, message: { literal: '' } });
   assert.deepEqual(result.rules[0].handled, [{ does: 'Read', code: 'GONE' }]);
   assert.match(reviewLines(result).join('\n'), /If “Read” is rejected with GONE, the rule stops there: Check failed\./);
 });

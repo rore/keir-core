@@ -1,9 +1,8 @@
 import { AuthoringError } from './authoring-provider.mjs';
-import { compilerForModel } from './compiler.mjs';
+import { PRODUCER } from './compiler.mjs';
 import { digest, json, readFixedModel } from './identity.mjs';
 import { readAuthoringCatalog } from './mini-app-authoring.mjs';
 import { validateFixedIsolation } from './mini-app-preparation.mjs';
-import { declaresSettings } from './preparation-packet.mjs';
 
 function invalid(path) {
   return Object.assign(new AuthoringError('CONFIG_INVALID'), { path });
@@ -33,16 +32,15 @@ export function fixedHost(host) {
     if (domains.has(domainKey)) throw invalid(path);
     domains.add(domainKey);
     const modelRef = { digest: definitionId, domainId: domain.id, domainVersion: domain.version };
-    const compiler = compilerForModel(model);
     const definitionsByHook = new Map();
     for (const hook of Object.keys(entrypoints)) {
       if (hooks.has(hook) && hooks.get(hook) !== domain.id) throw invalid(path);
       hooks.set(hook, domain.id);
-      definitionsByHook.set(hook, { definitionId, dcmBytes, pins: { hook, compiler, modelRef } });
+      definitionsByHook.set(hook, { definitionId, dcmBytes, pins: { hook, compiler: PRODUCER, modelRef } });
     }
     definitions.set(definitionId, definitionsByHook);
     return { model: modelRef, format, domain, types, entrypoints, capabilities,
-       ...(declaresSettings(model) && { params }) };
+       ...(params !== undefined && { params }) };
   });
   entries.sort((a, b) => a.model.digest.localeCompare(b.model.digest, 'en'));
   const catalog = { snapshot: digest(json(entries)).slice(7), status: 'COMPLETE', entries };

@@ -3,9 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { AuthoringError } from './authoring-provider.mjs';
 import { admitPublishedMiniApp, compileBatchInTurn, PreparationError } from './mini-app-preparation.mjs';
 import { digest, json } from './identity.mjs';
-import { COLLECTION_PACKET_PIN, CONFIGURED_REVIEW_PACKET_PIN, CURRENT_EVALUATION_PACKET_PIN, declaresEvaluation, declaresReviewText, declaresSettings, EVALUATION_PACKET_PIN, isCurrentPreparation,
-  isCollectionPreparationPin, isEvaluationPreparationPin, isSettingsPreparationPin, isSharedPreparationPin, preparationPinForView, SETTINGS_PACKET_PIN,
-  REVIEW_TEXT_PACKET_PIN, supportsEvaluation, supportsReviewText, supportsSettings } from './preparation-packet.mjs';
+import { declaresSettings } from './preparation-packet.mjs';
 import { checkCollectionRows, validCollection, validCollectionOutputs } from './review-collection.mjs';
 
 export function linkWitness({ from, to, example, declaration }, isolation) {
@@ -33,29 +31,18 @@ export function witnessesLink({ from, to, writeStep }, { actions }, invocations,
 export async function verifyProposal(packet, prepared, altered, { compiler, resolveDefinition, hostId, isolation, check, signal, run }) {
   const models = prepared.programs.map(({ model, entrypoint }) => JSON.parse(resolveDefinition(model, entrypoint).dcmBytes));
   const configured = models.some(declaresSettings);
-  const reviewText = models.some(declaresReviewText);
-  if (reviewText && !supportsReviewText(packet)) throw new PreparationError('REVIEW_UNAVAILABLE', '/programs');
   const collection = !!prepared.view?.collection;
-  if (collection && (!isCollectionPreparationPin(packet.manifestDigest) || !isolation?.collection))
-    throw new PreparationError('INVALID_EVALUATION_VIEW', '/view/collection');
-  const shared = isSharedPreparationPin(packet.manifestDigest) || isCollectionPreparationPin(packet.manifestDigest);
-  if (shared && prepared.preparation !== preparationPinForView(packet, prepared.view, configured, reviewText))
-    throw new PreparationError('REVIEW_UNAVAILABLE', '/programs');
-  if (configured && (!supportsSettings(packet) || !shared && prepared.preparation !== SETTINGS_PACKET_PIN))
-    throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
-  const evaluationPin = isCurrentPreparation(packet) ? CURRENT_EVALUATION_PACKET_PIN : EVALUATION_PACKET_PIN;
-  if (!configured && models.some(declaresEvaluation) && (!supportsEvaluation(packet) || !shared && prepared.preparation !== evaluationPin))
-    throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
+  if (prepared.preparation !== packet.manifestDigest) throw new PreparationError('REVIEW_UNAVAILABLE', '/programs');
+  if (collection && !isolation?.collection) throw new PreparationError('INVALID_EVALUATION_VIEW', '/view/collection');
   const unseen = new Set(prepared.linkWitnesses ?? []);
   let firstFailedAt = Infinity;
   let collectionFailure;
   const verdict = await packet.verifyExamples(prepared, altered, {
     async run(input) {
-      const context = { ...input, preparation: prepared.preparation };
        const bundle = configured || collection || unseen.size
-         ? readBundle({ ...context, params: prepared.params }, resolveDefinition, { isolation })
+         ? readBundle({ ...input, params: prepared.params }, resolveDefinition, { isolation })
          : undefined;
-       const observed = await run(configured ? { ...context, params: structuredClone(bundle.params) } : context);
+       const observed = await run(configured ? { ...input, params: structuredClone(bundle.params) } : input);
        if (bundle && (!validInvocations(bundle, input.scenario.actions, observed?.invocations, isolation)
            || collection && observed.invocations.length !== input.scenario.actions.length))
          throw new PreparationError('INVALID_INVOCATION_EVIDENCE', '/cases');
@@ -95,32 +82,16 @@ export async function verifyProposal(packet, prepared, altered, { compiler, reso
   return verdict;
 }
 
-export function readBundle({ programs, artifacts, preparation, params, view }, resolveDefinition, { isolation } = {}) {
-  const declaration = isolation?.collection;
-  if (view?.collection !== undefined
-    ? !isCollectionPreparationPin(preparation) || declaration?.entrypoint !== view.entrypoint
-      || !validCollection(view.collection, declaration.fields, view.sections)
-    : preparation === COLLECTION_PACKET_PIN)
-    throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/view');
+// Checks artifacts, settings and view against the published models. Which instructions a source was prepared with is only
+// a record of its origin, so saved rules keep working after those instructions change.
+export function readBundle({ programs, artifacts, params, view }, resolveDefinition, { isolation } = {}) {
   const bytes = Object.fromEntries(Object.entries(artifacts).map(([hook, value]) => [hook, Buffer.from(value)]));
   const bundle = admitPublishedMiniApp(programs, bytes, resolveDefinition, true, undefined, params);
-  const reviewText = Object.values(bundle.bindings).some(({ host }) => declaresReviewText(JSON.parse(host.dcmBytes)));
-  if (reviewText !== (preparation === REVIEW_TEXT_PACKET_PIN))
-    throw new PreparationError('REVIEW_UNAVAILABLE', '/programs');
-  if (view?.collection) {
-    const binding = bundle.bindings[view.entrypoint];
-    if (!validCollectionOutputs(view, declaration, binding && JSON.parse(binding.host.dcmBytes)))
+  if (view?.collection !== undefined) {
+    const declaration = isolation?.collection, binding = bundle.bindings[view.entrypoint];
+    if (declaration?.entrypoint !== view.entrypoint || !binding || !validCollection(view.collection, declaration.fields, view.sections)
+        || !validCollectionOutputs(view, declaration, JSON.parse(binding.host.dcmBytes)))
       throw new PreparationError('INVALID_EVALUATION_VIEW', '/view/collection');
-  }
-  if (preparation === CONFIGURED_REVIEW_PACKET_PIN && bundle.configDigest === undefined)
-    throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
-  if (isSharedPreparationPin(preparation) || isCollectionPreparationPin(preparation)) return bundle;
-  if (bundle.configDigest !== undefined) {
-    if (!isSettingsPreparationPin(preparation)) throw new PreparationError('SETTINGS_PACKET_REQUIRED', '/programs');
-  } else {
-    const evaluation = Object.values(bundle.bindings).some(({ host }) => declaresEvaluation(JSON.parse(host.dcmBytes)));
-    if (evaluation ? !isEvaluationPreparationPin(preparation) : preparation !== undefined)
-      throw new PreparationError('EVALUATION_PACKET_REQUIRED', '/programs');
   }
   return bundle;
 }

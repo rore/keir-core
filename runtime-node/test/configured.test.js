@@ -5,7 +5,7 @@ import { canonicalBytes, digest } from '../src/canonical.js';
 import { bindModel, invokeProgram, prepareProgram } from '../src/index.js';
 import { prepareMiniApp } from '../src/mini-app.js';
 
-const bytes = name => readFileSync(new URL(`../../conformance/keir-5/configured/${name}.json`, import.meta.url));
+const bytes = name => readFileSync(new URL(`../../conformance/settings/${name}.json`, import.meta.url));
 const read = name => JSON.parse(bytes(name));
 const dcm = bytes('dcm');
 const binding = bindModel(dcm, {});
@@ -47,7 +47,7 @@ test('configured preparation rejects missing values, invalid settings, and mixed
     { ...values, excluded: Array(9).fill('someday') }]) {
     assert.ok(prepareProgram(artifacts.Review, model, invalid).diagnostic);
   }
-  for (const compiler of ['keir-compiler-java/0.5.0', 'keir-compiler-java/0.6.0']) {
+  for (const compiler of ['keir-compiler-java/0.7.0', 'keir-compiler-java/0.8.0']) {
     const crossed = { ...read('review-artifact'), compiler };
     assert.equal(prepareProgram(canonicalBytes(crossed), model, values).diagnostic.code, 'PIN_MISMATCH');
   }
@@ -62,11 +62,11 @@ test('configured preparation rejects missing values, invalid settings, and mixed
   const changedList = { ...artifacts, Summary: canonicalBytes(changed) };
   const otherModel = bindModel(canonicalBytes(otherDcm), {}).boundModel;
   assert.throws(() => prepareMiniApp(manifest(changedList), changedList, { ...models, Summary: otherModel }, values));
-  const legacy = name => readFileSync(new URL(`../../conformance/keir-4/evaluation/${name}.json`, import.meta.url));
+  const plain = name => readFileSync(new URL(`../../conformance/evaluation/${name}.json`, import.meta.url));
   const adapter = { version: '1', mode: 'simulation', keyType: 'example.ReviewKey', invoke: () => assert.fail('dispatch') };
-  const old = bindModel(legacy('dcm'), { 'review.get': adapter, 'review.set': adapter }).boundModel;
-  const oldArtifact = legacy('local-artifact');
-  assert.equal(prepareProgram(oldArtifact, old).diagnostic, null);
-  assert.equal(prepareProgram(oldArtifact, old, values).diagnostic.code, 'ADMISSION_INVALID');
-  assert.equal(prepareProgram(artifacts.Review, old).diagnostic.code, 'ARTIFACT_INVALID');
+  const unconfigured = bindModel(plain('dcm'), { 'review.get': adapter, 'review.set': adapter }).boundModel;
+  const plainArtifact = plain('local-artifact');
+  assert.equal(prepareProgram(plainArtifact, unconfigured).diagnostic, null);
+  assert.equal(prepareProgram(plainArtifact, unconfigured, values).diagnostic.code, 'ADMISSION_INVALID');
+  assert.equal(prepareProgram(artifacts.Review, unconfigured).diagnostic.code, 'ARTIFACT_INVALID');
 });

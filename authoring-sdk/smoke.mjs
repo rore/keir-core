@@ -4,7 +4,6 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { createAuthoring, sqliteStore } from '@keir/authoring';
 import { bindModel, invokeProgram, prepareProgram } from '@keir/runtime-node';
 import { prepareMiniApp } from '@keir/runtime-node/mini-app';
@@ -22,7 +21,7 @@ const source = read('source.json'), dcmBytes = read('dcm.json'), artifact = read
 const invalid = Buffer.from('{');
 const definition = {
   definitionId: 'stock', dcmBytes,
-  pins: { compiler: 'keir-compiler-java/0.5.0', modelRef: { digest: 'sha256:' + createHash('sha256').update(dcmBytes).digest('hex') } },
+  pins: { compiler: 'keir-compiler-java/0.9.0', modelRef: { digest: 'sha256:' + createHash('sha256').update(dcmBytes).digest('hex') } },
 };
 const compiler = createCompiler({ modelBytes: dcmBytes }, { definitionForPins: () => definition });
 const expected = { artifact, diagnostics: [] };
@@ -31,7 +30,9 @@ const rejected = await compiler.compile(invalid);
 assert.equal(rejected.artifact, null);
 assert.equal(rejected.diagnostics[0].code, 'SYNTAX_INVALID');
 assert.deepEqual(await compiler.compileBatch([{ source, definition }, { source: invalid, definition }]), [expected, rejected]);
-// Native callers can compile and admit an unconfigured mini-app without an authoring packet.
+const wrongCompiler = { ...definition, pins: { ...definition.pins, compiler: 'keir-compiler-java/0.8.0' } };
+await assert.rejects(compiler.compile(source, { definition: wrongCompiler, resolveTrustedDefinition: () => wrongCompiler }), { code: 'COMPILER_UNAVAILABLE' });
+// Native callers can compile and admit a mini-app without an authoring packet.
 const stockSource = source.toString('utf8');
 const { entrypoint } = JSON.parse(stockSource);
 const stockModel = readFixedModel(dcmBytes).dcmBytes;
@@ -76,37 +77,12 @@ for (const document of [
   { ...semantics, compatibleWith: new Array(1) }, { ...semantics, compatibleWith: Array(257).fill(0) },
 ]) assert.equal(compareSemantics(3, document), 'UNKNOWN');
 for (const saved of ['3', -1, 1.5, Infinity]) assert.equal(compareSemantics(saved, semantics), 'UNKNOWN');
-const packet = await readPackagedPreparationPacket();
-const retainedGuide = await loadPreparationPacket(packet);
-assert.ok(retainedGuide);
-assert.deepEqual(savedVersions.map(saved => retainedGuide.compareSemantics(saved, semantics)), decisions);
-
-// Pass the shared evaluation fixture directory when qualifying an evaluation-capable SDK.
-if (process.argv[3]) {
-  const fixture = name => readFileSync(resolve(process.argv[3], name));
-  const modelBytes = Buffer.from(json(JSON.parse(fixture('dcm.json'))));
-  const modelRef = { digest: 'sha256:' + createHash('sha256').update(modelBytes).digest('hex') };
-  const cases = ['', 'sibling-'].map(prefix => {
-    const source = fixture(`${prefix}source.json`);
-    const pins = { compiler: 'keir-compiler-java/0.6.0', modelRef, hook: JSON.parse(source).entrypoint };
-    return { source, definition: { definitionId: 'evaluation', dcmBytes: modelBytes, pins },
-      artifact: fixture(`${prefix}artifact.json`) };
-  });
-  const resolveTrustedDefinition = pins => cases.find(({ definition }) => definition.pins.hook === pins.hook)?.definition;
-  for (const { source, definition, artifact } of cases) {
-    assert.deepEqual(await compiler.compile(source, { definition, resolveTrustedDefinition }), { artifact, diagnostics: [] });
-    const mismatched = { ...definition, pins: { ...definition.pins, compiler: 'keir-compiler-java/0.5.0' } };
-    await assert.rejects(compiler.compile(source, { definition: mismatched, resolveTrustedDefinition: () => mismatched }),
-      { code: 'COMPILER_UNAVAILABLE' });
-  }
-  assert.deepEqual(await compiler.compileBatch(cases, { resolveTrustedDefinition }),
-    cases.map(({ artifact }) => ({ artifact, diagnostics: [] })));
-}
+assert.ok(await loadPreparationPacket(await readPackagedPreparationPacket()));
 
 async function lifecycle(storage, db) {
   const hook = 'BeforeRequest', domain = { id: 'example.request', version: '1' };
   const fields = values => ({ kind: 'record', fields: values });
-  const dcm = { format: 'keir-dcm/4', domain, hostKey: { source: 'requestKey', type: 'example.RequestKey' },
+  const dcm = { format: 'keir-dcm/6', domain, hostKey: { source: 'requestKey', type: 'example.RequestKey' },
     types: {
       EventId: { kind: 'nominal', base: 'String' }, ScopeId: { kind: 'nominal', base: 'String' },
       Decision: { kind: 'enum', values: ['ALLOW', 'DENY'] },
@@ -119,10 +95,10 @@ async function lifecycle(storage, db) {
   };
   const bytes = Buffer.from(json(dcm));
   const model = { digest: 'sha256:' + createHash('sha256').update(bytes).digest('hex'), domainId: domain.id, domainVersion: domain.version };
-  const pins = { definitionId: 'request', hook, compiler: 'keir-compiler-java/0.5.0', modelDigest: model.digest, modelRef: model };
+  const pins = { definitionId: 'request', hook, compiler: 'keir-compiler-java/0.9.0', modelDigest: model.digest, modelRef: model };
   const { format, capabilities, entrypoints, types } = dcm;
   const record = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
-  let catalogVersion = 'initial', semanticsVersion = 1, compatibleWith = [], incompatibleWith = [];
+  let catalogVersion = 'initial', semanticsVersion = 1, compatibleWith = [], incompatibleWith = [], domains = [domain];
   let label = 'Before a request', isolationDescription = 'Try a request without saving.';
   let omitEvent = false, catalogStatus = 'COMPLETE';
   let allowDispatch = false, changeOnComplete = false, flipObservation = false, providerUnavailable = false, calls = 0, interruptAt;
@@ -132,7 +108,7 @@ async function lifecycle(storage, db) {
     id: 'example.request',
     discover: () => ({ snapshot: catalogVersion, status: catalogStatus, entries: [{ model, format, domain, capabilities, entrypoints, types }] }),
     semantics: () => ({
-      format: 'keir-host-semantics/1', version: semanticsVersion, compatibleWith, incompatibleWith, domains: [domain],
+      format: 'keir-host-semantics/1', version: semanticsVersion, compatibleWith, incompatibleWith, domains,
       events: omitEvent ? {} : { [hook]: { label, when: 'Before saving.', startedBy: 'A request.',
         input: 'Whether the request is restricted.', result: 'DENY blocks creation.', failure: 'Creation stops.' } },
       operations: {}, fields: { [`${hook}.restricted`]: { label: 'restricted request', values: { true: 'restricted', false: 'unrestricted' } } },
@@ -330,6 +306,16 @@ async function lifecycle(storage, db) {
   compatibleWith = [1];
   assert.equal((await authoring.read(session)).selection.status, 'LIVE');
   assert.deepEqual(await reopened.selected(), selected);
+  // A description of another domain says nothing about this rule, whatever versions it names.
+  domains = [{ id: 'other.domain', version: '1' }];
+  for (const [version, compatible] of [[2, [1]], [1, []]]) {
+    semanticsVersion = version;
+    compatibleWith = compatible;
+    assert.equal((await reopened.read(session)).selection.status, 'BLOCKED');
+    await assert.rejects(reopened.selected(), /STALE_CONTEXT/);
+  }
+  domains = [domain];
+  semanticsVersion = 2;
   compatibleWith = [];
   await assert.rejects(reopened.selected(), /STALE_CONTEXT/);
   assert.equal((await authoring.read(session)).selection.status, 'BLOCKED');
@@ -357,17 +343,13 @@ async function lifecycle(storage, db) {
   await assert.rejects(authoring.selected(), /STALE_CONTEXT/);
   assert.equal((await authoring.read(session)).selection.status, 'BLOCKED');
   replaceLatest(original);
-  const legacy = structuredClone(original);
-  delete legacy.active.execution;
-  legacy.active.approval.digest = `sha256:${createHash('sha256').update(json({
-    evidence: legacy.active.evidence, source: legacy.active.source,
-  })).digest('hex')}`;
-  replaceLatest(legacy);
+  // Later instructions and checks do not turn off a rule that was approved with earlier ones.
+  const earlier = structuredClone(original), { active: kept } = earlier;
+  kept.source.preparation = digest('earlier instructions');
+  kept.sourceDigest = kept.evidence.sourceDigest = digest(json(kept.source));
+  kept.approval.digest = digest(json({ evidence: kept.evidence, source: kept.source, snapshot: kept.snapshot, execution: kept.execution }));
+  replaceLatest(earlier);
   assert.deepEqual(await authoring.selected(), selected);
-  label = 'Before writing';
-  await assert.rejects(authoring.selected(), /STALE_CONTEXT/);
-  assert.equal((await authoring.read(session)).selection.status, 'BLOCKED');
-  label = 'Before a request';
   replaceLatest(original);
   const pending = command('send', 'Refuse restricted requests');
   interruptAt = 'RESULT';
@@ -380,6 +362,14 @@ async function lifecycle(storage, db) {
   await act('send', 'Refuse ordinary requests instead');
   assert.ok(state.proposal);
   assert.deepEqual(state.proposal.source.agreement.outcomes, ['Refuse ordinary requests.']);
+  // A proposal that nobody confirmed yet is not offered after they change.
+  const offered = await backend.read(), outdated = structuredClone(offered);
+  outdated.proposal.source.preparation = digest('earlier instructions');
+  outdated.proposal.sourceDigest = digest(json(outdated.proposal.source));
+  replaceLatest(outdated);
+  assert.equal((await authoring.read(session)).proposal, undefined);
+  await assert.rejects(authoring.command(session, command('confirm')), /STALE_CONTEXT/);
+  replaceLatest(offered);
   flipObservation = true;
   await act('confirm');
   flipObservation = false;
@@ -416,30 +406,6 @@ async function lifecycle(storage, db) {
   assert.equal(state.draft.evidence.passed, true);
   assert.equal(state.draft.approved, false);
   assert.equal(state.active, null);
-
-  if (storage === 'sqlite' && process.env.KEIR_PREVIOUS_SDK) {
-    const previousSDK = await import(pathToFileURL(resolve(process.env.KEIR_PREVIOUS_SDK, 'index.mjs')).href);
-    const oldDb = new DatabaseSync(':memory:');
-    try {
-      const oldStore = previousSDK.sqliteStore(oldDb);
-      const old = previousSDK.createAuthoring({ host, provider, store: oldStore });
-      let state = await old.read(session);
-      for (const action of ['send', 'confirm', 'approve', 'activate'])
-        state = await old.command(session, { action, version: state.version, operationId: `legacy-${action}`, text: 'Refuse restricted requests' });
-      const oldSelection = await old.selected();
-      const historicalRows = () => oldDb.prepare('SELECT state FROM authoring WHERE version<=? ORDER BY version').all(state.version);
-      const before = historicalRows();
-      const next = createAuthoring({ host, provider, store: sqliteStore(oldDb) });
-      assert.deepEqual(await next.selected(), oldSelection);
-      label = 'Before saving';
-      await assert.rejects(next.selected(), /STALE_CONTEXT/);
-      assert.equal((await next.read(session)).selection.status, 'BLOCKED');
-      label = 'Before a request';
-      await next.command(session, { action: 'check', version: state.version, operationId: 'legacy-upgrade-recheck' });
-      assert.deepEqual(await old.selected(), oldSelection);
-      assert.deepEqual(historicalRows(), before);
-    } finally { oldDb.close(); }
-  }
 }
 
 for (const storage of ['sqlite', 'clone']) {
