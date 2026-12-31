@@ -93,11 +93,13 @@ function hideAnotherProject({ candidate }) {
   candidate.cases[1].actions[0].facts.shown = false;
 }
 let omitExample, correction, expectedScope, compilationDefaults = defaults, inline = false, repairEdit, originalArgs, probe, providerCalls = 0;
+const capturedScopes = [];
 const provider = {
   async complete({ input, instructions, tools, toolResult }) {
     providerCalls++;
     const scopeInstruction = instructions.split('\n').find(line => line.startsWith('This Send permits only the specified wording edit:'));
-    if (expectedScope) assert.ok(scopeInstruction?.includes(JSON.stringify(expectedScope)));
+    if (probe === 'capture') capturedScopes.push(scopeInstruction);
+    else if (expectedScope) assert.ok(scopeInstruction?.includes(JSON.stringify(expectedScope)));
     else assert.equal(scopeInstruction, undefined);
     if (toolResult) {
       assert.match(instructions, /Never copy resolved settings into program defaults/);
@@ -137,7 +139,7 @@ const provider = {
           example('Unavailable', 'work', false, reason, false)].filter(item => item.id !== omitExample),
     } };
     if (probe === 'wrongExpectation') args.candidate.cases[1].actions[0].facts.shown = false;
-    if (probe === 'coherent' || probe === 'override') hideAnotherProject(args);
+    if (['coherent', 'override', 'capture'].includes(probe)) hideAnotherProject(args);
     if (probe === 'override') args.change.changeDefaults = true;
     if (probe === 'scope') args.change.wording = { ...wording, expectedField: 'shown' };
     if (probe === 'logic') args.candidate.programs[0].return[1].value = { cel: `${JSON.stringify(reason)} + ""` };
@@ -307,6 +309,32 @@ try {
     assert.deepEqual(await studio.selected(), selected);
   }
   repairEdit = undefined;
+  probe = 'capture';
+  const captured = await editCommand('draft', 'capture-wording', { ...wording });
+  const denied = { ...session, async authorize() { return false; } };
+  const invalid = { ...captured, edit: { ...captured.edit, wording: null } };
+  const callsBeforeCapture = providerCalls;
+  const observedBeforeCapture = observations;
+  await assert.rejects(studio.command(denied, invalid), { code: 'STALE_CONTEXT' });
+  const pending = studio.command(session, captured);
+  delete captured.edit.wording;
+  await assert.rejects(pending, { code: 'SHARED_OFFER_INVALID' });
+  await assert.rejects(studio.command(session, captured), { code: 'STALE_CONTEXT' });
+  assert.deepEqual((await studio.read(session)).proposal, previous);
+  assert.deepEqual(forkStore.read().draft, originalDraft);
+  assert.deepEqual(await studio.selected(), selected);
+  const captureTurn = createAuthoringState(componentIds);
+  const componentCapture = await componentEdit(originalDraft, { ...wording }, {
+    turn: captureTurn, afterStart: input => { input.edit.wording.expectedField = 'shown'; },
+  });
+  assert.equal(componentCapture.code, 'SHARED_OFFER_INVALID');
+  assert.equal(componentCapture.proposal, undefined);
+  assert.equal((await componentEdit(originalDraft, undefined, { turn: captureTurn })).code, 'DUPLICATE_INPUT');
+  assert.equal(providerCalls - callsBeforeCapture, 2);
+  assert.equal(observations, observedBeforeCapture);
+  assert.equal(capturedScopes.length, 2);
+  for (const line of capturedScopes) assert.ok(line?.includes(JSON.stringify(wording)));
+
   probe = 'coherent';
   const freeForm = await edit('draft', 'free-form');
   const freeFormComponent = await componentEdit(originalDraft);
@@ -361,7 +389,7 @@ try {
   console.log('Exact empty settings permit a wording-only edit. Missing coverage and missing or stale witnesses still fail.');
 } finally { forkDb.close(); }
 
-async function componentEdit(revision, scope, { turn = createAuthoringState(componentIds), scopeIsolation = isolation } = {}) {
+async function componentEdit(revision, scope, { turn = createAuthoringState(componentIds), scopeIsolation = isolation, afterStart } = {}) {
   expectedScope = scope;
   const packetOptions = { settings: true, evaluation: true, current: true, shared: true, collection: 'v11' };
   const guide = await loadPreparationPacket(await readPackagedPreparationPacket(packetOptions), packetOptions);
@@ -383,10 +411,10 @@ async function componentEdit(revision, scope, { turn = createAuthoringState(comp
       run: ({ scenario, ...source }) => observe(readBundle(source, resolveDefinition, { isolation }), scenario, { ...options, signal }),
     }),
   });
-  return runAuthoringTurn({
-    provider, context: { ...componentIds, current: () => true, checkpoint() {} }, state: turn,
-    input: { id: 'component-edit', expectedVersion: turn.version, text: wordingEdit,
-      edit: { kind: 'draft', id: revision.revisionId, ...(scope !== undefined && { wording: scope }) } },
+  const input = { id: 'component-edit', expectedVersion: turn.version, text: wordingEdit,
+    edit: { kind: 'draft', id: revision.revisionId, ...(scope !== undefined && { wording: scope }) } };
+  const result = runAuthoringTurn({
+    provider, context: { ...componentIds, async current() { return true; }, checkpoint() {} }, state: turn, input,
     host: { readDraft: () => ({ revisionId: revision.revisionId, draftVersion: 0, suiteDigest: null }),
       discover: () => ({ ...described, editSource, base, snapshot, isolation: scopeIsolation }) },
     instructions: guide.instructions, discoverBeforeReply: true,
@@ -394,6 +422,8 @@ async function componentEdit(revision, scope, { turn = createAuthoringState(comp
     hostTools: { prepare_candidate: { ...handler, run: (host, args, controls) =>
       displayedEdit.run(args, candidate => handler.run(host, candidate, controls)) } },
   });
+  afterStart?.(input);
+  return result;
 }
 
 // Pass the installed previous SDK's entry point to exercise a real checkpoint upgrade.

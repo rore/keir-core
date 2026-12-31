@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { compareMiniApp } from '@keir/runtime-node/mini-app';
 import { digest, json, semanticsIdentity } from './identity.mjs';
 import { createCompiler } from './compiler.mjs';
-import { checkEditOffer, clarificationTool, createAuthoringState, describedCatalog, normalizeSendOptions, offerContext, runAuthoringTurn } from './keir-authoring-agent.mjs';
+import { captureAuthoringInput, checkEditOffer, clarificationTool, createAuthoringState, describedCatalog, normalizeSendOptions, offerContext, runAuthoringTurn } from './keir-authoring-agent.mjs';
 import { AuthoringError } from './authoring-provider.mjs';
 import { authoringTranscript, withCorrectionExplanation } from './authoring-transcript.mjs';
 import { displayedCandidateEdit, miniAppAuthoringHandler, readAuthoringCatalog, resolvePublishedDefinition } from './mini-app-authoring.mjs';
@@ -319,8 +319,10 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
         ...(revision.source.view && { view: structuredClone(revision.source.view) }) };
     },
     async command(session, input) {
+      input = captureAuthoringInput(input);
       const { actor, sessionId, signal } = session;
       await authorizeSession(session);
+      if (!input || typeof input !== 'object' || Array.isArray(input)) throw new AuthoringError('INVALID_COMMAND');
       const { action, operationId, version } = input;
       if (action === 'send') {
         const { explainOnly: _explain, edit: _edit, ...rest } = input;

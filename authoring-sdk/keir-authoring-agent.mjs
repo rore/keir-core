@@ -41,6 +41,20 @@ const tool = (name, description, properties) => Object.freeze({ name, descriptio
   parameters: Object.freeze({ type: 'object', properties: Object.freeze(properties), required: Object.freeze(Object.keys(properties)), additionalProperties: false }) });
 export const clarificationTool = tool('ask_clarification', 'After checking feasibility, ask one question about an unresolved business choice that changes the outcome and has no declared default. Then pause. Before asking about a rejected operation or failed check, read the applicable event failure policy. If the host already decides the outcome, preserve it and prepare the supported request. An optional error handler is not a choice the person needs to make. A failed read is not a successful negative result.', { question: string });
 
+// Take ownership of the command's records before calling host code. Leave
+// validation to the entry point so authorization still takes precedence.
+export function captureAuthoringInput(input) {
+  function copy(record, nested, next) {
+    if (!object(record)) return record;
+    const fields = Object.getOwnPropertyDescriptors(record);
+    if (Reflect.ownKeys(fields).some(key => !Object.hasOwn(fields[key], 'value'))) fail('INVALID_COMMAND');
+    if (nested && Object.hasOwn(fields, nested)) fields[nested].value = copy(fields[nested].value, next);
+    return Object.defineProperties({}, fields);
+  }
+  try { return copy(input, 'edit', 'wording'); }
+  catch { return null; }
+}
+
 export function normalizeSendOptions({ explainOnly, edit }) {
   if (!(explainOnly === undefined || typeof explainOnly === 'boolean')) fail('INVALID_COMMAND');
   if (edit === undefined) return explainOnly ? { explainOnly } : {};
@@ -173,8 +187,9 @@ function diagnostics(value) {
 
 // Await durable checkpoints and verify live ownership before dispatch.
 export async function runAuthoringTurn({ provider, host, context, state, input, transcript, signal,
-  instructions, tools, hostTools = {}, discoverBeforeReply = false, pendingOfferId,
-  maxProviderCalls = Infinity, maxRepairs = 1, requireDiagnosedRepair = false }) {
+   instructions, tools, hostTools = {}, discoverBeforeReply = false, pendingOfferId,
+   maxProviderCalls = Infinity, maxRepairs = 1, requireDiagnosedRepair = false }) {
+  input = captureAuthoringInput(input);
   if (!instructions) return { status: 'BLOCKED', code: 'AUTHORING_GUIDE_UNAVAILABLE' };
   if (!object(context) || !object(state) || !integer(state.version) || !object(state.counts) || !object(state.usage)
       || !['inputTokens', 'outputTokens'].every(key => integer(state.usage[key]))
