@@ -22,12 +22,12 @@
 - Recovery and portability → interrupt after a real fixture commit with its acknowledgement lost. Close and reopen SQLite, reconcile the original key with zero dispatches, explicitly Resume, and check one receipt per intended change. Submit a second request with different independently specified examples on the same frozen host contract.
 **Plan review:** Agent technical review: independent GO on `816d08d4e25c2e8054c286b15b43245176cccd26`, using existing installed exports and a fixed disposable host. See the exact checks below.
 **Approvals:** Approved by user 2026-12-31: "i already approved all that is needed here, no need to ask"
-**State:** Blocked
+**State:** Ready for review
 <!-- agent-workflow:end -->
 
 This is the [authored-action increment](../../docs/internal/authoring-sdk-host-boundary.md#4-connect-authored-manual-actions-to-apply-once). It does not change the [accepted M6 baseline](recoverable-apply-once.md) or adopt packages in Daymark. Paper settings merged in Core `026f296`.
 
-The manager owns this proof. Human plan approval is recorded. The remaining dependency is the [current-format SDK and examples cutover](one-current-version.md), which owns `authoring/`, `authoring-sdk/` and `examples/` until integration. The optional-settings compiler/runtime change is on Core `11a68a1`; the SDK and paper fixtures there are unchanged. The cutover must preserve the installed paper settings and precompiled six-addition recovery controls. After integration, verify the installed exports and pins, then implement the fixture-only proof in `examples/authoring/`. Reopen plan review only if the cutover changes an authority, confirmation or recovery assumption. The completed result still needs independent and human review.
+Human plan approval is recorded. The [current-format SDK and examples cutover](one-current-version.md) is on Core `main`; this increment adds only the standalone fixture in `examples/authoring/`. The completed result still needs independent and human review.
 
 ## Independent plan review
 
@@ -69,4 +69,6 @@ The combined cutover candidate `9080d3e9f7a648041c214882787aa841758b723c` additi
 
 Independent review held the earlier paper probe separately. The negative receipt controls deleted the actual lost-acknowledgment receipt and rebuilt its contents before the positive reconciliation, so the earlier positive output did not prove recovery from the original receipt. The corrected fixture (`4fe878147435002df4605464686c0002a325b245cf31eef6cfb023f5b01e3e94`) asserts the stored OPEN key and exact original receipt before running missing and conflicting receipt cases on a SQLite backup. With dispatch disabled, the fresh process reconciles the untouched `reviewed-yellow` receipt, checks zero dispatches, then explicitly resumes. Both authored journeys passed on the installed `9080d3e` packages, with exactly two receipts each and no preview or late-disable writes. Changing only the native lost-acknowledgment insert to save incorrect tags caused the fresh child to fail at the original receipt assertion.
 
-Independent technical review cleared cutover `9080d3e9f7a648041c214882787aa841758b723c`, tree `3c7bac43ff3f37bdf908323cdabd032be39953e0`. The reviewer verified both storage lifecycles, all four scoped semantics cases, and 35 numeric normalization vectors plus 12 boundary assertions. All eight exact PR checks passed, and there were no inline review threads. The cutover owner has the exact clearance for landing PR #35. The corrected paper fixture's separate receipt re-review is pending; promote it into `examples/authoring/` after integration.
+Independent technical review cleared cutover `9080d3e9f7a648041c214882787aa841758b723c`, tree `3c7bac43ff3f37bdf908323cdabd032be39953e0`. The reviewer verified both storage lifecycles, all four scoped semantics cases, and 35 numeric normalization vectors plus 12 boundary assertions. All eight exact PR checks passed, with no inline review threads. [PR #35](https://github.com/rore/keir-core/pull/35) merged at that exact commit, verified on remote `main`.
+
+The standalone fixture was copied byte for byte to [`examples/authoring/paper-authored-apply.test.mjs`](../../examples/authoring/paper-authored-apply.test.mjs). Copy it to a clean consumer of the two matching npm archives and run `node paper-authored-apply.test.mjs` and `node paper-authored-apply.test.mjs --non-yellow`. The corrected fixture's separate receipt re-review is pending.
