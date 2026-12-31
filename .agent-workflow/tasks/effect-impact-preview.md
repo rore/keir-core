@@ -32,9 +32,11 @@
 - Completeness and authority → prove sampled, cancelled, stale, oversize and incomplete previews give no confirmation authority; check detail only under current access.
 - Portability → run a fresh installed package in the paper and annotation fixture with independent expected rows.
 
-**Plan review:** Independent architect conditional GO. Use a separate simulation binding for a dedicated manual intent and one target-bound WRITE. Actual before/after facts establish additions. The manual plan must pin the complete current preview. Hypothetical import requires a declared simulation context or an explicit unsupported result and cannot become an Apply plan.
+**Plan review:** Agent technical review: architect's M5/M6 contract review. Independent conditional GO. Use a separate simulation binding for a dedicated manual intent and one target-bound WRITE. Actual before/after facts establish additions. The manual plan must pin the complete current preview. Hypothetical import requires a declared simulation context or an explicit unsupported result and cannot become an Apply plan.
 
 **Approvals:** Elevated preview implementation is in the authorized scope. No serving rollout or production data changes.
 
-**State:** Ready to implement
+**State:** Ready for review
 <!-- agent-workflow:end -->
+
+Core `49e14f0` and Daymark `d4e1bdb` share the isolated preview coordinator. The installed paper fixture finds six exact additions, two unchanged yellow annotations and 16 exclusions, with exact before/after tags. The Daymark API test passed duplicate selection, normalized duplicates, tag cap, oversize failure and cross-account denial, with zero SQLite changes and outbound or provider calls. The mobile Tasks journey showed the exact change and invalidated the preview on completion, including a pending response. Core also checked a 100-of-10,000 sample, cancellation, expiry and revoked snapshot access. Independent review cleared stale UI, cross-target aliases, and malformed operation evidence. Both adapters explicitly decline hypothetical imports. The combined candidate still needs final hosted and live qualification.
