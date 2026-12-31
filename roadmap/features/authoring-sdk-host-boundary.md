@@ -30,4 +30,6 @@ The phased acceptance checks pass and merge. The paper host demonstrates a group
 
 ## Notes
 
-The [SDK safety slice](../../.agent-workflow/tasks/sdk-host-boundary-safety.md) merged in Core `9125fbe`. The separate [Daymark first-use correction](response-projection-consumer.md#first-use-follow-up) is integrated, so Daymark can adopt the comparison changes as soon as the SDK comparison slice is verified. Later phases depend on those combined changes and reuse the independent fixtures and package checks.
+Phase 1 is integrated: [SDK safety](../../.agent-workflow/tasks/sdk-host-boundary-safety.md) in Core `9125fbe`, [SDK comparison](../../.agent-workflow/tasks/sdk-host-boundary-comparison.md) in Core `9b8fd25`, and [Daymark adoption](../../.agent-workflow/tasks/daymark-sdk-comparison-adoption.md) in Daymark `1728127`. The exact [hosted Daymark run](https://github.com/rore/keir-demo-app/actions/runs/52935975386/attempts/1) passed in 9m00s including queue and setup. The adopted package retains the historical archives and the runtime, compiler and preparation assets.
+
+Phase 2 has the matched Core and Daymark baseline. The first slice starts after independent plan review, with the parcel-only and exact edit replays through both SDK entry paths.
