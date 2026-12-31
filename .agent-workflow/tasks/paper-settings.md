@@ -24,7 +24,7 @@ First [Phase 3](../../roadmap/features/authoring-sdk-host-boundary.md) increment
 - Compatibility → reuse installed Booking and configured lifecycle controls on affected SDK code; check historic packet asset equality.
 **Plan review:** Agent technical review: independent GO on `074387a`, reaffirmed after installed baseline `6f9489f`. Keep exact current Live or Draft source, independent expected rows, typed admission, existing coverage, pending-offer fence, and separate approval and activation. Capture bounded nested data before authorization and use the existing unchecked save and retry contract.
 **Approvals:** Not required at this risk level.
-**State:** Ready to implement
+**State:** Ready for review
 <!-- agent-workflow:end -->
 
 The settings command will refuse a pending offer, stale source or review snapshot, and no-op settings before saving. It changes only resolved settings and expected outcomes on the fixed case inputs. It inherits no approval, execution, or evidence. The authenticated draft request grants no approval or native authority.
@@ -52,3 +52,5 @@ The installed configured wording/settings and stock/store lifecycle smokes also 
 ## Result review
 
 Independent review held `277c59b` on two findings. A configured revision left unchecked by a late host plan veto could bypass that veto through `check`; malformed command roots could run an `action` accessor before authorization. Keep the same scope: enforce the configured plan on initial save, before observation and at evidence commit, including recovery. Screen malformed command roots without reading their values. Add installed regressions and submit the correction for focused re-review.
+
+Correction `73c2684e9161c541300455a80c80f3a7332ebc15`, archive SHA-256 `84bb5f6c3fdd059f7b5e5aa84d7101ac58bff83a2060a0a08d65c5c30a4674b8`, passed the installed paper journey and nine Booking controls in 17.5 seconds. The configured smoke passed. A late veto leaves a saved, unchecked revision. With the veto in force, `check` cannot observe and `approve` and `activate` cannot advance. Losing clearance during recovery observation still prevents evidence commit. Restoring clearance checks the same revision without changing Live. Array, function, proxy and nested accessor inputs execute no caller code and preserve denial precedence. All 89 installed files match staging; `index.mjs` is the only change from the first reviewed package and all 62 bundled assets are byte-identical. Focused independent re-review is pending.
