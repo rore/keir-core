@@ -150,6 +150,50 @@ test('collection comparison distinguishes cutoff displacement from relative reor
   assert.throws(() => compareReviewCollections(live, project(three, collection)), /shared snapshot/);
 });
 
+test('collection comparison reports a net-zero match swap below the limit', () => {
+  const collection = { groupBy: null, order: [sort('time')], limit: 1 };
+  const winner = row('winner', 'unused', 0);
+  const liveRows = [winner, row('removed', 'unused', 1), { id: 'added', state: 'HIDDEN' }];
+  const draftRows = [winner, { id: 'removed', state: 'HIDDEN' }, row('added', 'unused', 2)];
+  const live = project(liveRows, collection);
+  const draft = project(draftRows, collection);
+  for (const projection of [live, draft]) {
+    assert.deepEqual(projection.groups[0].shown, ['winner']);
+    assert.equal(projection.matched, 2);
+    assert.equal(projection.hidden, 1);
+    assert.equal(projection.belowCutoff, 1);
+  }
+  const result = compareReviewCollections(live, draft);
+  assert.equal(result.definitive, true);
+  assert.deepEqual(result.counts, {
+    failed: 0, unprocessed: 0, newlyVisible: 0, newlyHidden: 0, aboveCutoff: 0, belowCutoff: 0,
+    newlyMatchedBelowCutoff: 1, noLongerMatches: 1, moved: 0, reordered: 0, unchanged: 1,
+  });
+  assert.deepEqual(result.rows.map(({ id, change, live, draft }) => [id, change, live, draft]), [
+    ['winner', 'unchanged', 'SHOWN', 'SHOWN'],
+    ['removed', 'noLongerMatches', 'BELOW_CUTOFF', 'HIDDEN'],
+    ['added', 'newlyMatchedBelowCutoff', 'HIDDEN', 'BELOW_CUTOFF'],
+  ]);
+  for (const incomplete of [
+    compareReviewCollections(project(liveRows, collection, false), draft),
+    compareReviewCollections(live, project(draftRows, collection, false)),
+  ]) {
+    assert.deepEqual(incomplete, { ...result, definitive: false });
+  }
+});
+
+test('collection comparison gives failure and unprocessed states precedence around the cutoff', () => {
+  const collection = { groupBy: null, order: [sort('time')], limit: 1 };
+  const winner = row('winner', 'unused', 0);
+  const live = project([winner, row('failed', 'unused', 1), { id: 'pending', state: 'UNPROCESSED' },
+    { id: 'failedPending', state: 'FAILED' }], collection);
+  const draft = project([winner, { id: 'failed', state: 'FAILED' }, row('pending', 'unused', 1),
+    { id: 'failedPending', state: 'UNPROCESSED' }], collection);
+  const result = compareReviewCollections(live, draft);
+  assert.equal(result.definitive, false);
+  assert.deepEqual(result.rows.map(({ change }) => change), ['unchanged', 'failed', 'unprocessed', 'failed']);
+});
+
 test('one authorized snapshot evaluates duplicates once and cannot disclose after revocation or expiry', async () => {
   let now = 0, allowed = true;
   const seen = [];

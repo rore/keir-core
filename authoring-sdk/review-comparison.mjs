@@ -56,7 +56,7 @@ export function compareReviewCollections(live, draft) {
     }
   }
   const counts = { failed: 0, unprocessed: 0, newlyVisible: 0, newlyHidden: 0, aboveCutoff: 0, belowCutoff: 0,
-    moved: 0, reordered: 0, unchanged: 0 };
+    newlyMatchedBelowCutoff: 0, noLongerMatches: 0, moved: 0, reordered: 0, unchanged: 0 };
   const rows = [...live.byId].map(([id, prior]) => {
     const next = draft.byId.get(id);
     let change = 'unchanged';
@@ -64,6 +64,8 @@ export function compareReviewCollections(live, draft) {
     else if (prior === 'UNPROCESSED' || next === 'UNPROCESSED') change = 'unprocessed';
     else if (next === 'SHOWN' && prior !== 'SHOWN') change = prior === 'BELOW_CUTOFF' ? 'aboveCutoff' : 'newlyVisible';
     else if (prior === 'SHOWN' && next !== 'SHOWN') change = next === 'BELOW_CUTOFF' ? 'belowCutoff' : 'newlyHidden';
+    else if (prior === 'HIDDEN' && next === 'BELOW_CUTOFF') change = 'newlyMatchedBelowCutoff';
+    else if (prior === 'BELOW_CUTOFF' && next === 'HIDDEN') change = 'noLongerMatches';
     else if (before.has(id) && !sameGroup(id)) change = 'moved';
     else if (reordered.has(id)) change = 'reordered';
     counts[change]++;
