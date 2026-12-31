@@ -38,3 +38,7 @@ On the installed resolver candidate (`sha256:0d3d7fb49bd10d7452765c4ee85b6c039a0
 ## Core implementation
 
 The handler attaches non-enumerable `linkClaims` only for a specific failed declared relationship. It describes the failed and sibling claims by scoped relationship reference and hook pair. The renamed-host regression fails on the old package because those claims are missing. The candidate passed the existing paired correction test and the new host-only attribution test, including a failed retry, an unknown index, and missing runtime evidence. The transient facts are separate from persisted rejection and provider diagnostics.
+
+The installed archive from Core `1395303` has SHA-256 `8302ef9b937f6ad68b1d32f1996317176227372bcbaf0df4ff9d4675a4775fe5`. All 88 files match staging and all 62 bundled assets match the prior archive byte-for-byte. Four text files differ from the named Git source only in line endings. The exact installed attribution case passed in 9.5 seconds and the paired correction case passed in 30.1 seconds. The same archive also passed all nine installed Booking/model-resolution controls and the configured wording and saved-settings smoke through both SDK paths.
+
+Compared with Daymark's current `0.1.3-bounded-wording.1` archive, the only substantive changes are `fixed-host.mjs`, `mini-app-authoring.mjs`, the README and the package version. The file inventory and all bundled assets are identical.
