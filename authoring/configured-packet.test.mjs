@@ -171,9 +171,8 @@ test('the pinned settings packet uses host wording for the separate settings rec
   const packet = await loadPreparationPacket(bytes);
   assert.equal(supportsSettings(packet), true);
   assert.equal(packet.manifestDigest, SETTINGS_PACKET_PIN);
-  const previousManifest = await readFile(new URL('../docs/agents/keir-authoring-skill-v5.json', import.meta.url));
-  assert.equal(isSettingsPreparationPin(digest(previousManifest)), true);
-  assert.equal(await loadPreparationPacket({ ...bytes, settingsManifest: previousManifest }), null);
+  assert.equal(isSettingsPreparationPin('sha256:d570d49e3f6909574f602a5f771d4989c68d354788ed154a751f8d6fc92565ac'), true);
+  assert.equal(await loadPreparationPacket({ ...bytes, settingsManifest: Buffer.from('changed') }), null);
   assert.equal(await loadPreparationPacket({ ...bytes, evaluationV7Review: undefined }), null);
   assert.equal(await loadPreparationPacket({ ...bytes, settingsReview: Buffer.from('changed') }), null);
   const previous = await loadPreparationPacket(await readPreparationPacket(root, { evaluation: true }));

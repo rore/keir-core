@@ -19,10 +19,10 @@ class BeforeOperation {
     public static void main(String[] args) throws Exception {
         if (args.length > 1) throw new IllegalArgumentException("Expected at most one artifact path");
         var model = Files.readAllBytes(Path.of("examples/node-host/pre-operation/dcm.json"));
-        var fixture = Path.of("conformance/keir-3");
-        var artifact = Files.readAllBytes(args.length == 0 ? fixture.resolve("artifact-guard.json") : Path.of(args[0]));
+        var fixture = Path.of("examples/node-host/pre-operation");
+        var artifact = Files.readAllBytes(args.length == 0 ? fixture.resolve("artifact.json") : Path.of(args[0]));
         if (args.length == 0) {
-            var expected = Files.readString(fixture.resolve("artifact-guard.sha256")).strip();
+            var expected = Files.readString(fixture.resolve("artifact.sha256")).strip();
             var actual = "sha256:" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(artifact));
             if (!expected.equals(actual)) throw new IllegalStateException("Pinned example artifact digest mismatch");
         }

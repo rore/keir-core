@@ -13,8 +13,6 @@ Use [the normal package installation](../installation.md) and pin a distribution
 | Java `dev.keir:keir-runtime-java` | `dev.keir.runtime.MiniApp` | `MiniApp.prepare(manifestBytes, artifacts, models)`, `MiniApp.compare(expected, observed)` |
 | Node `@keir/runtime-node` | `@keir/runtime-node/mini-app` | `prepareMiniApp(manifestBytes, artifacts, models)`, `compareMiniApp(expected, observed)` |
 
-Use the exact [runtime profile rules](compiler-artifact.md#source-and-artifact-identity). The mini-app format remains `/1` for both configured and retained rules.
-
 ## Admit the exact bundle
 
 The manifest contains only `format: "keir-mini-app/1"` and `hooks`. `hooks` is an object of one to eight entries. Each key is the artifact entrypoint and matches `[A-Za-z][A-Za-z0-9.]{0,99}`. Each value is `sha256:` plus 64 lowercase hex digits, calculated over the exact artifact bytes. Supply the manifest as at most 4096 bytes of [canonical JSON](compiler-artifact.md), with no duplicate keys.
@@ -23,7 +21,7 @@ Pass the artifact bytes and [bound model](host-model-binding.md) for each hook, 
 
 When one hook relies on what another hook did, the host declares that link in its [semantics document](host-semantics.md). Admission does not check it.
 
-A configured bundle takes one additional argument with the [resolved settings](configured-settings.md#prepare-a-bundle-and-check-evidence). It returns a separate `configDigest`; the host checks each actual invocation's witness before comparing facts.
+A bundle with settings takes one additional argument with the [resolved settings](configured-settings.md#prepare-a-bundle-and-check-evidence). It returns a separate `configDigest`; the host checks each actual invocation's witness before comparing facts.
 
 The map does not define execution order. Admission does not grant permissions, activate a policy, dispatch a hook or validate a native effect. The host owns those decisions, native ordering and effect settlement.
 
@@ -40,4 +38,4 @@ Both inputs are closed objects `{bundleDigest, caseDigest, rows}`. The two diges
 
 Malformed inputs and foreign identities return `REJECT`, even if an earlier row already differs. Otherwise the first known mismatch returns `FAIL` and its zero-based `row`. With no mismatch, the first unknown returns `INCONCLUSIVE` and its `row`. All known matches return `PASS`. Java has a null `row` for `PASS` and `REJECT`; Node omits it.
 
-The bundle digest, case digest and host approval/activation are separate identities. Changing the case does not change the artifacts. The earlier `keir-mini-app-prototype/1` manifest is not admitted as `/1`; its evidence and approvals keep their original identities.
+The bundle digest, case digest and host approval/activation are separate identities. Changing the case does not change the artifacts.

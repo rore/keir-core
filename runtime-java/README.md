@@ -2,30 +2,21 @@
 
 Use [released-package installation](../docs/installation.md#configure-and-run-in-java) to configure the included Maven repository and run a consumer outside this checkout.
 
-<a id="current-host-bound-profile"></a>
 ## Bind and run a rule
 
-Event extensions and pre-operation decisions use the same `KeirRuntime` entrypoints:
+Event extensions, pre-operation decisions and read-only evaluations use the same `KeirRuntime` entrypoints:
 
 1. Call `bindModel(dcmBytes, implementations)` with the exact host-selected model and one `BoundEffectAdapter` per capability. All registrations use the same mode and match the catalog's capability versions and native key type.
-2. Verify the selected artifact against a trusted digest in host code, then call `prepareProgram(artifactBytes, boundModel)`. Check `succeeded()` on both binding and preparation before using their handles.
+2. Verify the selected artifact against a trusted digest in host code, then call `prepareProgram(artifactBytes, boundModel)`. For an artifact with [settings](../docs/specs/configured-settings.md), pass their values as the third argument. Check `succeeded()` on both binding and preparation before using their handles.
 3. Call `invokeBoundEffectProgram(prepared, businessInput, new BoundEffectInvocation(bindings, deadline, requestKey, event))` to get a `CompletionStage<Outcome>`. Supply fresh context for every invocation. The host implementations check current permissions and authenticate the original key.
 
 See [Embed Keir](../docs/embedding.md), the [runnable Java example](../examples/java-host/README.md), and the [exact adapter and deadline types](../docs/specs/host-model-binding.md#api-shapes).
 
-An EVENT/AFTER_COMMIT extension may contain at most one possible write. A REQUEST/BEFORE_COMMIT decision permits only reads. Consume its complete outcome before the native operation: only valid COMPLETED ALLOW with empty effects permits fresh host checks; DENY and failed evaluation stop continuation. ALLOW is not a commit receipt. The host retains authorization, read consistency, selection, cancellation and native commit responsibilities. [Decision walkthrough](../docs/quickstart.md#try-a-pre-operation-decision) · [Supported version pairs](../docs/specs/compiler-artifact.md#source-and-artifact-identity)
+An EVENT/AFTER_COMMIT extension may contain at most one possible write. A REQUEST/ON_READ evaluation and a REQUEST/BEFORE_COMMIT decision permit only reads. Consume a decision's complete outcome before the native operation: only valid COMPLETED ALLOW with empty effects permits fresh host checks; DENY and failed evaluation stop continuation. ALLOW is not a commit receipt. The host retains authorization, read consistency, selection, cancellation and native commit responsibilities. [Decision walkthrough](../docs/quickstart.md#try-a-pre-operation-decision) · [Supported formats](../docs/specs/compiler-artifact.md#source-and-artifact-identity)
 
-<a id="legacy-2-apis"></a>
-<a id="implementation-reference-for-earlier-apis"></a>
-<a id="catalog-bound-read-and-simulated-write"></a>
-<a id="legacy-1-apis"></a>
-<a id="original-read-and-simulated-write"></a>
+## Numbers
 
-## Exact numbers in the current source profile
-
-Model `keir-dcm/4` uses canonical strings for Integer and Decimal business values, including capability arguments/results and rule outputs. Integer is signed int64. Decimal has at most 38 normalized coefficient digits and scale 0–18. Neither uses floating-point coercion or implicit rounding. Retained models keep their original type meanings.
-
-For opt-in host text normalization, use `KeirRuntime.normalizeInteger("+00100.00")` or `KeirRuntime.normalizeDecimal("100.00")`; both return `"100"`. They accept at most 256 ASCII characters and reject invalid or inexact input with `IllegalArgumentException`. The helpers do not grant native price, payment or write authority. Bind/prepare/invoke signatures are unchanged. See the [runnable source examples](../examples/numeric/README.md); installed hosts need separately selected compatible packages.
+Integer and Decimal values cross the API as canonical strings, never as floating point. To turn a user's or a database's text into that form, use `KeirRuntime.normalizeInteger("+00100.00")` or `KeirRuntime.normalizeDecimal("100.00")`. Both return `"100"`, and invalid or inexact text throws `IllegalArgumentException`. [Exact rules](../docs/specs/host-model-binding.md#exact-numeric-text-helpers) · [Examples](../examples/numeric/README.md)
 
 ## Verification
 
@@ -42,6 +33,6 @@ $env:MAVEN_USER_HOME = "$PWD/.tools/maven"
 
 The opt-in coverage profile uses [JaCoCo](https://www.jacoco.org/jacoco/index.html), pinned in the [parent POM](../pom.xml). It reports actual component coverage in each module's `target/site/jacoco/` directory; it adds no coverage threshold or CI gate. Tests use local fixtures and simulated callbacks, with no live services. The runtime tests include checked-wire/AST mutations, fresh authority, exact traces, Unicode/false/empty values, and native timeout behavior. Shared scenario execution uses the same externally pinned golden bytes as Node; the batch test driver lives only in test sources.
 
-See the [conformance index](../conformance/README.md) for the versioned inputs and independent expectations.
+See the [conformance index](../conformance/README.md) for the inputs and independent expectations.
 
 See the [compiler build notes](../compiler-java/README.md) for pinned tooling and POSIX cache isolation.

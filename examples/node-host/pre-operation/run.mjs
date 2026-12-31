@@ -7,10 +7,9 @@ import { createDecisionHost } from '../decision-host.mjs';
 if (process.argv.length > 3) throw new Error('Usage: node examples/node-host/pre-operation/run.mjs [artifact.json]');
 
 const model = readFileSync(new URL('./dcm.json', import.meta.url));
-const fixture = new URL('../../../conformance/keir-3/', import.meta.url);
-const artifact = readFileSync(process.argv[2] ?? new URL('artifact-guard.json', fixture));
+const artifact = readFileSync(process.argv[2] ?? new URL('./artifact.json', import.meta.url));
 if (process.argv[2] === undefined) {
-  const expected = readFileSync(new URL('artifact-guard.sha256', fixture), 'utf8').trim();
+  const expected = readFileSync(new URL('./artifact.sha256', import.meta.url), 'utf8').trim();
   const actual = 'sha256:' + createHash('sha256').update(artifact).digest('hex');
   if (actual !== expected) throw new Error('Pinned example artifact digest mismatch');
 }

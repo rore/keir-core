@@ -1,9 +1,8 @@
-<a id="read-and-decide-dcm-contract"></a>
 # Domain capability model
 
-The domain capability model (DCM) is the host's contract for an extension: hooks, data and approved operations. The compiler and runtimes check decoded structure, references, byte limits and field relationships. Use the [profile matrix](compiler-artifact.md#source-and-artifact-identity) to select a supported source/model pair.
+The domain capability model (DCM) says what a host offers to extensions: the moments when they can run, the data they get and the operations they can call. The compiler and runtimes check its structure, references and limits.
 
-Use [`keir-dcm/5`](../../schemas/dcm-5/dcm.schema.json) for [configured settings](configured-settings.md) and [`keir-dcm/4`](../../schemas/dcm-4/dcm.schema.json) for unconfigured rules with numeric types or evaluation. [`keir-dcm/3`](../../schemas/dcm-3/dcm.schema.json) remains supported. See the [version rules](compiler-artifact.md#source-and-artifact-identity).
+Use [`keir-dcm/6`](../../schemas/dcm-6/dcm.schema.json) if people can change an extension's [settings](configured-settings.md) or if extensions use [text matching](review-text.md). Otherwise use [`keir-dcm/4`](../../schemas/dcm-4/dcm.schema.json). See [which formats go together](compiler-artifact.md#source-and-artifact-identity).
 
 The model doesn't say what an event or operation means, or how one affects another. A host that offers AI authoring adds that in a separate [semantics document](host-semantics.md), which never changes the model or its fingerprint.
 
@@ -13,13 +12,13 @@ Objects are closed, with unique keys and no extra fields. A null value is invali
 
 | Field | Meaning |
 | --- | --- |
-| `format` | `keir-dcm/3`, `keir-dcm/4` or `keir-dcm/5`. |
+| `format` | `keir-dcm/4` or `keir-dcm/6`. |
 | `domain` | Exactly `{id, version}`. Both are nonempty strings. Together with the model's canonical digest they identify the snapshot used to compile and run an extension. |
-| `types` | One to 16 named business types, plus built-in `String`, `Boolean`, `Timestamp` and, in `/4` and `/5`, `Integer` and `Decimal`. |
+| `types` | One to 16 named business types, plus the built-in `String`, `Boolean`, `Timestamp`, `Integer` and `Decimal`. |
 | `capabilities` | Zero to eight named host operations. An empty catalog supports extensions that use only their input and local bindings. |
 | `entrypoints` | One to four named hooks that can run an extension. |
 | `hostKey` | Exactly `{source, type}`. The source is `requestKey`. The type is a nonempty label for the host's native key contract. |
-| `params` | Required in `/5` and forbidden in earlier formats. Names the [settings record](configured-settings.md#declare-and-compile) shared by every entrypoint. |
+| `params` | Required in `keir-dcm/6`, not allowed in `keir-dcm/4`. Names the [settings record](configured-settings.md#declare-and-compile) shared by every entrypoint. |
 
 The [source document](language.md#source-document) names the domain ID, version and canonical digest. The [compiled artifact](compiler-artifact.md) references the exact model, including its format and descriptor recipe. The digest covers the complete DCM, including unused types and operations. Changing a model field changes the digest. To adopt the new model, recompile and select the new artifact. Existing artifacts continue to require the model they reference.
 
@@ -46,7 +45,7 @@ These are the required `bindModel` results with matching host registrations and 
 | Nominal String | `{kind: "nominal", base: "String"}`. Distinguishes identifiers such as `TaskId` and `ProjectId` even though both are carried as strings. |
 | Enum | `{kind: "enum", values: [...]}`. One to 16 unique nonempty string values. Each has a 256 UTF-8 byte limit. |
 | Timestamp | Built-in scalar with exact UTC wire form `YYYY-MM-DDTHH:mm:ss.SSSZ`, valid Gregorian dates in years 0001 through 9999, and seconds 00 through 59. |
-| Integer and Decimal | Built-in scalars in `/4` and `/5`. Both use strict canonical String business values; see [numeric values](#numeric-values). |
+| Integer and Decimal | Built-in scalars. Both use strict canonical String business values; see [numeric values](#numeric-values). |
 | Bounded list | `{kind: "list", element: TypeName, maxItems: N}`. `N` is an integer from 0 through 16. Elements are Boolean, String, nominal String or enum; no Timestamp, records or nested lists. Ordered JSON arrays preserve duplicates. |
 | Record | `{kind: "record", fields: {fieldName: TypeName, ...}}`. One to 16 fields, each a scalar or named bounded list. An optional scalar field uses `{type: TypeName, optional: true}` instead of the type name. |
 
@@ -54,7 +53,7 @@ Records are closed and cannot contain nested records. They are used for entrypoi
 
 ### Numeric values
 
-These rules apply to DCM `/4` and `/5`. Numeric scalars work in inputs, host/agent parameters, capability results, BINDs and handler/root output fields, including decision outputs. Required and optional numeric fields follow the existing declaration forms. Zero is present, never absent. Numeric list elements, nominal numeric bases and numeric settings fields are unsupported.
+Numbers work in inputs, host/agent parameters, capability results, BINDs and handler/root output fields, including decision outputs. Zero is present, never absent. Numeric list elements, nominal numeric bases and numeric settings fields are unsupported.
 
 | Type | Exact value and canonical String |
 | --- | --- |
@@ -71,9 +70,7 @@ The DCM supplies numeric meaning, not the JSON spelling. String `"10"`, Integer 
 
 Type names, record field names and parameter names match `[A-Za-z][A-Za-z0-9]{0,63}`. Capability, entrypoint and consumer IDs match `[A-Za-z][A-Za-z0-9.]{0,99}`.
 
-These identifiers exclude the reserved words `as`, `break`, `const`, `continue`, `else`, `false`, `for`, `function`, `if`, `import`, `in`, `let`, `loop`, `namespace`, `null`, `package`, `return`, `true`, `var`, `void` and `while`. Type names also exclude `Boolean`, `String`, `Timestamp`, `Duration`, `bool`, `bytes`, `double`, `dyn`, `int`, `list`, `map`, `null_type`, `string`, `type`, `uint` and `input`.
-
-DCM `/4` and `/5` also reserve `Integer` and `Decimal`. Only `/5` reserves `params` as a type name. Retained `/3` types named `Integer` or `Decimal` keep their declared nominal String meaning and descriptor encoding. Adopting a new format requires a new artifact approval.
+These identifiers exclude the reserved words `as`, `break`, `const`, `continue`, `else`, `false`, `for`, `function`, `if`, `import`, `in`, `let`, `loop`, `namespace`, `null`, `package`, `return`, `true`, `var`, `void` and `while`. Type names also exclude `Boolean`, `String`, `Integer`, `Decimal`, `Timestamp`, `Duration`, `bool`, `bytes`, `double`, `dyn`, `int`, `list`, `map`, `null_type`, `string`, `type`, `uint` and `input`. In `keir-dcm/6` they also exclude `params`.
 
 Names are case-sensitive and unique within their defining maps. A capability and an entrypoint can use the same ID, and different capabilities can reuse a parameter name. When an extension uses the same protected parameter name in multiple calls, the host supplies one value under that name. The runtime validates it against every required declaration, including those on guarded calls.
 
@@ -96,16 +93,16 @@ The native key label is separate from the business type namespace, even when the
 | Field | Meaning |
 | --- | --- |
 | `input`, `output` | Required record type names. The first defines the business data made available as `input`. The second defines the root return and any handler result. |
-| `trigger`, `placement` | Required. `EVENT`/`AFTER_COMMIT` reports after commit. `REQUEST`/`BEFORE_COMMIT` evaluates permission before an operation. In `/4` and `/5`, `REQUEST`/`ON_READ` evaluates authorized input for a read. |
-| `consumer` | Required. Exactly `{id, version, kind}` with a [consumer ID](#identifiers) and nonempty version string. Kind is `EVENT_REPORT` for EVENT/AFTER_COMMIT, `DECISION` for REQUEST/BEFORE_COMMIT, or `EVALUATION` for REQUEST/ON_READ in `/4` and `/5`. No mixed combinations are valid. |
+| `trigger`, `placement` | Required. `EVENT`/`AFTER_COMMIT` reports after commit. `REQUEST`/`BEFORE_COMMIT` decides before an operation is saved. `REQUEST`/`ON_READ` works out a result for one record while the host reads it. |
+| `consumer` | Required. Exactly `{id, version, kind}` with a [consumer ID](#identifiers) and nonempty version string. Kind is `EVENT_REPORT` for EVENT/AFTER_COMMIT, `DECISION` for REQUEST/BEFORE_COMMIT, or `EVALUATION` for REQUEST/ON_READ. No mixed combinations are valid. |
 | `event` | Required for every lifecycle. Exactly `{idType, sourceType}`, resolving to declared nominal String types. The host supplies corresponding `{id,source}` invocation values outside source-visible input. For REQUEST/BEFORE_COMMIT they identify the operation attempt and its host-defined scope. For REQUEST/ON_READ they identify the fresh per-item request and the authorized record being evaluated. |
 | `capabilityPolicy`, `effectGrant` | Optional [call and write limits](#call-and-write-policy). |
 
-EVENT/AFTER_COMMIT/EVENT_REPORT semantics are unchanged: an extension's result cannot veto or roll back the operation that fired the event. The host owns the relation between event provenance, projected business data, and returned native entities. For example, a task ID carried as input and a task ID carried as event source have the same nominal type in the sample model. The host decides whether they identify the same task for that hook.
+For EVENT/AFTER_COMMIT/EVENT_REPORT, an extension's result cannot veto or roll back the operation that fired the event. The host owns the relation between event provenance, projected business data, and returned native entities. For example, a task ID carried as input and a task ID carried as event source have the same nominal type in the sample model. The host decides whether they identify the same task for that hook.
 
 A DECISION output is a host-named closed record with required `decision` referring to a named enum with exactly two distinct values, `ALLOW` and `DENY`, in either order. Reordering still changes the model digest. Additional host-declared bounded scalar fields may be required or optional, such as `message:String`. There is no built-in business decision type. Only `decision` controls continuation; a message is plain data, not markup or native authority.
 
-An EVALUATION output is an ordinary closed model record with no reserved decision field. It is not operation permission or evidence of a committed effect.
+An EVALUATION output is an ordinary closed model record with no reserved decision field. For example, it can say whether to show a record, which section it belongs to and how to rank it. It changes nothing and grants no permission. The host evaluates records one at a time, then groups and sorts them itself. See [read-only evaluation](host-model-binding.md#read-only-evaluation).
 
 The host consumes only a fully validated COMPLETED decision with empty effects. DENY blocks the native attempt. ALLOW permits fresh native authorization, selection, consistency and deadline checks before the host commits through its existing path. Handled business rejection, failure, uncertainty, malformed output, expiry or cancellation block continuation. Verified absence of an active binding may follow the ordinary native path; a selected but unavailable or incompatible binding must block. See [decision consumption and host obligations](pre-operation-decisions.md#consumption-and-failure-policy) for the complete failure and consistency boundary.
 
@@ -125,9 +122,7 @@ All IDs must exist in the catalog. Lists contain unique IDs. Each list or quota 
 
 ## Complete example
 
-The [current decision model](../../conformance/keir-3/dcm-guard.json) exposes `BeforeOperation`, typed input and an optional result message. The [walkthrough](../quickstart.md#try-a-pre-operation-decision) explains its input-only and READ-based extensions and the host's native commit boundary.
-
-For a post-commit example, the table below explains the task operations in the [readable follow-up model](../../examples/node-host/follow-up/dcm.json), migrated to `/3` alongside its [source](../../examples/node-host/follow-up/source.yaml). Use each checked-in source/artifact with its exact model; the [format matrix](compiler-artifact.md#source-and-artifact-identity) identifies compatible producer and runtime versions.
+This table explains the [follow-up model](../../examples/node-host/follow-up/dcm.json). Its [extension](../../examples/node-host/follow-up/source.yaml) runs after a task is completed.
 
 | Part of the model | What it does in the example |
 | --- | --- |
@@ -137,11 +132,7 @@ For a post-commit example, the table below explains the task operations in the [
 | `actorId` on both operations | A protected parameter. The app supplies the authenticated actor and passes the original request key in host context. |
 | `types.FollowupResult` | Reports `CREATED` or `NO_OP` when the extension completes. The runtime reports write evidence separately. |
 
-`TaskId` and `ProjectId` are distinct types, so the extension cannot pass a task ID where a project ID is expected. The example uses the default call and write limits. Each contract has its own model pin.
+`TaskId` and `ProjectId` are distinct types, so the extension cannot pass a task ID where a project ID is expected. The example uses the default call and write limits.
 
-The [structural checker](../../scripts/check-keir-contracts.py) checks available fixtures against their versioned schemas. The [Java](../../runtime-java/src/test/java/dev/keir/runtime/BoundEffectRuntimeTest.java) and [Node.js](../../runtime-node/test/bound-effect.test.js) tests cover exact model binding, catalog registrations, and call and write ceilings. See the [installation guide](../installation.md) for package selection and verification.
+For the other two kinds, see the [decision model](../../examples/node-host/pre-operation/dcm.json) and the [evaluation model](../../conformance/keir-4/evaluation/dcm.json).
 
-<a id="legacy-read1-model"></a>
-<a id="implementation-reference-original-read-only-model"></a>
-<a id="closed-schema"></a>
-<a id="sample-model"></a>

@@ -47,8 +47,8 @@ This is the complete extension for "when a task in this project is completed, cr
 It's a simpler version of the extension in the [guided tour](guided-tour.md): it checks the project instead of a tag.
 
 ```yaml
-language: keir/2
-domain: {id: sample.tasks, version: '4', fingerprint: 'sha256:a8d4195bb72f78a1140f88f5a74ad29294beddacb9a96a18e837bd8bada757d6'}
+language: keir/3
+domain: {id: sample.tasks, version: '4', fingerprint: 'sha256:f4e042f7c6aae24aa0a95e89ba2dd0f369e5e3ba5aebe76a2802f3c2131a62d5'}
 entrypoint: TaskCompleted
 name: follow-up-in-selected-project
 steps:
@@ -80,6 +80,8 @@ Read it from top to bottom:
 
 `literal` is a fixed value. The parts marked `cel` are small expressions in [CEL](https://cel.dev), an existing expression language. Keir allows a limited set of it.
 
+An extension can also have **settings**: values that people can change without a new program, such as a list of projects or words. See [Settings](specs/configured-settings.md).
+
 There are no loops, imports or network calls. An extension has at most 8 steps, 4 calls and 1 write.
 
 **Reference:** [Language](specs/language.md) · [Expressions](specs/workflow-expressions.md)
@@ -100,7 +102,7 @@ With the same compiler version, the same source and model always give exactly th
 
 The compiler is needed only when an extension is created or changed, not when it runs.
 
-**Reference:** [Compiler and artifacts](specs/compiler-artifact.md), including which versions work together
+**Reference:** [Compiler and artifacts](specs/compiler-artifact.md), including [which formats go together](specs/compiler-artifact.md#source-and-artifact-identity)
 
 ## 4. The runtime: running the extension
 
@@ -128,17 +130,19 @@ If the extension never asked for a write, there is no record.
 
 **Reference:** [Runtime](specs/runtime.md) · [Java and Node.js API](specs/host-model-binding.md)
 
-## Two kinds of extensions
+## Three kinds of extensions
 
-| | Before saving | After saving |
-| --- | --- | --- |
-| **What it can do** | Read, then allow or block | Read, then make one change at most |
-| **If it fails** | The app doesn't save | The original save stays |
-| **Example** | Require notes | Create a follow-up |
+| | Before saving | After saving | While reading |
+| --- | --- | --- | --- |
+| **What it can do** | Read, then allow or block | Read, then make one change at most | Work out a result for one record |
+| **If it fails** | The app doesn't save | The original save stays | The app shows that the record couldn't be checked |
+| **Example** | Require notes | Create a follow-up | Put a task in a section of a view |
 
-Some requests need both kinds, or several moments. Then the app can treat a set of extensions as one unit. See [Mini-apps](mini-apps.md).
+The third kind isn't in a release yet, and neither are settings.
 
-**Reference:** [Decisions before saving](specs/pre-operation-decisions.md)
+Some requests need several kinds, or several moments. Then the app can treat a set of extensions as one unit. See [Mini-apps](mini-apps.md).
+
+**Reference:** [Decisions before saving](specs/pre-operation-decisions.md) · [Read-only evaluation](specs/host-model-binding.md#read-only-evaluation)
 
 ## What the app provides
 
@@ -156,6 +160,7 @@ The app keeps everything else: its data, permissions and services, the authoring
 | Entrypoint or hook | A moment when an extension can run |
 | Artifact | A compiled extension |
 | Adapter | The app's code behind a capability |
+| Evaluation | An extension that works out a result while the app reads. It changes nothing |
 | Receipt | The record of what happened to a write |
 | Digest or fingerprint | A hash that identifies exact content |
 

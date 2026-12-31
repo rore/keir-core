@@ -15,7 +15,7 @@ Follow these in order:
 
 1. [Getting started](quickstart.md): run and change an extension
 2. [Install the packages](installation.md) in your application
-3. [Embed Keir](embedding.md): connect your application's data and operations
+3. [Embed Keir](embedding.md): connect your application's data and operations, choose when extensions run, and apply changes safely
 4. [Build an authoring assistant](agents/extension-assistant.md): let people describe the behavior they want. For Node.js, there's an [SDK with a runnable example](../authoring-sdk/README.md)
 
 A coding assistant can do steps 2 and 3 with the [integration checklist](agents/host-integration-assistant.md). There are more [examples](../examples/README.md) to run and read.
@@ -27,7 +27,7 @@ A coding assistant can do steps 2 and 3 with the [integration checklist](agents/
 
 ## 4. Look up exact behavior
 
-The [Keir specification](specs/README.md) is the complete technical reference. It lists each question with the page that answers it, including [which versions work together](specs/compiler-artifact.md#source-and-artifact-identity). The [JSON schemas](../schemas/) show what the files look like.
+The [Keir specification](specs/README.md) is the complete technical reference. It lists each question with the page that answers it, including [which formats go together](specs/compiler-artifact.md#source-and-artifact-identity). The [JSON schemas](../schemas/) show what the files look like.
 
 ## For contributors
 

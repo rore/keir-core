@@ -517,7 +517,7 @@ def smoke(version, assets, revision, maven_repo, npm_cache, offline):
             compiler.write_bytes(archive.read(compiler_name))
         example = source / "examples" / "node-host"
         programs = [("follow-up", "FollowUp.java", OUTCOMES)]
-        if json.loads((example / "follow-up/dcm.json").read_bytes())["format"] == "keir-dcm/3":
+        if (example / "pre-operation/source.yaml").is_file():
             programs.append(("pre-operation", "BeforeOperation.java", DECISION_OUTCOMES))
         artifacts = {}
         for name, _, _ in programs:

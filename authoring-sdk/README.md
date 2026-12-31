@@ -6,6 +6,8 @@ You supply the parts that only your application knows: what extensions may use, 
 
 This guide is for developers. If Keir is new to you, read [Inside Keir](https://github.com/rore/keir-core/blob/main/docs/inside-keir.md) first.
 
+**What's released.** Authoring SDK 0.1.2 works with `@keir/runtime-node` 0.5.2 and [models without settings](https://github.com/rore/keir-core/blob/main/docs/specs/compiler-artifact.md#source-and-artifact-identity). Sections marked *not released yet* describe the `main` branch. The SDK is experimental, so its API can change between versions.
+
 ## Run the example
 
 The [example](https://github.com/rore/keir-core/tree/main/examples/authoring) is a small booking app. An administrator describes what should happen to bookings with guests, and the app then does it.
@@ -82,13 +84,20 @@ node run.mjs "Refuse a booking with more guests than seats"
 
 Only `send` contacts the AI provider, at most twice per message. The assistant can only propose. It has no way to save, approve or turn on anything.
 
-An explanation or clarification leaves a confirmable proposal in place while its session, saved draft, live selection and exact review inputs still match. Changing any of those can require a new proposal. The selection status tells you separately whether a verified rule is in use, off, not set up, or blocked.
+Asking a question about a proposal doesn't remove it. You can still confirm it, unless the saved draft, the extension in use or your application's setup changed in the meantime.
 
-### Upgrade an existing store
+### Change a proposal or a saved version
 
-Back up the store and keep the previous package before testing an upgrade on a copy. A 0.1.1 selection keeps running while its original host, catalog, isolation and semantics still match exactly. If they changed, prepare and approve a fresh revision. The upgrade does not rewrite old approvals. New approvals can keep running when the host explicitly declares compatible semantics and the other execution inputs still match. New decisions always use the exact reviewed inputs.
+*Not released yet.* These options on `send` say exactly what the message is about:
 
-To roll back, use the previous package with the pre-upgrade backup. An older package cannot verify approvals created by the new package. Keep the upgraded store separately if it contains work you need.
+| Option | Effect |
+| --- | --- |
+| `explainOnly: true` | The assistant only answers. It can't make a proposal |
+| `edit: { kind: 'proposal', id }` | Revises the pending proposal, `state.proposal.id`. Without it, the assistant can discuss that proposal but not replace it |
+| `edit: { kind: 'draft', revisionId }` or `kind: 'live'` | Starts from that saved version. If a proposal is pending, also pass its ID as `replaceOfferId` |
+| `edit: { …, wording: { hook, returnField, expectedField } }` | Changes only one fixed text that an extension returns, and the same text in its examples. The SDK rejects any other change |
+
+Without `wording`, an edit can change anything. Its examples check the new behavior, and the review shows which expected results changed. Passing examples don't prove that nothing else changed.
 
 ## Connect your application
 
@@ -110,35 +119,6 @@ const studio = createAuthoring({
 
 This is most of the work. Start from the example's [host.mjs](https://github.com/rore/keir-core/blob/main/examples/authoring/host.mjs) and replace the booking parts.
 
-For a fixed catalog, pass model bytes and declarations directly:
-
-```js
-const studio = createAuthoring({
-  host: { id: 'example.bookings', models: [bookingDcmBytes], semantics, isolation, observeCase },
-  provider, store,
-});
-```
-
-Pass UTF-8 JSON DCM `/4` or configured `/5` bytes for the complete catalog this store is authorized to use. The SDK validates the models, derives discovery and resolution from their canonical bytes, and checks that isolation accepts object-shaped setup, arguments and nonempty observations. Invalid setup reports a declaration path before the provider runs. The assistant offers only described hooks that an isolation action can exercise. It can still discuss the catalog when no hook can be checked. Supply new setup to a new SDK instance when declarations change, and keep `session.authorize()` on every request.
-
-Distinct versions of the same domain can share a hook. Each program names an exact model digest and hook, and each mini-app still has at most one program per hook. List each offered version in the semantics document. Adding or withdrawing a model changes the catalog snapshot and makes decisions and selections checked against the old catalog stale. Their saved history remains readable.
-
-Use `explainOnly: true` on Send for inspection without preparation. With a pending proposal, ordinary Send can discuss it but cannot replace it. To revise it, send `edit: { kind: 'proposal', id: state.proposal.id }`. To revise the exact Live or Draft revision, use `kind: 'live'` or `'draft'` with its `revisionId`. Include `replaceOfferId: state.proposal.id` for a Live or Draft edit only when a proposal is pending. Confirm remains a separate authorized command. Component hosts pass the same Send options and their trusted `pendingOfferId` into the shared turn. Resolve the edit in the host's authorized scope and include the selected source, cases, view and resolved settings in the required provider context.
-
-For a wording-only edit, the caller can add `wording: { hook, returnField, expectedField }` inside `edit`. Choose one existing direct string return literal and its matching top-level string fact on the saved examples. Each affected example action must invoke only that hook. Both SDK paths reject unsupported selections before contacting the provider. Only the selected return and its matching facts can change, to the same new constant text. A diagnosed expression error at that slot can be corrected once. The change still needs independent examples and a separate confirmation. Component hosts pass the turn's tool controls unchanged to `miniAppAuthoringHandler` and supply the exact catalog and isolation in discovery.
-
-An edit without `wording` is a free-form proposal. Its examples check the proposed behavior, and its review shows changes to the saved expectations. Passing examples do not establish that the proposal made only the changes intended by the person.
-
-For a linked outcome, the isolated observer returns invocation records in execution order, including the order of hooks within one native action. When an action can invoke both ends, the same action must witness both ends. The SDK does not use a hook from a different invocation of that action to complete the pair.
-
-When `miniAppAuthoringHandler` refuses a specific declared link, its immediate caller can read the non-enumerable `error.linkClaims`. It identifies the zero-based dependency and link positions (`outcome` and `index`) and the scoped `failed` and `siblings` references. These are proposal claims, not proof. Unknown declarations and aggregate witness failures have no such detail. The turn does not send or persist it.
-
-For a configured evaluation, edition 9 skips an altered copy only when it replaces a direct, typed membership test with its proven value for the actual empty settings list. It still checks the original evaluation and other altered copies using the selected settings. Each invocation must report the `configDigest` it executed. Edition 8 stays readable under its original pin.
-
-For top-level `const` or `enum`, at least one allowed value must pass the full schema as an object. An observation must also contain at least one fact. Preflight does not determine whether arbitrary schema combinations admit a usable value. The SDK still validates each example against the full schema.
-
-If your catalog changes per request, or your store already contains revisions pinned to a dynamic catalog snapshot, keep the existing callback form:
-
 | You write | What it tells the SDK |
 | --- | --- |
 | `id` | A fixed name for this set of extensions |
@@ -150,21 +130,37 @@ If your catalog changes per request, or your store already contains revisions pi
 
 Two more are optional. `validatePlan()` rejects a proposal that your application can't support. `validateTrace()` checks that the reported results and the extensions that ran agree.
 
+**If your models never change while the application runs**, there's less to write (*not released yet*). Pass their bytes instead of `discover()` and `resolveDefinition()`, and pass `semantics` and `isolation` as plain objects:
+
+```js
+host: { id: 'example.bookings', models: [bookingModelBytes], semantics, isolation, observeCase }
+```
+
+The SDK checks this setup when it starts. The assistant is offered only moments that you described and that an example can try.
+
 `observeCase()` has three rules:
 
 - **Use the real extension with simulated services.** Never touch real data.
 - **Report what you saw.** It isn't given the expected result, so don't try to guess it.
 - **Report every extension that ran**, in order. A draft can be approved only if its examples ran each of its extensions.
 
-If a write runs another extension inside the same isolated action, opt in with `nestedInvocation: { version: 1, from, capability, to }` on that action's operation. Use the source entrypoint, write capability and nested entrypoint from the host catalog. After the source invocation, report at most one nested row for that action, with its normal `step` and `entrypoint` and `nested: { from, writeStep }`. `writeStep` is the executed call's compiled step ID. Observe the nested call itself. An ordinary invocation of the same extension cannot prove this link. Keep the original isolation and evidence with earlier revisions.
-
 One host can offer several moments, such as "after a loan is added" and "before it's completed". The assistant can then propose several extensions that work together as a [mini-app](https://github.com/rore/keir-core/blob/main/docs/mini-apps.md).
 
-For a [read-only evaluation](../docs/specs/host-model-binding.md#read-only-evaluation), describe the input and all returned fields and offer an isolated operation that invokes only that entrypoint. An example must compare the complete result and identify the invocation. Report the actual checked runtime values, including unexpected values, without giving the observer the expected result. Keep authorization, collection traversal and real data in the host.
+**If one extension's write makes another one run** in the same action (*not released yet*), declare `nestedInvocation: { version: 1, from, capability, to }` on that action in `isolation()`. Then report the second run with `nested: { from, writeStep }`, where `writeStep` is the step that made the write. Report it only if you saw that call happen.
 
-New evaluations use the edition-6 checker. `createAuthoring()` selects it automatically. When using the separate components, read `readPackagedPreparationPacket({ current: true, evaluation: true })` and call `loadPreparationPacket(bytes, { current: true })`. For fresh authoring without evaluations, omit `evaluation`. Keep the `source.preparation` returned for the actual candidate with its revision. Existing edition-4 evidence keeps its original pin. An optional `source.view` contains the entrypoint, its String section field and ordered `{id, label}` sections. Keep that view with the exact checked source. Validate any host-specific meaning before review and again before rendering the result.
+#### Settings
 
-With a configured `keir-dcm/5` model, use the edition-5 packet (`{ settings: true }`) and keep the complete resolved `source.params` with the revision. On first authoring, the SDK materializes the program's declared defaults. When checking a saved configuration, `observeCase()` receives those exact values. Pass them to `prepareMiniApp()` and record each invocation's `configDigest` from its actual runtime outcome. The observation is rejected if the digest is absent or belongs to another configuration, even when the returned facts match. A settings-only edit preserves the artifact bundle digest and needs its own approval and evidence.
+*Not released yet.* With a [model that has settings](https://github.com/rore/keir-core/blob/main/docs/specs/configured-settings.md), a proposal also contains their values.
+
+- `observeCase()` receives the exact values as `params`. Pass them to `prepareMiniApp()`.
+- Report each run with the `configDigest` that the runtime returned. The SDK rejects a result that ran with other values.
+- Changing only the values keeps the compiled extension. It still needs its own check and approval.
+
+#### Read-only evaluations
+
+*Not released yet.* An [evaluation](https://github.com/rore/keir-core/blob/main/docs/specs/host-model-binding.md#read-only-evaluation) works out a result for one record, such as whether a view shows it. Describe its input and every returned field, and offer an action that runs only that evaluation. An example compares the complete result.
+
+A proposal for a view can include `source.view`: the moment, the field that names the section, and the sections with their labels. Keep it together with the checked extension. [Show a saved view](#show-a-saved-view) runs it on real records.
 
 ### 2. The provider: which AI to call
 
@@ -189,8 +185,6 @@ If you need something else, such as shared storage for several servers, write yo
 - refuse an operation ID that was used for a different request
 - call the `verify` function that `append` receives, and save only if it succeeds, all in one transaction.
 
-For private drafts or several discussions, use the SDK's separate parts instead of `createAuthoring`. [Daymark does this](https://github.com/rore/keir-demo-app/blob/main/docs/read-extension-lifecycle.md#authoring-sdk), with its own flow and storage.
-
 ### 4. The session: who is asking
 
 Your server creates this for each request. Never take it from the browser.
@@ -210,9 +204,7 @@ state = await studio.command(session, {
 });
 ```
 
-Return `true` or nothing to allow access. Return `false`, throw, or reject to deny it. Session guards may be async. The SDK checks access again before it saves or returns state. If access is lost after a save, the reply is withheld and the original receipt remains available for an authorized retry.
-
-The separate `readAuthoringCatalog` and `resolvePublishedDefinition` helpers use synchronous scope guards. Return `true` or nothing to allow access; `false`, a throw, or a promise stops the call.
+Throw to refuse access. The SDK checks access again before it saves or returns anything. If someone loses access after a save, they don't get the reply, but the save stays.
 
 ## Show it in the browser
 
@@ -224,7 +216,7 @@ import { Studio } from '@keir/authoring/studio';
 <Studio state={state} pending={busy} error={error} act={send} />
 ```
 
-`act(action, text, options)` is your function. For Send, forward the options unchanged, so Explain only and Edit this version apply to the requested turn.
+`act(action, text, options)` is your function. Pass the options of a `send` on unchanged:
 
 ```tsx
 async function send(action, text, options) {
@@ -275,24 +267,76 @@ You can also send the same command again, from the same person and session, with
 
 If `confirm` was interrupted after it saved the draft, use `check` to finish. Offer `approve` only when `draft.evidence.eligible` is true.
 
-## Compatibility
+## Show a saved view
 
-| | Authoring SDK 0.1.2 |
+*Not released yet.* An evaluation answers for one record. `evaluateReviewCollection` from `@keir/authoring/review-collection` runs it for many, then groups, sorts and limits them:
+
+```js
+const view = await evaluateReviewCollection({
+  snapshot: { records, complete: true },   // only records that this person may see
+  maxRecords: 500,
+  sections: [{ id: 'matches', label: 'Matches' }],
+  collection: { groupBy: 'project', order: [{ field: 'plannedDay', direction: 'asc', missing: 'last' }], limit: 20 },
+  declarations: { collation: 'utf16-code-unit', groups: ['project'], sort: { plannedDay: 'text' }, maxPerGroup: 20 },
+  authorize, assertCurrent, deadline, signal,
+  async evaluate(record, deadline) { /* run the extension on this record */ },
+});
+```
+
+- **You decide what's possible** in `declarations`: the fields people can group and sort by, and the largest group. `collection` is the choice that was reviewed.
+- **`evaluate`** returns `{ state: 'HIDDEN' }`, or `{ state: 'SHOWN', sectionId, reason, group, keys }`. Return `FAILED` if the extension didn't complete.
+- **Check `definitive` before you show a count.** It's `false` if a record failed, the snapshot was incomplete or time ran out.
+- **To sort by a value that the extension works out**, name the sort key and the returned Integer field in `declarations.outputFields`. This needs a [`keir-dcm/6`](https://github.com/rore/keir-core/blob/main/docs/specs/compiler-artifact.md#source-and-artifact-identity) model.
+- **To let the assistant propose grouped views**, add `collection: { entrypoint, fields, operation, visibleField, reasonField }` to `isolation()`. `fields` holds the same declarations. Its examples then also check the groups and what's below the limit.
+
+`compareReviewCollections(live, draft)` from `@keir/authoring/review-comparison` says which records a new version would add, remove or move. Give it two results from the same snapshot.
+
+The [planned tasks test](https://github.com/rore/keir-core/blob/main/examples/authoring/planned-tasks-collection.test.mjs) is a complete example.
+
+## Preview changes and apply them
+
+*Not released yet.* Suppose an extension adds a tag to each selected record that matches. Someone should see the exact changes first, then run exactly those. Two functions help:
+
+| | What it does |
 | --- | --- |
-| Runtime | `@keir/runtime-node` 0.5.2 |
-| Formats | Source `keir/3`, model `keir-dcm/4`, mini-app `keir-mini-app/1` |
-| Included | The compiler (`keir-compiler-java/0.5.0`) and the assistant's instructions (preparation packet, edition 3) |
+| `previewEffects` from `@keir/authoring/effect-preview` | Simulates the extension on each record and reports what would change. It never writes |
+| `runReviewedEffects` from `@keir/authoring/reviewed-effects` | Works through the confirmed changes one at a time. It never tries the same change twice |
 
-The SDK is experimental, so its API can change between versions.
+**Preview.** Pass a snapshot, limits and a `simulate(record)` function that runs the extension on a copy. It returns the values `before` and `after` and one of these states:
 
-Back up the complete store before upgrading from 0.1.1. Existing approvals remain usable only while their original fingerprint still matches. They are not rewritten. After upgrades, new approvals bind both the exact review and a separate execution identity. If you need to roll back, restore the matching 0.1.1 store backup with the old package; do not rely on 0.1.1 to run a new approval.
+| State | Meaning |
+| --- | --- |
+| `CHANGE` | The record would change. Also return the exact `operation` |
+| `UNCHANGED` | It already has the result |
+| `EXCLUDED` | The extension doesn't apply to it |
+| `INVALID` | Your application would reject the change |
+| `FAILED` | The simulation didn't complete |
 
-## Evaluate a bounded collection
+Offer to apply the changes only if `confirmable` is `true`. It's `false` for a sample, an incomplete preview or one with a problem.
 
-Pass `evaluateReviewCollection` an authorized snapshot of structured-cloneable data records, the reviewed projection and a deadline. Records, projection and observations must not contain shared memory. The SDK checks the raw record count and captures the inputs before awaiting access, then evaluates each distinct record once. Supply a clock with nonnegative, nondecreasing safe-integer readings. If the clock throws or returns an invalid reading, the collection fails. `authorize` and `assertCurrent` may be async: explicit `false`, a throw or a rejection prevents disclosure. At or after the deadline, any returned result has `definitive: false`, even if the scan already finished.
+**Run.** Save the confirmed plan first: the exact extension, the records with their versions, and the changes. Then supply three functions:
 
-## Preview an isolated effect
+1. `claim()` picks the next change and saves its operation key before anything is written. Return `null` when none are left.
+2. `dispatch(intent)` makes the change. In one transaction, check the claim, the permissions and the record's version, then save the change and its receipt.
+3. `settle(intent, outcome)` records the result. Return `'SETTLED'` only when it's certain. Any other answer stops the run with the status `UNRESOLVED`.
 
-Use `previewEffects` from `@keir/authoring/effect-preview` with one authorized snapshot, its exact total or declared sample total, and a bounded deadline. Supply a simulation callback that invokes the same checked artifact and compares native-equivalent before and after facts on the copy. Keep runtime effect evidence separate. Use `CHANGE`, `UNCHANGED`, `EXCLUDED`, `INVALID`, `FAILED`, or `UNPROCESSED`; changed rows also carry the exact operation and before/after facts.
+If the run stops, look for the saved receipt before you continue. The SDK doesn't store the plan or grant permission to write. If your application can't make these guarantees, offer only the preview.
 
-The SDK deduplicates targets, checks authority while traversing, and requires a current snapshot before returning. Expiry and cancellation leave unprocessed targets visible. `confirmable` means an exact manual preview is complete and has changes. It is not a write grant. The host still owns the immutable plan, confirmation, target versions and real dispatch authority. A hypothetical import or sample cannot authorize a run.
+The [reading list test](https://github.com/rore/keir-core/blob/main/examples/authoring/paper-review.test.mjs) is a complete example, including a lost reply.
+
+## Build your own flow from the parts
+
+`createAuthoring` fits one shared conversation. For private drafts or several discussions, use the separate modules that it's made of, as [Daymark does](https://github.com/rore/keir-demo-app/blob/main/docs/read-extension-lifecycle.md#authoring-sdk).
+
+| Module | Use it to |
+| --- | --- |
+| `/keir-authoring-agent` | Run one conversation turn |
+| `/preparation-packet` | Load the [assistant's instructions](https://github.com/rore/keir-core/blob/main/docs/agents/assistant-instructions.md) |
+| `/mini-app-authoring`, `/mini-app-preparation` | Turn the assistant's proposal into a compiled, described set of extensions |
+| `/verification` | Run examples and check the evidence |
+| `/compiler` | Compile |
+| `/studio/rules`, `/studio/rule-changes` | Show a rule, or what changed in it |
+
+- Save the `source.preparation` that comes back with a proposal. It names the instructions and checks that the proposal was made with.
+- `readAuthoringCatalog` and `resolvePublishedDefinition` need a synchronous permission check. A promise stops the call.
+- If the assistant claims a link between two extensions that your application doesn't support, `error.linkClaims` says which one. It's what the assistant claimed, not evidence.

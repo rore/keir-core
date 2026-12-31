@@ -1,13 +1,7 @@
-<a id="binding-a-host-model-to-capability-invokers"></a>
 # Host model binding
 
-Bind a trusted [DCM](domain-model.md) and its host implementations, prepare an approved [artifact](compiler-artifact.md), and reuse the prepared handle with fresh invocation context. Event extensions and pre-operation decisions use the same APIs. The [contract matrix](compiler-artifact.md#source-and-artifact-identity) identifies supported exact pairs.
+Bind a trusted [model](domain-model.md) to the host's implementations, prepare an approved [artifact](compiler-artifact.md), and run the prepared handle with fresh invocation context. Event extensions, pre-operation decisions and read-only evaluations use the same calls.
 
-Use the [profile matrix](compiler-artifact.md#source-and-artifact-identity) when selecting packages and host definitions. Package adoption does not relabel or approve an existing artifact.
-
-<a id="corrected-host-bound-4-binding"></a>
-<a id="effect4-binding-and-preparation"></a>
-<a id="binding-a-host-dcm-and-preparing-keir-ir"></a>
 ## Bind the DCM and prepare a compiled rule
 
 ### Bind the model
@@ -22,9 +16,8 @@ Binding snapshots the model and registration metadata and captures callable refe
 
 The host selects and verifies approved artifact bytes before calling `prepareProgram`. The runtime checks canonical encoding, exact model compatibility, the compiler and package identities, the complete plan, checked expressions, and [limits](runtime.md#limits). It validates guard and handler references, types, definite availability and static call and write counts. A write prohibited by the entrypoint's zero allowance fails with `ENTRY_GRANT_DENIED` at `/artifact/steps/<index>`. A second possible write exceeds the hard limit and fails with `BUDGET_EXCEEDED`, including when its guard is false. No implementation runs during preparation.
 
-For configured artifacts, pass the [complete settings snapshot](configured-settings.md#prepare-and-execute) as the third argument to `prepareProgram`. For other artifacts use the two-argument form. The host verifies stored-byte integrity and chooses which artifact to enable. The runtime independently checks the artifact against the model supplied at binding.
+For an artifact with [settings](configured-settings.md#prepare-and-execute), pass their complete values as the third argument to `prepareProgram`. Otherwise use two arguments. The host verifies stored-byte integrity and chooses which artifact to enable. The runtime independently checks the artifact against the model supplied at binding.
 
-<a id="exact-corrected-api-shapes"></a>
 ### API shapes
 
 **Node.js.** Import the functions from `@keir/runtime-node`. Both byte inputs are `Uint8Array` values. Registration values are `{version,mode,keyType,invoke}`. The callback receives `(args, protectedArgs, remainingMs, context)` and may return the [adapter response](runtime.md#adapter-responses) directly or through a promise. Its context is `{requestKey,event:{id,source},deadline:{clock:{nowMs},expiresAtMs}}`.
@@ -32,6 +25,7 @@ For configured artifacts, pass the [complete settings snapshot](configured-setti
 ```javascript
 bindModel(dcmBytes, implementations) // {boundModel, diagnostic}
 prepareProgram(artifactBytes, boundModel) // {prepared, diagnostic}
+prepareProgram(artifactBytes, boundModel, params) // {prepared, configDigest, diagnostic}
 invokeProgram(prepared, businessInput, {bindings, deadline, requestKey, event}) // Promise<Outcome>
 ```
 
@@ -59,7 +53,7 @@ Java `ModelBinding` and `Preparation` expose `boundModel()` and `prepared()`, re
 
 ### Exact numeric text helpers
 
-In the numeric profile, inputs, protected/agent arguments, adapter values and outcomes carry [Integer/Decimal as canonical strings](domain-model.md#numeric-values). Reject Java Long/BigDecimal and Node number/bigint instead of silently coercing them. Use explicit helpers when the host accepts ergonomic text:
+Inputs, protected/agent arguments, adapter values and outcomes carry [Integer/Decimal as canonical strings](domain-model.md#numeric-values). Reject Java Long/BigDecimal and Node number/bigint instead of silently coercing them. Use explicit helpers when the host accepts ergonomic text:
 
 ```java
 String quantity = KeirRuntime.normalizeInteger("100.00"); // "100"
@@ -87,7 +81,7 @@ Reject null/non-string values, whitespace, exponents, separators, non-ASCII digi
 | `requestKey` | Original non-null host key, treated as opaque by the runtime. |
 | `deadline` | Absolute expiry and a clock in the same time base. See [Deadlines](runtime.md#deadlines). |
 
-The current invocation accepts only these host context fields. The runtime passes separate immutable business and protected arguments to each implementation. It supplies the remaining milliseconds and the context holding the original key, copied event and deadline. Node captures the expiry and the original `nowMs` callable with its receiver in a wrapper. Java constructs a `Deadline` using the original clock supplier and expiry. Neither resets the deadline.
+Invocation accepts only these host context fields. The runtime passes separate immutable business and protected arguments to each implementation. It supplies the remaining milliseconds and the context holding the original key, copied event and deadline. Node captures the expiry and the original `nowMs` callable with its receiver in a wrapper. Java constructs a `Deadline` using the original clock supplier and expiry. Neither resets the deadline.
 
 Numeric internal projections belong to one invocation. Reuse immutable bound/prepared handles, not caller values or mutable engine messages. Callbacks and outcomes receive canonical strings, never Decimal protobuf internals. Validate complete adapter records even when later expressions do not use every numeric field. Numeric errors do not change receipt settlement or native authority.
 
@@ -95,14 +89,13 @@ Numeric internal projections belong to one invocation. Reuse immutable bound/pre
 
 Supply exactly the union of the parameters marked `binding: host` across all calls in the prepared plan. The runtime checks them before any step runs, including parameters used only by guarded calls whose guard will be false. One value supplies a name shared by several calls and must satisfy every declared type for that name. Missing, extra or mistyped fields fail with `HOST_BINDING_INVALID` at `/hostBindings`.
 
-For the [follow-up rule](../../conformance/keir-3/source.yaml), supply `{actorId: "user1"}` in Node or `Map.of("actorId", "user1")` in Java. For the [no-call rule](../../conformance/keir-3/source-no-call.yaml) against the same [DCM](../../conformance/keir-3/dcm.json), supply `{}` or `Map.of()`. The no-call plan still needs the other invocation fields and a complete implementation map at binding.
+For the [follow-up extension](../../examples/node-host/follow-up/source.yaml), supply `{actorId: "user1"}` in Node or `Map.of("actorId", "user1")` in Java. For an extension that makes no calls, supply `{}` or `Map.of()`. A plan without calls still needs the other invocation fields and a complete implementation map at binding.
 
-<a id="request-key"></a>
 ### Original request key and authority
 
 The host supplies one immutable native key. Every reached READ or WRITE implementation receives that exact original value or object, separately from business and protected arguments. The runtime never substitutes a source value, hashes, stringifies or appends a step suffix. The host owns persistent serialization and rehydration. A rehydrated key must represent the same original native identity.
 
-The host implementation checks current permissions, key authenticity and event provenance before performing an operation. The host also owns its domain invariants, transport, storage and concurrency. The current runtime has no separate authorization callback or key validator. A plan that reaches no capability can complete without calling a native authorization or key-authentication check, while invocation and resource validation still apply. Keep caller identity, keys and authorization decisions out of shared prepared handles.
+The host implementation checks current permissions, key authenticity and event provenance before performing an operation. The host also owns its domain invariants, transport, storage and concurrency. The runtime has no separate authorization callback or key validator. A plan that reaches no capability can complete without calling a native authorization or key-authentication check, while invocation and resource validation still apply. Keep caller identity, keys and authorization decisions out of shared prepared handles.
 
 Implementations can call local code or remote services. The host owns service routing, credentials, identity propagation and transport. Pass the remaining budget without restarting it, and check the absolute deadline before native commit. An implementation denial counts as an attempted call. It establishes a definite no-effect outcome only when the implementation supplies the evidence defined in [Write evidence](runtime.md#write-evidence). Native reconciliation is a separate host observation. It cannot replace the original runtime receipt.
 
@@ -114,16 +107,6 @@ The host distinguishes authoritative absence from a selected artifact that is un
 
 ## Read-only evaluation
 
-A `/4` REQUEST/ON_READ/EVALUATION hook uses these same methods. Use a fresh per-item `event.id`, the authorized record identity as `event.source` and an opaque host `requestKey`. Binding covers the full catalog; the prepared evaluation admits only bounded reads and no writes. The host authorizes access to the input and disclosure of the output, even when the program makes no calls. Use only a validated, on-time COMPLETED result with empty effects. A failed, rejected, expired or cancelled invocation supplies no usable evaluation.
+A REQUEST/ON_READ/EVALUATION hook uses these same methods to work out a result for one record, such as whether to show it and in which section. Use a fresh per-item `event.id`, the authorized record identity as `event.source` and an opaque host `requestKey`. Binding covers the full catalog; the prepared evaluation admits only bounded reads and no writes. The host authorizes access to the input and disclosure of the output, even when the program makes no calls. Use only a validated, on-time COMPLETED result with empty effects. A failed, rejected, expired or cancelled invocation supplies no usable evaluation.
 
-## Exact reference artifact
-
-See [Model reference](compiler-artifact.md#model-reference) for the exact fields and identity. Preparation compares all of them against the bound DCM.
-
-<a id="legacy-read1-effect1-read2-effect2-and-effect3"></a>
-<a id="implementation-reference-earlier-binding-contracts"></a>
-<a id="one-binding-boundary"></a>
-<a id="invocation-and-remote-dispatch"></a>
-<a id="coexistence-and-lifecycle"></a>
-<a id="equivalent-host-sketches"></a>
-<a id="conformance-obligations"></a>
+To group, order and limit many evaluated records in a Node.js host, use the authoring SDK's [collections](../../authoring-sdk/README.md#show-a-saved-view).

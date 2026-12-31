@@ -46,7 +46,7 @@ class InventoryFixture {
         var expectedRows = fixedCase.steps().stream()
                 .map(step -> Map.of("step", step.id(), "facts", step.expect())).toList();
         var receive = compile("receive", "examples/java-host/inventory/receive.json",
-                "conformance/keir-3/dcm-inventory.json");
+                "examples/java-host/inventory/dcm.json");
         var release = compile("release", "examples/node-host/pre-operation/source.yaml",
                 "examples/node-host/pre-operation/dcm.json");
         byte[] manifest = """

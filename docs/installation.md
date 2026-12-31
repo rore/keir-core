@@ -21,7 +21,7 @@ The authoring SDK has its own releases. For a new installation, use these togeth
 
 The compiler and the Java runtime need Java 21 (a JDK). The Node.js runtime needs Node.js 24. The authoring SDK needs Node.js 24.14.1 or later, and Java 21.
 
-For another release, read its notes and check that it [supports your application's model format](specs/compiler-artifact.md#source-and-artifact-identity).
+**Not released yet:** [read-only evaluations](embedding.md#results-while-reading), [settings and text matching](embedding.md#values-that-people-can-change), and the SDK's [views](../authoring-sdk/README.md#show-a-saved-view) and [previewed changes](../authoring-sdk/README.md#preview-changes-and-apply-them). To try them, [build Keir from source](../CONTRIBUTING.md#build-and-test).
 
 Installing a new release doesn't change your existing extensions. They keep their approved, compiled versions. Nothing is recompiled, migrated or approved automatically.
 
@@ -148,10 +148,8 @@ For the optional screens, also install React 18 or later.
 
 Next, [embed authoring](../authoring-sdk/README.md). It starts with an example that you can run.
 
-<a id="optional-authoring-companion"></a>
-**Building your own assistant instead?** Get the [instructions for an assistant](agents/authoring-companion.md) that match your Keir version. The Core and SDK checksum files don't cover them.
+**Building your own assistant instead?** Get the [instructions for an assistant](agents/assistant-instructions.md) for your model.
 
-<a id="verification-boundary"></a>
 ## Next
 
 - [Embed Keir in your application](embedding.md)

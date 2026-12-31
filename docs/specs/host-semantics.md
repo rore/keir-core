@@ -32,9 +32,9 @@ Labels and field words are read by people, because [the review of a program](#de
 - `values`: the words for each value. A Boolean used as a condition needs both, such as `{"true": "the lot is held", "false": "the lot is not held"}`.
 - `contains`: phrases for membership, such as `{"true": "the lot is marked {#item}", "false": "the lot is not marked {#item}"}`. The field must be a list in every model that declares it. Supply both phrases, each with exactly one `{#item}`. Use a plural label for the default wording: “the lot's labels include …” or “the lot's labels do not include …”.
 
-The review inserts the member once, using `values` for a known choice or quoting a text literal. In an operation result, `{item}` still names an argument. Inserted text is never expanded again. Update the reader before publishing `contains` because older readers reject unknown fields.
+The review inserts the member once, using `values` for a known choice or quoting a text literal. In an operation result, `{item}` still names an argument. Inserted text is never expanded again.
 
-Describe the input fields of each event, what comes with a decision, the arguments a program supplies, and the result fields of each operation. In the words for a result, `{title}` stands for the value the program supplied as `title`. With [edition 4](../agents/keir-evaluation.md), also describe every declared output field of an evaluation, using the same `Entrypoint.field` keys.
+Describe the input fields of each event, what comes with a decision, the arguments a program supplies, and the result fields of each operation. In the words for a result, `{title}` stands for the value the program supplied as `title`. For a read-only evaluation, also describe every declared output field of an evaluation, using the same `Entrypoint.field` keys.
 
 Each relationship has these fields:
 
@@ -55,13 +55,13 @@ To tie a link to one argument, name it in `from`. For example, `tasks.create.par
 
 ## Check it
 
-`readHostSemantics(document, entries)` in the [preparation packet](../agents/authoring-companion.md#stage-the-edition-3-preparation-packet) checks the document against the current catalog. It rejects unknown names and missing fields. It also returns the catalog an assistant may use, without the facts about anything it left out, and lists what nobody described. Show that list to the host's developers. `undescribedUse(programs, entries)` finds a program that uses something left out.
+`readHostSemantics(document, entries)` in the [preparation packet](../agents/assistant-instructions.md#load-the-preparation-packet) checks the document against the current catalog. It rejects unknown names and missing fields. It also returns the catalog an assistant may use, without the facts about anything it left out, and lists what nobody described. Show that list to the host's developers. `undescribedUse(programs, entries)` finds a program that uses something left out.
 
 The check cannot find a false statement or a missing relationship. Test a declared behavior and a nearby case where it does not hold against the real host, including failure cases for relationships. Verify what reaches the assistant in the authorized catalog and semantics: a guarantee available elsewhere in the application may be absent for the current scope.
 
 An undeclared guarantee is unknown. Omit a relationship when either endpoint or either named event is unavailable. For a visibility link, specify `during` if several events offer the write and `readDuring` if several offer the read. The reader checks each end against the authorized catalog before filtering out undescribed events. For `match`, the review requires equal fixed values for every named pair. Computed arguments alone cannot establish a match.
 
-Earlier readers reject an unknown field. Upgrade the packet before publishing `readDuring`, or roll back the host and its pinned packet together.
+A packet rejects fields that it doesn't know, so update the host and its packet together.
 
 ## Describe a program
 

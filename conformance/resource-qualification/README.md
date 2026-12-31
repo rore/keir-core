@@ -1,4 +1,3 @@
-<a id="effect4-resource-qualification"></a>
 # Resource qualification for public Keir single-write execution
 
 This engineering reference describes the test workload and measured resource behavior. For runtime requirements, see the [Keir specification](../../docs/specs/runtime.md#limits).

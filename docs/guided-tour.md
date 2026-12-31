@@ -1,4 +1,3 @@
-<a id="how-keir-works"></a>
 # How Keir works: a guided tour
 
 Follow one request from a user's words to a running extension.
@@ -21,7 +20,6 @@ Under **What it does**, the user checks that the rule applies only to tasks tagg
 
 The application runs the compiled extension on example data and compares the results with what was expected. The examples include cases where the extension should do nothing. The user's real tasks aren't touched.
 
-<a id="run-the-approved-rule"></a>
 ## 3. The user approves it, then turns it on
 
 Approval covers this exact compiled extension. Any change means new checks and a new approval.

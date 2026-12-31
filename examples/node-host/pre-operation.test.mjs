@@ -9,13 +9,14 @@ import { consumeEffect } from './effect-consumer.mjs';
 const root = new URL('../../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 
-test('pre-operation teaching model matches the shared guard model', () => {
-  assert.deepEqual(JSON.parse(read('examples/node-host/pre-operation/dcm.json')),
-    JSON.parse(read('conformance/keir-3/dcm-guard.json')));
+test('the extension and its compiled artifact name the same model', () => {
+  const { modelRef } = JSON.parse(read('examples/node-host/pre-operation/artifact.json'));
+  assert.equal(modelRef.format, JSON.parse(read('examples/node-host/pre-operation/dcm.json')).format);
+  assert.ok(read('examples/node-host/pre-operation/source.yaml').includes(modelRef.digest));
 });
 
 test('installed runtime guards native continuation in the pre-operation command', () => {
-  for (const args of [[], ['conformance/keir-3/artifact-guard.json']]) {
+  for (const args of [[], ['examples/node-host/pre-operation/artifact.json']]) {
     const output = execFileSync(process.execPath, ['examples/node-host/pre-operation/run.mjs', ...args], {
       cwd: root, encoding: 'utf8', timeout: 10_000,
     });

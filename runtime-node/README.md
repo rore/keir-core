@@ -1,7 +1,6 @@
-<a id="node-runtime"></a>
 # Keir runtime for Node.js
 
-Run compiled Keir extensions inside a Node.js application. An event extension runs after commit and may request at most one write. A pre-operation decision permits only reads and returns ALLOW or DENY before the native operation. Your application provides the operations, checks permissions and performs native writes through its own services.
+Run compiled Keir extensions inside a Node.js application. An event extension runs after commit and may request at most one write. A pre-operation decision permits only reads and returns ALLOW or DENY before the native operation. A read-only evaluation works out a result for one record and changes nothing. Your application provides the operations, checks permissions and performs native writes through its own services.
 
 [Run the Node.js example](https://github.com/rore/keir-core/blob/main/docs/quickstart.md) · [Embed Keir](https://github.com/rore/keir-core/blob/main/docs/embedding.md)
 
@@ -34,28 +33,26 @@ const outcome = await invokeProgram(prepared, businessInput, {
 
 The host supplies protected values such as the authenticated actor in `bindings`, the original non-null request key, and the event ID and source. For a REQUEST hook, those event fields identify the operation attempt and its host-defined scope, without asserting a commit. The deadline is an absolute time measured by the host's `clock.nowMs()`. Each implementation receives business arguments, protected arguments, the remaining time, and context with the key, event and deadline. The implementation checks current permission and key authenticity.
 
-## Exact numbers in the current source profile
+## Numbers
 
-Model `keir-dcm/4` uses canonical strings for Integer and Decimal business values, including capability arguments/results and rule outputs. Integer is signed int64. Decimal has at most 38 normalized coefficient digits and scale 0–18. Neither uses floating-point coercion or implicit rounding. Retained models keep their original type meanings.
+Integer and Decimal values cross the API as canonical strings, never as JavaScript numbers. To turn a user's or a database's text into that form, use `normalizeInteger(text)` or `normalizeDecimal(text)`. Both turn `"+00100.00"` into `"100"`, and invalid or inexact text throws `TypeError`. Don't convert through `Number` first. [Exact rules](https://github.com/rore/keir-core/blob/main/docs/specs/host-model-binding.md#exact-numeric-text-helpers) · [Examples](https://github.com/rore/keir-core/blob/main/examples/numeric/README.md)
 
-The root exports `normalizeInteger(text)` and `normalizeDecimal(text)` normalize exact host text. For example, both turn `"+00100.00"` into `"100"`. They accept at most 256 ASCII characters and reject invalid, non-string or inexact input with `TypeError`. Do not convert through JavaScript `Number` first. The helpers do not grant native price, payment or write authority. Bind/prepare/invoke signatures are unchanged. See the [runnable source examples](https://github.com/rore/keir-core/blob/main/examples/numeric/README.md); installed hosts need separately selected compatible packages.
+## Settings
+
+An extension can have [settings](https://github.com/rore/keir-core/blob/main/docs/specs/configured-settings.md) that people change without a new program. Pass the approved values as the third argument, `prepareProgram(artifactBytes, boundModel, params)`. Each outcome carries a `configDigest` that says which values it ran with.
 
 ## Admit a mini-app
 
-In a package that includes the [mini-app contract](https://github.com/rore/keir-core/blob/main/docs/specs/mini-app.md), import `prepareMiniApp` and `compareMiniApp` from `@keir/runtime-node/mini-app`. Prepare the exact artifacts against their bound models, then use the returned hook handles with the normal invocation API. Compare the host's ordered observations with a fixed case; the host still owns dispatch and native effects.
+A [mini-app](https://github.com/rore/keir-core/blob/main/docs/mini-apps.md) is a set of extensions that belong together. Import `prepareMiniApp` and `compareMiniApp` from `@keir/runtime-node/mini-app`. Prepare the exact artifacts against their bound models, then use the returned hook handles with the normal invocation API. Compare the host's ordered observations with a fixed case; the host still owns dispatch and native effects.
 
 ## Read the outcome
 
 A rule result describes what the rule returned. A separate write receipt records what the implementation reported. A skipped write has no receipt. `CONFIRMED` means the implementation reported a commit, `NONE` means it reported no write, and `UNKNOWN` means the write may have happened. Check with your application’s service before deciding what to do next.
 
+For an evaluation, use the result only if the run completed in time with empty effects.
+
 For a pre-operation decision, consume the complete outcome and require valid COMPLETED ALLOW with empty effects before continuing. DENY or failed evaluation blocks the native operation; a handled business rejection returning ALLOW still blocks. Recheck native permissions, selection and mutable facts before commit, within the original deadline. Cancellation closes the attempt. Keep the native result separate from the decision.
 
-Use the [compatibility matrix](https://github.com/rore/keir-core/blob/main/docs/specs/compiler-artifact.md#source-and-artifact-identity) to match the runtime, compiler and model. It distinguishes supported authoring contracts from retained execution of earlier approved artifacts.
+See [which formats go together](https://github.com/rore/keir-core/blob/main/docs/specs/compiler-artifact.md#source-and-artifact-identity) when you select packages.
 
 [API signatures](https://github.com/rore/keir-core/blob/main/docs/specs/host-model-binding.md#api-shapes) · [Write evidence](https://github.com/rore/keir-core/blob/main/docs/specs/runtime.md#write-evidence) · [Decision walkthrough](https://github.com/rore/keir-core/blob/main/docs/quickstart.md#try-a-pre-operation-decision)
-
-<a id="legacy-effect3"></a>
-<a id="single-effect-profile"></a>
-## Earlier integrations
-
-See [earlier Node.js APIs](https://github.com/rore/keir-core/blob/main/docs/internal/compatibility-reference.md#earlier-node-runtime-apis) for existing artifacts that use older binding and execution contracts.
