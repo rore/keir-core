@@ -4,9 +4,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createAuthoring, sqliteStore } from '@keir/authoring';
+import { createCompiler } from '@keir/authoring/compiler';
 import { digest, json } from '@keir/authoring/identity';
-import { CONFIGURED_REVIEW_PACKET_PIN, SHARED_PACKET_PIN, SHARED_V8_PACKET_PIN } from '@keir/authoring/preparation-packet';
-import { observe, readBundle } from '@keir/authoring/verification';
+import { clarificationTool, createAuthoringState, runAuthoringTurn } from '@keir/authoring/keir-authoring-agent';
+import { displayedCandidateEdit, miniAppAuthoringHandler } from '@keir/authoring/mini-app-authoring';
+import { CONFIGURED_REVIEW_PACKET_PIN, SHARED_PACKET_PIN, SHARED_V8_PACKET_PIN, loadPreparationPacket, readPackagedPreparationPacket } from '@keir/authoring/preparation-packet';
+import { observe, readBundle, verifyProposal } from '@keir/authoring/verification';
 import { bindModel, invokeProgram } from '@keir/runtime-node';
 import { prepareMiniApp } from '@keir/runtime-node/mini-app';
 
@@ -77,37 +80,52 @@ const host = {
 };
 const originalReason = 'Review availability.';
 const revisedReason = 'Review what is ready.';
+const wordingEdit = 'Change only the wording of the reason.';
 function example(id, project, shown, reason, available = true) {
   return { id, initial: {}, actions: [{ id: 'Read', operation: 'review.item', args: { project, available }, facts: { shown, reason } }] };
 }
-let omitExample, correction, compilationDefaults = defaults, inline = false;
+let omitExample, correction, compilationDefaults = defaults, inline = false, repairEdit, originalArgs, wrongExpectation = false;
 const provider = {
-  async complete({ input, instructions, toolResult }) {
+  async complete({ input, instructions, tools, toolResult }) {
     if (toolResult) {
       assert.match(instructions, /Never copy resolved settings into program defaults/);
       correction = JSON.parse(toolResult.output);
-      return { text: '', calls: [], usage: { inputTokens: 0, outputTokens: 0 } };
+      if (!repairEdit) return { text: '', calls: [], usage: { inputTokens: 0, outputTokens: 0 } };
+      assert.equal(correction.remainingAttempts, 1);
+      assert.match(correction.next, /Change only that CEL expression/);
+      const args = structuredClone(originalArgs);
+      args.candidate.programs[0].return[1].value.cel = JSON.stringify(revisedReason);
+      if (repairEdit === 'claim') args.change.change = 'A different request.';
+      if (repairEdit === 'sibling') args.candidate.cases[1].actions[0].facts.shown = false;
+      return { text: '', usage: { inputTokens: 0, outputTokens: 0 },
+        calls: [{ id: 'repair', name: 'prepare_candidate', arguments: args }] };
     }
     const { currentContext: { base, snapshot, editSource } } = JSON.parse(input);
+    const changeFields = tools.find(tool => tool.name === 'prepare_candidate').parameters.properties.change?.properties;
     if (editSource) {
       assert.match(instructions, /Copy the declared defaults from each selected program unless the person explicitly asks to change the defaults/);
       assert.deepEqual(JSON.parse(editSource.programs[0].source).params.defaults, defaults);
+      assert.deepEqual(changeFields.kind.enum, [editSource.kind]);
+      assert.deepEqual(changeFields.id.enum, [editSource.id]);
     } else assert.doesNotMatch(instructions, /Never copy resolved settings into program defaults/);
     const excluded = editSource?.params.excluded ?? defaults.excluded;
     const reason = editSource ? revisedReason : originalReason;
-    return { text: '', usage: { inputTokens: 1, outputTokens: 1 }, calls: [{
-      id: 'prepare', name: 'prepare_candidate', arguments: { candidate: {
+    const args = { ...(editSource && { change: { kind: editSource.kind, id: editSource.id, quote: wordingEdit,
+      change: 'Replace the reason.', changeDefaults: false } }), candidate: {
         base, snapshot, view: null, agreement: { outcomes: ['Hide items in excluded projects.'], exclusions: [] },
         programs: [{ model: model.digest, entrypoint, domain, name: 'review', params: { type: dcm.params, defaults: json(compilationDefaults) },
           steps: inline ? [{ id: 'visible', let: { cel: 'input.available && !(input.project in params.excluded)' } }]
             : [{ id: 'excluded', let: { cel: 'input.project in params.excluded' } },
               { id: 'visible', let: { cel: 'input.available && !excluded' } }],
-          return: [{ name: 'shown', value: { cel: 'visible' } }, { name: 'reason', value: { literal: reason } }] }],
+          return: [{ name: 'shown', value: { cel: 'visible' } }, { name: 'reason', value: repairEdit
+            ? { cel: 'input.missingReason' } : { literal: reason } }] }],
         cases: [example('Ordinary', 'work', !excluded.includes('work'), reason),
           example('Excluded', 'someday', !excluded.includes('someday'), reason),
           example('Unavailable', 'work', false, reason, false)].filter(item => item.id !== omitExample),
-      } },
-    }] };
+    } };
+    if (wrongExpectation) args.candidate.cases[1].actions[0].facts.shown = false;
+    originalArgs = args;
+    return { text: '', usage: { inputTokens: 1, outputTokens: 1 }, calls: [{ id: 'prepare', name: 'prepare_candidate', arguments: args }] };
   },
 };
 const store = sqliteStore(new DatabaseSync(':memory:'));
@@ -183,10 +201,13 @@ try {
   const edit = async (kind, operationId) => {
     const before = await studio.read(session);
     const revisionId = kind === 'live' ? fork.active.revisionId : 'draft-fork';
-    return studio.command(session, { action: 'send', version: before.version, operationId, text: 'Change only the wording of the reason.',
+    return studio.command(session, { action: 'send', version: before.version, operationId, text: wordingEdit,
       edit: { kind, id: revisionId, ...(before.proposal && { replaceOfferId: before.proposal.id }) } });
   };
   compilationDefaults = empty;
+  await assert.rejects(edit('live', 'changed-defaults'), { diagnostics: [{ code: 'INVALID_TOOL_ARGUMENTS', path: '/arguments' }] });
+  assert.equal((await studio.read(session)).proposal, undefined);
+  compilationDefaults = defaults;
   omitExample = 'Excluded';
   await assert.rejects(edit('live', 'missed-nonempty-exclusion'), { diagnostics: [{ code: 'EXAMPLES_INCOMPLETE', path: '/cases' }] });
   assert.match(correction.next, /excluded projects/);
@@ -195,8 +216,7 @@ try {
   const liveEdit = await edit('live', 'proved-nonempty-exclusion');
   assert.equal(correction, undefined);
   assert.deepEqual(liveEdit.proposal.source.params, defaults);
-  assert.deepEqual(JSON.parse(liveEdit.proposal.source.programs[0].source).params.defaults, empty);
-  compilationDefaults = defaults;
+  assert.deepEqual(JSON.parse(liveEdit.proposal.source.programs[0].source).params.defaults, defaults);
   omitExample = 'Unavailable';
   await assert.rejects(edit('draft', 'missed-availability'), { diagnostics: [{ code: 'EXAMPLES_INCOMPLETE', path: '/cases' }] });
   assert.match(correction.next, /item is available/);
@@ -212,20 +232,89 @@ try {
   assert.deepEqual((await edit('draft', 'empty-inline')).proposal.source.params, empty);
   assert.equal(correction, undefined);
   inline = false;
-  const offered = await edit('draft', 'empty-draft');
+  const originalDraft = forkStore.read().draft;
+  const previous = (await studio.read(session)).proposal;
+  wrongExpectation = true;
+  await assert.rejects(edit('draft', 'wrong-first-expectation'), { diagnostics: [{ code: 'EXAMPLES_FAILED', path: '/cases' }] });
+  assert.deepEqual((await componentEdit(originalDraft)).diagnostics, [{ code: 'EXAMPLES_FAILED', path: '/cases' }]);
+  wrongExpectation = false;
+  assert.deepEqual((await studio.read(session)).proposal, previous);
+  assert.deepEqual(forkStore.read().draft, originalDraft);
+  repairEdit = 'claim';
+  await assert.rejects(edit('draft', 'changed-claim'), { code: 'SHARED_OFFER_INVALID' });
+  assert.deepEqual((await studio.read(session)).proposal, previous);
+  assert.deepEqual(forkStore.read().draft, originalDraft);
+  repairEdit = 'sibling';
+  await assert.rejects(edit('draft', 'changed-sibling'), { diagnostics: [{ code: 'REPAIR_CHANGED_CANDIDATE', path: '/programs' }] });
+  assert.deepEqual((await componentEdit(originalDraft)).diagnostics, [{ code: 'REPAIR_CHANGED_CANDIDATE', path: '/programs' }]);
+  assert.deepEqual((await studio.read(session)).proposal, previous);
+  repairEdit = 'correct';
+  const offered = await edit('draft', 'repaired-draft');
+  assert.equal(correction.remainingAttempts, 1);
+  const repairedSource = offered.proposal.source;
+  assert.deepEqual(repairedSource.params, empty);
+  const repairedProgram = JSON.parse(originalDraft.source.programs[0].source);
+  repairedProgram.return.record.reason = { cel: JSON.stringify(revisedReason) };
+  assert.deepEqual(JSON.parse(repairedSource.programs[0].source), repairedProgram);
+  assert.deepEqual(repairedSource.cases, originalDraft.source.cases.map(item => ({ ...item,
+    expected: item.expected.map(row => ({ ...row, facts: { ...row.facts, reason: revisedReason } })),
+  })));
+  assert.equal(readBundle({ ...repairedSource, artifacts: forkStore.read().proposal.artifacts }, host.resolveDefinition).configDigest, alternate.configDigest);
+  assert.deepEqual(forkStore.read().draft, originalDraft);
+  const component = await componentEdit(originalDraft);
+  assert.equal(component.status, 'AWAITING_USER', JSON.stringify(component));
+  assert.deepEqual(component.proposal.source, repairedSource);
+  assert.equal(component.proposal.bundleDigest, forkStore.read().proposal.bundleDigest);
+  repairEdit = undefined;
+  correction = undefined;
+  const confirmedWording = await edit('draft', 'empty-draft');
   assert.equal(correction, undefined);
-  assert.deepEqual(offered.proposal.source.params, empty);
-  const revised = JSON.parse(offered.proposal.source.programs[0].source);
+  assert.deepEqual(confirmedWording.proposal.source.params, empty);
+  const revised = JSON.parse(confirmedWording.proposal.source.programs[0].source);
   const exact = JSON.parse(fork.draft.source.programs[0].source);
   exact.return.record.reason.literal = revisedReason;
   assert.deepEqual(revised, exact);
-  assert.ok(offered.proposal.source.cases.every(item => item.expected[0].facts.reason === revisedReason));
-  const confirmed = await studio.command(session, { action: 'confirm', version: offered.version, operationId: 'confirm-wording' });
+  assert.ok(confirmedWording.proposal.source.cases.every(item => item.expected[0].facts.reason === revisedReason));
+  const confirmed = await studio.command(session, { action: 'confirm', version: confirmedWording.version, operationId: 'confirm-wording' });
   assert.equal(confirmed.draft.evidence.configDigest, alternate.configDigest);
   assert.ok(confirmed.draft.evidence.eligible);
   assert.deepEqual(await studio.selected(), selected);
   console.log('Exact empty settings permit a wording-only edit. Missing coverage and missing or stale witnesses still fail.');
 } finally { forkDb.close(); }
+
+async function componentEdit(revision) {
+  const packetOptions = { settings: true, evaluation: true, current: true, shared: true, collection: 'v11' };
+  const guide = await loadPreparationPacket(await readPackagedPreparationPacket(packetOptions), packetOptions);
+  const { programs, agreement, cases, params, view } = revision.source;
+  const editSource = { kind: 'draft', id: revision.revisionId, programs, agreement, cases, params, view: view ?? null };
+  const { entries, snapshot } = host.discover();
+  const described = guide.readHostSemantics(semantics, entries);
+  const base = digest('configured-component');
+  const compiler = createCompiler();
+  const resolveDefinition = host.resolveDefinition;
+  const check = () => {};
+  const displayedEdit = displayedCandidateEdit(editSource, wordingEdit);
+  const handler = miniAppAuthoringHandler(guide, {
+    compiler, check, resolveDefinition, validatePlan() {}, hostId: host.id, target: host.id, base,
+    snapshot: () => snapshot, isolation, isolationDigest: digest(json(isolation)), described: () => described,
+    params, saved: () => cases,
+    examine: (prepared, altered, { signal }) => verifyProposal(guide, prepared, altered, {
+      compiler, resolveDefinition, hostId: host.id, isolation, check, signal,
+      run: ({ scenario, ...source }) => observe(readBundle(source, resolveDefinition, { isolation }), scenario, { ...options, signal }),
+    }),
+  });
+  const ids = { ownerId: session.actor, sessionId: session.sessionId, conversationId: 'fixture', runId: 'component-edit' };
+  return runAuthoringTurn({
+    provider, context: { ...ids, current: () => true, checkpoint() {} }, state: createAuthoringState(ids),
+    input: { id: 'component-edit', expectedVersion: 0, text: wordingEdit, edit: { kind: 'draft', id: revision.revisionId } },
+    host: { readDraft: () => ({ revisionId: revision.revisionId, draftVersion: 0, suiteDigest: null }),
+      discover: () => ({ ...described, editSource, base, snapshot }) },
+    instructions: guide.instructions, discoverBeforeReply: true,
+    tools: [clarificationTool, displayedEdit.tool(guide.prepareCandidateTool(isolation, entries, { base, snapshot }))],
+    hostTools: { prepare_candidate: { ...handler, run: (host, args, controls) =>
+      displayedEdit.run(args, candidate => handler.run(host, candidate, controls)) } },
+  });
+}
 
 // Pass the installed previous SDK's entry point to exercise a real checkpoint upgrade.
 if (process.argv[2]) {

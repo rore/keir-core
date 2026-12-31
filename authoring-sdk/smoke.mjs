@@ -135,7 +135,7 @@ async function lifecycle(storage, db) {
     assert.match(request.instructions, /Keir/);
     if (request.toolResult) return text('The first checked offer is available.');
     const { currentContext, currentUserMessage } = JSON.parse(request.input);
-    const { base, snapshot, unsavedProposal } = currentContext;
+    const { base, snapshot, unsavedProposal, editSource } = currentContext;
     if (currentUserMessage === 'Can you refuse restricted requests?') {
       assert.match(request.instructions, /A question asking you to set up behavior is a request/);
       assert.match(request.instructions, /An undeclared guarantee is unknown/);
@@ -155,7 +155,9 @@ async function lifecycle(storage, db) {
     const cases = [['Restricted', true, reject === 'restricted' ? 'DENY' : 'ALLOW'], ['Ordinary', false, reject === 'ordinary' ? 'DENY' : 'ALLOW']].map(([id, restricted, decision]) => ({
       id, initial: {}, actions: [{ id: 'Submit', operation: 'request.submit', args: { restricted }, facts: { decision } }],
     }));
-    return { ...text(''), calls: [{ id: 'prepare', name: 'prepare_candidate', arguments: { candidate: {
+    return { ...text(''), calls: [{ id: 'prepare', name: 'prepare_candidate', arguments: {
+      ...(editSource && { change: { kind: editSource.kind, id: editSource.id, quote: currentUserMessage,
+        change: currentUserMessage, changeDefaults: false } }), candidate: {
       base, snapshot, agreement: {
         outcomes: [currentUserMessage === 'Refuse ordinary requests instead' ? 'Refuse ordinary requests.' : 'Refuse restricted requests.'],
         exclusions: ['Do not save in a check.'],
@@ -218,7 +220,7 @@ async function lifecycle(storage, db) {
   assert.equal(state.messages.at(-1).role, 'user');
   changeOnComplete = false;
   catalogVersion = 'initial';
-  await act('send', 'Refuse restricted requests');
+  await act('send', 'Refuse ordinary requests instead');
   assert.ok(state.proposal);
   assert.deepEqual(checkpoints.find(item => item?.usage).usage, { inputTokens: 2, outputTokens: 1 });
   await act('send', 'Explain the offer');

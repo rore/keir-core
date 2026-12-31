@@ -198,8 +198,7 @@ const authoring = createAuthoring({ host, provider, compiler: createCompiler(), 
 } });
 let state = await authoring.read(session), count = 0;
 async function command(action, text) {
-  const request = { action, version: state.version, operationId: `cmd-${++count}`, text,
-    ...(action === 'send' && state.proposal && { edit: { kind: 'proposal', id: state.proposal.id } }) };
+  const request = { action, version: state.version, operationId: `cmd-${++count}`, text };
   try { state = await authoring.command(session, request); }
   catch (error) { state = await authoring.read(session); throw error; }
 }
@@ -218,16 +217,21 @@ await command('send', 'repair-overlap');
 assert.equal(providerCalls - beforeRepair, 2);
 assert.match(repairHint, /Show the earlier result.*available.*not excluded.*first.*second/);
 assert.equal(state.proposal.source.cases.at(-1).id, 'Both');
+await command('confirm');
 for (const text of ['priority-exclusive', 'priority-negative', 'constant']) {
   await command('send', text);
   assert.equal(state.proposal.source.preparation, SHARED_PACKET_PIN);
+  await command('confirm');
 }
 await command('send', 'named-chain');
 assert.equal(state.proposal.source.view.sections.length, 3);
+await command('confirm');
 await command('send', 'negated');
 assert.equal(state.proposal.source.view.sections.length, 3);
+await command('confirm');
 await command('send', 'four');
 assert.equal(state.proposal.source.view.sections.length, 4);
+await command('confirm');
 await command('send', 'inline');
 assert.deepEqual(state.proposal.source.view, view);
 assert.equal(state.proposal.source.preparation, SHARED_PACKET_PIN);

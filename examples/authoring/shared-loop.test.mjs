@@ -153,6 +153,10 @@ async function exercise(path, { relationships = load('semantics').relationships,
       assert.match(request.instructions, /leave the onError array empty even if errors are declared/);
       assert.match(request.instructions, /Preserve existing failure behavior on edits/);
       assert.deepEqual(context.semantics.events[dispatch], semantics.events[dispatch]);
+      assert.deepEqual(context.entries.flatMap(entry => Object.keys(entry.entrypoints)).sort(), [dispatch, arrive]);
+      assert.deepEqual(Object.keys(request.tools.find(tool => tool.name === 'prepare_candidate').parameters.properties), ['candidate']);
+      assert.doesNotMatch(JSON.stringify([request.instructions, request.tools, context]),
+        /Daymark|TaskBefore|TaskCreated|taskView|includeProjects|excludeProjects|projectReferences|excludedProjects/);
     }
     if (clarify) return { text: '', usage, calls: [{ id: 'clarify', name: 'ask_clarification', arguments: { question } }] };
     base = context.base;

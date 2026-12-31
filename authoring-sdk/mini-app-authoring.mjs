@@ -54,6 +54,64 @@ export function authorizedSelectionHook(hook, selections, entries) {
     && entries.some(entry => Object.hasOwn(entry?.entrypoints ?? {}, hook));
 }
 
+export function displayedCandidateEdit(source, text, {
+  fields, resolveParams = () => source.params ?? undefined, checkedGap = false, retainedSettings = false,
+} = {}) {
+  const string = { type: 'string' };
+  const properties = { kind: { ...string, enum: [source.kind] }, id: { ...string, enum: [source.id] },
+    quote: string, change: string, changeDefaults: { type: 'boolean' }, ...fields };
+  const keys = Object.keys(properties);
+  const deny = () => { throw new AuthoringError('INVALID_TOOL_ARGUMENTS'); };
+  let frozen;
+  return {
+    tool(tool) {
+      return { ...tool, parameters: { ...tool.parameters,
+        properties: { ...tool.parameters.properties, change: {
+          type: 'object', properties, required: keys, additionalProperties: false,
+        } }, required: [...tool.parameters.required, 'change'] } };
+    },
+    async run({ change, ...args }, prepare) {
+      if (!change || Object.keys(change).length !== keys.length || !keys.every(key => Object.hasOwn(change, key))
+          || change.kind !== source.kind || change.id !== source.id
+          || typeof change.quote !== 'string' || !change.quote.trim() || !text.includes(change.quote)
+          || typeof change.change !== 'string' || !change.change.trim() || !change.change.isWellFormed()
+          || Buffer.byteLength(change.change) > 1024 || typeof change.changeDefaults !== 'boolean') deny();
+      const params = resolveParams(change);
+      const programs = args.candidate?.programs;
+      if (!Array.isArray(programs)) deny();
+      const settings = programs.map(program => program?.params ?? null);
+      const claim = { change, params, settings };
+      if (frozen && !isDeepStrictEqual(frozen, claim)) deny();
+      if (source.params && !change.changeDefaults) {
+        const defaults = source.programs.map(program => JSON.parse(program.source).params ?? null);
+        let proposed;
+        try { proposed = settings.map(value => value === null ? null : { type: value.type, defaults: JSON.parse(value.defaults) }); }
+        catch { deny(); }
+        if (!isDeepStrictEqual(defaults, proposed)) deny();
+      }
+      frozen ??= structuredClone(claim);
+      let result;
+      try { result = await prepare(args, params, change); }
+      catch (error) {
+        // An exact edit cannot offer a partially checked replacement.
+        if (error instanceof AuthoringError && error.fallback) error.fallback = false;
+        throw error;
+      }
+      const next = result.event?.terminal?.proposal?.source;
+      if (next) {
+        if (next.review.gaps.length || (!(retainedSettings && params === undefined) && !isDeepStrictEqual(next.params, params))
+            || !source.cases.every(({ id, initial, actions }) => next.cases.some(item =>
+              item.id === id && isDeepStrictEqual([item.initial, item.actions], [initial, actions])))) deny();
+        const same = isDeepStrictEqual([next.programs, next.view ?? null, next.params ?? null],
+          [source.programs, source.view, source.params]);
+        if (same && !(source.kind === 'proposal' && checkedGap && isDeepStrictEqual(next.agreement, source.agreement)
+            && next.cases.length > source.cases.length && isDeepStrictEqual(next.cases.slice(0, source.cases.length), source.cases))) deny();
+      }
+      return result;
+    },
+  };
+}
+
 function repairIdentity(candidate, { index, path, field: bindingField }) {
   const copy = structuredClone(candidate);
   const program = copy.programs[index];

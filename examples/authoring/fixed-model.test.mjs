@@ -283,13 +283,15 @@ test('inspection and pending offers reject preparation before tool dispatch and 
   using db = new DatabaseSync(':memory:');
   const store = sqliteStore(db);
   const dispatches = [];
-  let calls = 0, malicious = false;
+  let calls = 0, malicious = false, noChange = false;
+  const replacementMessage = 'Pick a room where guests are welcome.';
+  const wordingEdit = `Change the refusal message to “${replacementMessage}”`;
   const studio = createAuthoring({ host, store: { ...store, append(next, authorize) {
     if (next.phase?.phase === 'DISPATCH') dispatches.push(next.phase.kind);
     return store.append(next, authorize);
   } }, provider: { async complete(input) {
     calls++;
-    const { currentContext, transcript } = JSON.parse(input.input);
+    const { currentContext, transcript, currentUserMessage } = JSON.parse(input.input);
     if (malicious) {
       assert.deepEqual(input.tools.map(tool => tool.name), ['ask_clarification']);
       return savedReply.complete(input);
@@ -298,8 +300,18 @@ test('inspection and pending offers reject preparation before tool dispatch and 
       assert.ok(transcript.messages.some(({ text }) => text.includes('No draft was saved.')));
       return { text: 'Nothing was saved.', calls: [], usage: { inputTokens: 0, outputTokens: 0 } };
     }
-    if (currentContext.editSource) assert.equal(currentContext.editSource.kind, 'proposal');
-    return savedReply.complete(input);
+    const reply = await savedReply.complete(input);
+    if (currentContext.editSource) {
+      const { kind, id } = currentContext.editSource;
+      assert.equal(kind, 'proposal');
+      const args = reply.calls[0].arguments;
+      args.change = { kind, id, quote: currentUserMessage, change: 'Change only the refusal message.', changeDefaults: false };
+      if (!noChange) {
+        args.candidate.programs[0].return[1].value.cel = `refused ? '${replacementMessage}' : ''`;
+        args.candidate.cases[0].actions[0].facts.message = replacementMessage;
+      }
+    }
+    return reply;
   } } });
   const send = (operationId, version, options) => ({ action: 'send', operationId, version, text: request, ...options });
   const initial = send('create', 0, { explainOnly: false });
@@ -330,9 +342,16 @@ test('inspection and pending offers reject preparation before tool dispatch and 
   const answered = await studio.command(session, send('ask', afterFailures.version, { explainOnly: true }));
   assert.deepEqual(answered.proposal, offered.proposal);
   assert.equal(answered.messages.filter(({ text }) => text.includes('No draft was saved.')).length, 2);
-  const edit = send('edit', answered.version, { edit: { kind: 'proposal', id: offered.proposal.id } });
+  const replace = { text: wordingEdit, edit: { kind: 'proposal', id: offered.proposal.id } };
+  noChange = true;
+  await assert.rejects(studio.command(session, send('same-offer', answered.version, replace)), { code: 'SHARED_OFFER_INVALID' });
+  const unchanged = await studio.read(session);
+  assert.deepEqual(unchanged.proposal, offered.proposal);
+  noChange = false;
+  const edit = send('edit', unchanged.version, replace);
   const replacement = await studio.command(session, edit);
   assert.notEqual(replacement.proposal.id, offered.proposal.id);
+  assert.equal(replacement.proposal.source.cases[0].expected[0].facts.message, replacementMessage);
   await assert.rejects(studio.command(session, { ...edit, edit: { kind: 'proposal', id: replacement.proposal.id } }), { code: 'STALE_CONTEXT' });
 });
 

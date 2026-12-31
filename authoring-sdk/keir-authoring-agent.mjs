@@ -311,13 +311,16 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
       return fresh;
     };
     let message = await normalMessage();
-     let turnInstructions = instructions;
+      let turnInstructions = `${instructions}\n\nDescribe what happens in everyday terms and explain any limits without tool labels. Treat fixed host behavior as a fact, not a choice. When the declarations and request settle the behavior, prepare the rule and state any material interpretation or limit in the agreement. Ask only if an unresolved business choice changes the result. Explain unsupported requirements; never silently weaken them.`;
      if (allowed.some(tool => tool.name === 'prepare_candidate')) {
        turnInstructions += '\n\nUse the host’s normal failure behavior for ordinary calls: leave the onError array empty even if errors are declared. Preserve existing failure behavior on edits unless the person asks to change it. Add a handler only when the requested behavior needs a specific rejection result and the host can demonstrate it in an example. If a required result cannot be checked, explain the limit and wait for agreement before proposing different behavior.';
-     }
-     if (mode.edit && facts?.editSource?.params) {
-       turnInstructions += '\n\nFor this edit, the selected programs\' params.defaults are their declared defaults. editSource.params contains the resolved settings used to run the selected revision and check its examples. These can differ. Copy the declared defaults from each selected program unless the person explicitly asks to change the defaults. Never copy resolved settings into program defaults to make them match. For a wording-only edit change only the requested wording and the corresponding expected results. Describe the resolved settings separately from any default.';
-     }
+      }
+      if (mode.edit && facts?.editSource) {
+        if (allowed.some(tool => tool.name === 'prepare_candidate' && tool.parameters.properties.change))
+          turnInstructions += '\n\nAnswer questions directly. Clarify an ambiguous change before preparing a replacement. Only prepare an explicit change to the displayed version: use change.kind and change.id matching editSource, an exact quote from the current request, and a separate description of the change. Keep existing example inputs and unrelated expectations. Set changeDefaults only for an explicit request to change the declared defaults. Write expectations from the request, before running the examples.';
+        if (facts.editSource.params)
+          turnInstructions += '\n\nFor this edit, the selected programs\' params.defaults are their declared defaults. editSource.params contains the resolved settings used to run the selected revision and check its examples. These can differ. Copy the declared defaults from each selected program unless the person explicitly asks to change the defaults. Never copy resolved settings into program defaults to make them match. For a wording-only edit change only the requested wording and the corresponding expected results. Describe the resolved settings separately from any default.';
+      }
     const callsBeforeSend = state.counts.calls;
     for (;;) {
       await checkNow();

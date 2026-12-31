@@ -5,7 +5,7 @@ import { createCompiler } from './compiler.mjs';
 import { checkEditOffer, clarificationTool, createAuthoringState, describedCatalog, normalizeSendOptions, offerContext, runAuthoringTurn } from './keir-authoring-agent.mjs';
 import { AuthoringError } from './authoring-provider.mjs';
 import { authoringTranscript, withCorrectionExplanation } from './authoring-transcript.mjs';
-import { miniAppAuthoringHandler, readAuthoringCatalog, resolvePublishedDefinition } from './mini-app-authoring.mjs';
+import { displayedCandidateEdit, miniAppAuthoringHandler, readAuthoringCatalog, resolvePublishedDefinition } from './mini-app-authoring.mjs';
 import { validateScopedOperations } from './mini-app-preparation.mjs';
 import { CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN, isCollectionPreparationPin, isSharedPreparationPin, declaresEvaluation, declaresReviewText, declaresSettings, isCurrentPreparation,
   isSettingsPreparationPin, loadPreparationPacket, readPackagedPreparationPacket, supportsEvaluation, supportsReviewText, supportsSettings } from './preparation-packet.mjs';
@@ -215,6 +215,9 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       requireState(snapshot === fingerprint() && baseline === decisionBaseline(state)
         && (!candidate || candidate.base === base && candidate.snapshot === published.snapshot));
     };
+    const displayedEdit = editSource && displayedCandidateEdit(editSource, input.text, {
+      checkedGap: editRevision.source.review.gaps?.some(gap => gap.checked),
+    });
     const handler = miniAppAuthoringHandler(guide, {
       compiler, check, hostId: host.id, target: scope.target, base, snapshot: () => snapshot, isolation: caseIsolation,
       isolationDigest: identity(isolation), described: () => described, resolveDefinition,
@@ -246,6 +249,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
     const liveSource = live && live.sourceDigest !== state.draft?.sourceDigest ? live.source.review.rules : undefined;
     const optional = { unsavedProposal: editSource?.kind === 'proposal' ? undefined : unsavedProposal, liveRules: liveSource };
     const full = offerContext(facts, optional);
+    const candidateTool = described.entries.length && guide.prepareCandidateTool(caseIsolation, described.entries, { snapshot: published.snapshot, base });
     let omitOptional = false;
     const result = await runAuthoringTurn({
       provider, state: turn, signal, instructions: guide.instructions, discoverBeforeReply: true,
@@ -260,9 +264,10 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
           return omitOptional = true;
         },
       },
-      tools: [clarificationTool, ...(described.entries.length
-        ? [guide.prepareCandidateTool(caseIsolation, described.entries, { snapshot: published.snapshot, base })] : [])],
-      hostTools: { prepare_candidate: handler }, maxProviderCalls: 2, requireDiagnosedRepair: true,
+      tools: [clarificationTool, ...(candidateTool ? [displayedEdit ? displayedEdit.tool(candidateTool) : candidateTool] : [])],
+      hostTools: { prepare_candidate: displayedEdit ? { ...handler, run: (host, args, controls) =>
+        displayedEdit.run(args, candidate => handler.run(host, candidate, controls)) } : handler },
+      maxProviderCalls: 2, requireDiagnosedRepair: true,
       context: { ...ids, current: async () => await current() && snapshot === fingerprint(),
         async checkpoint({ checkpoint: { preparationRejection: _rejection, branchHintIncluded: _hint, ...checkpoint } }) {
           check();
