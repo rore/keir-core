@@ -20,7 +20,10 @@ It's part of the authoring SDK. You can use it without the rest of the SDK.
 ```js
 import { loadPreparationPacket, readPackagedPreparationPacket } from '@keir/authoring/preparation-packet';
 
-const packet = await loadPreparationPacket(await readPackagedPreparationPacket(options), options);
+const options = { shared: true };   // see the table below
+const files = await readPackagedPreparationPacket(options);
+const packet = files && await loadPreparationPacket(files, options);
+if (!packet) throw new Error('The assistant instructions are missing or changed');
 ```
 
 Choose `options` for your [model](../specs/compiler-artifact.md#source-and-artifact-identity):
@@ -33,14 +36,14 @@ Choose `options` for your [model](../specs/compiler-artifact.md#source-and-artif
 
 These options aren't released yet. With SDK 0.1.2, call both functions without options.
 
-The result is `null` if a file is missing or changed. Otherwise `packet.instructions` is the text for the assistant, and the functions below are on `packet`. Save `packet.manifestDigest` with each proposal, so you know which instructions and checks it was made with.
+`packet.instructions` is the text for the assistant, and the functions below are on `packet`. Save `packet.manifestDigest` with each proposal, so you know which instructions and checks it was made with.
 
 ### Build the proposal tool
 
-1. Check your [semantics document](../specs/host-semantics.md) with `readHostSemantics`. Use the entries it returns, so the assistant can name only what you published and described.
+1. Check your [semantics document](../specs/host-semantics.md) with `readHostSemantics`. It returns the filtered `entries` and `semantics` to use from here on, so the assistant can name only what you published and described.
 2. Build the tool with `prepareCandidateTool(isolation, entries, { snapshot, base })`. With `snapshot` and `base`, the assistant doesn't have to copy those values.
-3. Give the assistant the instructions, the entries and the filtered document as `semantics`.
-4. Read its call with `readCandidate(args, isolation)`.
+3. Give the assistant the instructions, the entries and the filtered semantics.
+4. Read its call with `readCandidate(args, isolation, entries)`.
 
 `isolation` describes how your application runs a proposal's examples:
 

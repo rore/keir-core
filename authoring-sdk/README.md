@@ -94,7 +94,7 @@ Asking a question about a proposal doesn't remove it. You can still confirm it, 
 | --- | --- |
 | `explainOnly: true` | The assistant only answers. It can't make a proposal |
 | `edit: { kind: 'proposal', id }` | Revises the pending proposal, `state.proposal.id`. Without it, the assistant can discuss that proposal but not replace it |
-| `edit: { kind: 'draft', revisionId }` or `kind: 'live'` | Starts from that saved version. If a proposal is pending, also pass its ID as `replaceOfferId` |
+| `edit: { kind: 'draft', id }` | Starts from the saved draft, `state.draft.revisionId`. Use `kind: 'live'` with `state.selection.revisionId` for the version in use. If a proposal is pending, also pass its ID as `replaceOfferId` |
 | `edit: { …, wording: { hook, returnField, expectedField } }` | Changes only one fixed text that an extension returns, and the same text in its examples. The SDK rejects any other change |
 
 Without `wording`, an edit can change anything. Its examples check the new behavior, and the review shows which expected results changed. Passing examples don't prove that nothing else changed.
@@ -284,9 +284,11 @@ const view = await evaluateReviewCollection({
 ```
 
 - **You decide what's possible** in `declarations`: the fields people can group and sort by, and the largest group. `collection` is the choice that was reviewed.
-- **`evaluate`** returns `{ state: 'HIDDEN' }`, or `{ state: 'SHOWN', sectionId, reason, group, keys }`. Return `FAILED` if the extension didn't complete.
+- **`authorize`** checks that the person may still see these records, and **`assertCurrent`** that the records and the extension haven't changed. Return `false` or throw to stop.
+- **`deadline`** is `{ clock: { nowMs }, expiresAtMs }`. Records that it doesn't reach count as `unprocessed`.
+- **`evaluate`** returns `{ state: 'HIDDEN' }`, or `{ state: 'SHOWN', sectionId, reason, group, keys }`. Return `{ state: 'FAILED' }` if the extension didn't complete.
 - **Check `definitive` before you show a count.** It's `false` if a record failed, the snapshot was incomplete or time ran out.
-- **To sort by a value that the extension works out**, name the sort key and the returned Integer field in `declarations.outputFields`. This needs a [`keir-dcm/6`](https://github.com/rore/keir-core/blob/main/docs/specs/compiler-artifact.md#source-and-artifact-identity) model.
+- **To sort by a value that the extension works out**, name the sort key and the returned Integer field in `declarations.outputFields`. Then `evaluate` also returns the extension's checked result as `output`, and leaves that key out of `keys`. Otherwise the record counts as failed. [Rank by a match](https://github.com/rore/keir-core/blob/main/docs/specs/review-text.md#rank-by-a-match) has the exact rules. This needs a [`keir-dcm/6`](https://github.com/rore/keir-core/blob/main/docs/specs/compiler-artifact.md#source-and-artifact-identity) model.
 - **To let the assistant propose grouped views**, add `collection: { entrypoint, fields, operation, visibleField, reasonField }` to `isolation()`. `fields` holds the same declarations. Its examples then also check the groups and what's below the limit.
 
 `compareReviewCollections(live, draft)` from `@keir/authoring/review-comparison` says which records a new version would add, remove or move. Give it two results from the same snapshot.
@@ -300,9 +302,18 @@ The [planned tasks test](https://github.com/rore/keir-core/blob/main/examples/au
 | | What it does |
 | --- | --- |
 | `previewEffects` from `@keir/authoring/effect-preview` | Simulates the extension on each record and reports what would change. It never writes |
-| `runReviewedEffects` from `@keir/authoring/reviewed-effects` | Works through the confirmed changes one at a time. It never tries the same change twice |
+| `runReviewedEffects` from `@keir/authoring/reviewed-effects` | Works through the confirmed changes one at a time, and never retries one |
 
-**Preview.** Pass a snapshot, limits and a `simulate(record)` function that runs the extension on a copy. It returns the values `before` and `after` and one of these states:
+**Preview.** Pass these, with the same `authorize`, `assertCurrent` and `deadline` as for a [saved view](#show-a-saved-view):
+
+| Input | Content |
+| --- | --- |
+| `snapshot` | `{ records, total, complete, sampled }`. `total` is how many records the full set has. Set `sampled` to `true` if you left some out on purpose |
+| `kind` | `'MANUAL'` for records that exist. `'HYPOTHETICAL_IMPORT'` for made-up ones, which can never be confirmed |
+| `maxRecords` | At most 1,000 |
+| `simulate(record)` | Runs the extension on a copy. Returns a `state`, and the values `before` and `after` |
+
+Each record ends in one of these states:
 
 | State | Meaning |
 | --- | --- |
@@ -311,16 +322,17 @@ The [planned tasks test](https://github.com/rore/keir-core/blob/main/examples/au
 | `EXCLUDED` | The extension doesn't apply to it |
 | `INVALID` | Your application would reject the change |
 | `FAILED` | The simulation didn't complete |
+| `UNPROCESSED` | Time ran out or the person cancelled first. The SDK sets this one |
 
-Offer to apply the changes only if `confirmable` is `true`. It's `false` for a sample, an incomplete preview or one with a problem.
+Offer to apply the changes only if `confirmable` is `true`. It's `false` for a sample, made-up records, an incomplete preview, one with a problem, or one with nothing to change.
 
-**Run.** Save the confirmed plan first: the exact extension, the records with their versions, and the changes. Then supply three functions:
+**Run.** Save the confirmed plan first: the exact extension, the records with their versions, and the changes. Pass `maxTargets` (at most 1,000), a `deadline`, an `authorize` function that is checked before each change, and three more functions:
 
 1. `claim()` picks the next change and saves its operation key before anything is written. Return `null` when none are left.
 2. `dispatch(intent)` makes the change. In one transaction, check the claim, the permissions and the record's version, then save the change and its receipt.
 3. `settle(intent, outcome)` records the result. Return `'SETTLED'` only when it's certain. Any other answer stops the run with the status `UNRESOLVED`.
 
-If the run stops, look for the saved receipt before you continue. The SDK doesn't store the plan or grant permission to write. If your application can't make these guarantees, offer only the preview.
+**Your application prevents duplicates, not the SDK.** The SDK never retries a change within a run. After a restart, only your saved claims and receipts show what was already tried. If the run stops, look for the saved receipt before you continue. The SDK doesn't store the plan or grant permission to write. If your application can't make these guarantees, offer only the preview.
 
 The [reading list test](https://github.com/rore/keir-core/blob/main/examples/authoring/paper-review.test.mjs) is a complete example, including a lost reply.
 
