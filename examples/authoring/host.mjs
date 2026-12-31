@@ -13,8 +13,8 @@ const dcmBytes = Buffer.from(json(model));
 const modelRef = { digest: digest(dcmBytes), domainId: model.domain.id, domainVersion: model.domain.version };
 
 // Runs the rule for one booking. Checks and real use differ only in `mode` and `getRoom`.
-async function runRule({ manifestBytes, artifacts }, { mode, getRoom, booking, user, signal }) {
-  const { boundModel, diagnostic } = bindModel(dcmBytes, {
+async function runRule({ manifestBytes, artifacts }, { mode, getRoom, booking, user, signal, modelBytes = dcmBytes }) {
+  const { boundModel, diagnostic } = bindModel(modelBytes, {
     'rooms.get': { version: '1', mode, keyType: model.hostKey.type, invoke: ({ roomId }, { actorId }) => {
       const room = getRoom(roomId, actorId);
       return room ? { kind: 'SUCCESS', value: room } : { kind: 'BUSINESS_REJECTION', code: 'ROOM_NOT_FOUND' };
@@ -35,9 +35,9 @@ async function runRule({ manifestBytes, artifacts }, { mode, getRoom, booking, u
 }
 
 // Real use: call this before you save. `selected` comes from `studio.selected()`.
-export async function mayBook(selected, booking, { user, getRoom }) {
+export async function mayBook(selected, booking, { user, getRoom, modelBytes }) {
   if (selected === null) return { allowed: true, message: '' }; // No rule is turned on.
-  return runRule(selected, { mode: 'real', getRoom, booking, user });
+  return runRule(selected, { mode: 'real', getRoom, booking, user, modelBytes });
 }
 
 const record = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
@@ -61,12 +61,12 @@ export const host = {
   }),
 
   // Runs one example on made-up data and reports what happened. It never sees the expected result.
-  async observeCase({ actor, initial, actions, caseDigest, manifestBytes, artifacts, signal }) {
+  async observeCase({ actor, initial, actions, caseDigest, manifestBytes, artifacts, signal }, modelBytes) {
     const rows = [], invocations = [];
     let bundleDigest;
     for (const { id, args } of actions) {
       const result = await runRule({ manifestBytes, artifacts }, { mode: 'simulation', getRoom: () => initial,
-        booking: { roomId: 'example-room', guests: args.guests }, user: actor, signal });
+        booking: { roomId: 'example-room', guests: args.guests }, user: actor, signal, modelBytes });
       bundleDigest = result.bundleDigest;
       rows.push({ step: id, state: 'KNOWN', facts: { saved: result.allowed, message: result.message } });
       invocations.push({ step: id, entrypoint: HOOK });

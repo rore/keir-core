@@ -21,7 +21,7 @@ export function fixedHost(host) {
   }
   if (host.discover !== undefined || host.resolveDefinition !== undefined
       || !Array.isArray(host.models) || host.models.length > 64) throw invalid('/host/models');
-  const hooks = new Map(), domains = new Set();
+  const hooks = new Map(), domains = new Set(), definitions = new Map();
   const entries = Array.from(host.models, (bytes, index) => {
     const path = `/host/models/${index}`;
     let parsed;
@@ -34,10 +34,13 @@ export function fixedHost(host) {
     domains.add(domainKey);
     const modelRef = { digest: definitionId, domainId: domain.id, domainVersion: domain.version };
     const compiler = compilerForModel(model);
+    const definitionsByHook = new Map();
     for (const hook of Object.keys(entrypoints)) {
-      if (hooks.has(hook)) throw invalid(path);
-      hooks.set(hook, { definitionId, dcmBytes, pins: { hook, compiler, modelRef } });
+      if (hooks.has(hook) && hooks.get(hook) !== domain.id) throw invalid(path);
+      hooks.set(hook, domain.id);
+      definitionsByHook.set(hook, { definitionId, dcmBytes, pins: { hook, compiler, modelRef } });
     }
+    definitions.set(definitionId, definitionsByHook);
     return { model: modelRef, format, domain, types, entrypoints, capabilities,
        ...(declaresSettings(model) && { params }) };
   });
@@ -58,8 +61,8 @@ export function fixedHost(host) {
   return {
     id: host.id, discover, semantics: () => semantics, isolation: () => isolation,
     resolveDefinition({ model, entrypoint }) {
-      const definition = hooks.get(entrypoint);
-      if (definition && definition.pins.modelRef.digest === model)
+      const definition = definitions.get(model)?.get(entrypoint);
+      if (definition)
         return { ...definition, dcmBytes: Buffer.from(definition.dcmBytes), pins: structuredClone(definition.pins) };
     },
     observeCase: host.observeCase.bind(host),

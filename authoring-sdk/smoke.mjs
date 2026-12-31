@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createAuthoring, sqliteStore } from '@keir/authoring';
-import { bindModel, invokeProgram } from '@keir/runtime-node';
+import { bindModel, invokeProgram, prepareProgram } from '@keir/runtime-node';
 import { prepareMiniApp } from '@keir/runtime-node/mini-app';
 import { createCompiler } from '@keir/authoring/compiler';
 import { digest, json, readFixedModel } from '@keir/authoring/identity';
@@ -46,6 +46,22 @@ const stock = await preparePublishedMiniApp({
 assert.deepEqual(stock.artifacts[entrypoint], artifact);
 assert.equal(Object.hasOwn(stock, 'preparation'), false);
 assert.equal(stock.cases.length, 1);
+const keyType = 'example.StockRequestKey';
+const { boundModel, diagnostic } = bindModel(stockModel, {
+  'stock.get': { version: '1', mode: 'real', keyType,
+    invoke: () => ({ kind: 'SUCCESS', value: { available: '12' } }) },
+  'stock.request': { version: '1', mode: 'real', keyType, invoke: () => assert.fail('Well-stocked items need no order') },
+});
+assert.equal(diagnostic, null);
+const nativeStock = prepareProgram(stock.artifacts[entrypoint], boundModel);
+assert.equal(nativeStock.diagnostic, null);
+const stocked = await invokeProgram(nativeStock.prepared, { itemId: 'sample' }, {
+  bindings: { actorId: 'stock-keeper' }, requestKey: 'stock-check', event: { id: 'stock-check', source: 'sample' },
+  deadline: { clock: { nowMs: () => 0 }, expiresAtMs: 1000 },
+});
+assert.equal(stocked.classification, 'COMPLETED');
+assert.deepEqual(stocked.result, { status: 'NO_OP', ordered: '0' });
+assert.deepEqual(stocked.effects, []);
 const packet = await readPackagedPreparationPacket();
 assert.ok(await loadPreparationPacket(packet));
 

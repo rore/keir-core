@@ -4,7 +4,10 @@ import test from 'node:test';
 import { createAuthoring, sqliteStore } from '@keir/authoring';
 import { createCompiler } from '@keir/authoring/compiler';
 import { digest, json } from '@keir/authoring/identity';
-import { readAuthoringCatalog, resolvePublishedDefinition } from '@keir/authoring/mini-app-authoring';
+import { clarificationTool, createAuthoringState, runAuthoringTurn } from '@keir/authoring/keir-authoring-agent';
+import { miniAppAuthoringHandler, readAuthoringCatalog, resolvePublishedDefinition } from '@keir/authoring/mini-app-authoring';
+import { loadPreparationPacket, readPackagedPreparationPacket } from '@keir/authoring/preparation-packet';
+import { observe, readBundle, verifyProposal } from '@keir/authoring/verification';
 import { host, mayBook } from './host.mjs';
 import { savedReply } from './saved-reply.mjs';
 
@@ -106,29 +109,33 @@ test('synchronous component guards check access before host calls and before dis
   assert.equal(calls, 4);
   await new Promise(resolve => setImmediate(resolve));
 });
-const bookInGuestFreeRoom = (selection, guests) => mayBook(selection, { roomId: 'room', guests },
-  { user: 'admin', getRoom: () => ({ allowsGuests: false, seats: '8' }) });
+const bookInGuestFreeRoom = (selection, guests, modelBytes) => mayBook(selection, { roomId: 'room', guests },
+  { user: 'admin', getRoom: () => ({ allowsGuests: false, seats: '8' }), modelBytes });
 
 async function checkOneGuest(selection) {
   const { allowed, message } = await bookInGuestFreeRoom(selection, '1');
   assert.deepEqual({ allowed, message }, { allowed: false, message: refusalMessage });
 }
 
-async function book(options, reopenHost = options) {
+async function book(options, reopenHost = options, { modelBytes, message = refusalMessage, reply = savedReply, extendedHost } = {}) {
   using db = new DatabaseSync(':memory:');
   const store = sqliteStore(db);
   const offered = [];
   const config = { host: options, store, provider: { async complete(input) {
     const { entries, status } = JSON.parse(input.input).currentContext;
     offered.push({ entries, status, tools: input.tools.map(tool => tool.name) });
-    return savedReply.complete(input);
+    return reply.complete(input);
   } } };
   const studio = createAuthoring(config);
+  const extended = extendedHost && createAuthoring({ ...config, host: extendedHost });
   let state = await studio.read(session);
   for (const action of ['send', 'confirm', 'approve', 'activate']) {
     state = await studio.command(session, { action, operationId: action, version: state.version,
       ...(action === 'send' && { text: request }) });
-    if (action === 'send') assert.ok(state.proposal);
+    if (action === 'send') {
+      assert.ok(state.proposal);
+      if (extended) assert.equal((await extended.read(session)).proposal, undefined);
+    }
   }
   const selected = await studio.selected();
   assert.ok(selected);
@@ -136,12 +143,18 @@ async function book(options, reopenHost = options) {
   assert.equal((await reopened.read(session)).selection.status, 'LIVE');
   assert.deepEqual(await reopened.selected(), selected);
   const { manifestBytes, artifacts, bundleDigest } = selected;
-  const nearMiss = await bookInGuestFreeRoom(selected, '0');
-  const refusal = await bookInGuestFreeRoom(selected, '2');
+  const nearMiss = await bookInGuestFreeRoom(selected, '0', modelBytes);
+  const refusal = await bookInGuestFreeRoom(selected, '2', modelBytes);
   assert.equal(nearMiss.allowed, true);
   assert.equal(refusal.allowed, false);
-  assert.equal(refusal.message, refusalMessage);
-  await checkOneGuest(selected);
+  assert.equal(refusal.message, message);
+  if (!modelBytes) await checkOneGuest(selected);
+  if (extended) {
+    const before = store.read();
+    assert.equal((await extended.read(session)).selection.status, 'BLOCKED');
+    await assert.rejects(extended.selected(), { code: 'STALE_CONTEXT' });
+    assert.deepEqual(store.read(), before);
+  }
   const { passed, eligible, cases } = state.active.evidence;
   assert.equal(passed, true);
   assert.equal(eligible, true);
@@ -170,6 +183,114 @@ test('fixed and dynamic bookings agree, and the one-guest holdout catches thresh
   });
 });
 
+test('fixed and component catalogs resolve distinct versions of the same hook exactly', async () => {
+  const hook = 'BeforeBooking';
+  const original = host.resolveDefinition();
+  const first = JSON.parse(original.dcmBytes);
+  const second = { ...first, domain: { ...first.domain, version: '2' } };
+  const definitions = [first, second].map(model => {
+    const dcmBytes = Buffer.from(json(model));
+    const modelRef = { ...original.pins.modelRef, digest: digest(dcmBytes), domainVersion: model.domain.version };
+    return { ...original, dcmBytes, pins: { ...original.pins, modelRef, modelDigest: modelRef.digest } };
+  });
+  const entries = definitions.map(({ dcmBytes, pins }) => {
+    const { format, domain, types, entrypoints, capabilities } = JSON.parse(dcmBytes);
+    return { model: pins.modelRef, format, domain, types, entrypoints, capabilities };
+  });
+  const models = definitions.map(({ dcmBytes }) => dcmBytes);
+  let definitionReads = 0;
+  const component = { ...host, discover: () => ({ snapshot: 'twoVersions', status: 'COMPLETE', entries }),
+    resolveDefinition({ model, entrypoint }) {
+      definitionReads++;
+      return definitions.find(({ pins }) => pins.modelRef.digest === model && pins.hook === entrypoint);
+    } };
+  const scope = { authorize() {} };
+  const [older, newer] = entries.map(({ model }) => model.digest);
+  for (const catalog of [[entries[0]], [entries[0], { ...entries[0], types: {} }], [{ ...entries[0], types: {} }, entries[0]]])
+    assert.equal(resolvePublishedDefinition(component, scope, catalog, catalog.length === 1 ? newer : older, hook), null);
+  assert.equal(resolvePublishedDefinition(component, scope, entries, newer, 'WrongHook'), null);
+  assert.equal(definitionReads, 0);
+  for (const definition of [
+    { ...definitions[1], dcmBytes: models[0] },
+    { ...definitions[1], pins: original.pins },
+    { ...definitions[1], pins: { ...definitions[1].pins, hook: 'WrongHook' } },
+  ]) assert.equal(resolvePublishedDefinition({ resolveDefinition: () => definition }, scope, entries, newer, hook), null);
+
+  const fixed = setup();
+  const semantics = { ...fixed.semantics, domains: entries.map(({ domain }) => domain) };
+  const isolation = fixed.isolation;
+  const packet = await loadPreparationPacket(await readPackagedPreparationPacket({ shared: true }), { shared: true });
+  const described = packet.readHostSemantics(semantics, entries);
+  assert.equal(described.problem, undefined);
+  const compiler = createCompiler();
+  const { snapshot } = component.discover();
+  const base = digest('booking versions');
+  const resolveDefinition = (model, entrypoint) =>
+    resolvePublishedDefinition(component, scope, entries, model, entrypoint);
+  function componentSend(provider, observeCase) {
+    const ids = { ownerId: 'admin', conversationId: 'booking', sessionId: 'booking', runId: 'booking' };
+    const handler = miniAppAuthoringHandler(packet, { compiler, resolveDefinition, base, hostId: host.id,
+      target: host.id, isolation, isolationDigest: digest(json(isolation)),
+      snapshot: () => snapshot, described: () => described, check() {}, validatePlan() {},
+      examine: (prepared, altered, { signal }) => verifyProposal(packet, prepared, altered, {
+        compiler, resolveDefinition, hostId: host.id, isolation, check() {}, signal,
+        run: ({ scenario, ...source }) => observe(readBundle(source, resolveDefinition), scenario,
+          { host: { observeCase }, isolation, actor: ids.ownerId, target: host.id, signal }),
+      }),
+    });
+    return runAuthoringTurn({ provider, state: createAuthoringState(ids),
+      context: { ...ids, current: () => true, checkpoint() {} },
+      input: { id: 'send', text: request, expectedVersion: 0 },
+      host: { readDraft: () => ({ revisionId: null, draftVersion: 0, suiteDigest: null }),
+        discover: () => ({ ...described, base, snapshot }) },
+      instructions: packet.instructions, discoverBeforeReply: true,
+      tools: [clarificationTool, packet.prepareCandidateTool(isolation, entries, { base, snapshot })],
+      hostTools: { prepare_candidate: handler }, maxProviderCalls: 1,
+    });
+  }
+  for (const [index, entry] of entries.entries()) {
+    const resolved = resolvePublishedDefinition(component, scope, entries, entry.model.digest, hook);
+    assert.deepEqual(resolved, definitions[index]);
+    const modelBytes = models[index];
+    const message = index === 0 ? refusalMessage : 'Choose a room with guest access.';
+    const observeCase = input => host.observeCase(input, modelBytes);
+    const combined = { ...fixed, models, semantics, observeCase };
+    const reply = { async complete(input) {
+      const body = JSON.parse(input.input);
+      assert.deepEqual(body.currentContext.entries.map(({ model }) => model.digest).sort(), [older, newer].sort());
+      body.currentContext.entries = body.currentContext.entries.filter(({ model }) => model.digest === entry.model.digest);
+      const response = await savedReply.complete({ ...input, input: json(body) });
+      const { candidate } = response.calls[0].arguments;
+      candidate.programs[0].return.find(({ name }) => name === 'message').value.cel = `refused ? '${message}' : ''`;
+      candidate.cases[0].actions[0].facts.message = message;
+      return response;
+    } };
+    const options = { modelBytes, message, reply };
+    const staticResult = await book(combined, { ...combined, models: [...models].reverse() }, options);
+    const result = await componentSend(reply, observeCase);
+    assert.equal(result.code, undefined);
+    assert.equal(digest(result.proposal.artifacts[hook]), digest(staticResult.artifacts[hook]));
+    assert.deepEqual(staticResult.programs.map(({ model, entrypoint }) => ({ model, entrypoint })),
+      [{ model: entry.model.digest, entrypoint: hook }]);
+    const artifact = JSON.parse(staticResult.artifacts[hook]);
+    assert.equal(artifact.compiler, resolved.pins.compiler);
+    assert.equal(artifact.modelRef.digest, entry.model.digest);
+  }
+  const readsBeforeDuplicate = definitionReads;
+  const duplicateProgram = await componentSend({ async complete(input) {
+    const response = await savedReply.complete(input);
+    const { programs } = response.calls[0].arguments.candidate;
+    const other = entries.find(({ model }) => model.digest !== programs[0].model);
+    programs.push({ ...programs[0], model: other.model.digest, domain: other.domain });
+    return response;
+  } }, () => assert.fail('A duplicate hook must be rejected before running examples'));
+  assert.equal(duplicateProgram.code, 'SHARED_OFFER_INVALID');
+  assert.deepEqual(duplicateProgram.diagnostics, [{ code: 'INVALID_CANDIDATE', path: '/candidate/programs' }]);
+  assert.equal(duplicateProgram.proposal, undefined);
+  assert.equal(definitionReads, readsBeforeDuplicate);
+  await book(fixed, fixed, { extendedHost: { ...fixed, models, semantics } });
+});
+
 test('bad setup stays outside the provider and dispatch checkpoint', async () => {
   using db = new DatabaseSync(':memory:');
   const store = sqliteStore(db);
@@ -188,6 +309,11 @@ test('bad setup stays outside the provider and dispatch checkpoint', async () =>
   };
   await verify(host => { host.models = [Buffer.from('{"format":"keir-dcm/4","format":"keir-dcm/4"}')]; }, '/host/models/0');
   await verify(host => { host.models.push(host.models[0]); }, '/host/models/1');
+  await verify(host => {
+    const second = JSON.parse(host.models[0]);
+    second.types.Room.fields.hasWindow = 'Boolean';
+    host.models.push(Buffer.from(json(second)));
+  }, '/host/models/1');
   await verify(fixed => { fixed.discover = host.discover; }, '/host/models');
   await verify(fixed => { Object.assign(fixed, { discover: host.discover, resolveDefinition: host.resolveDefinition }); }, '/host/models');
   await verify(host => {

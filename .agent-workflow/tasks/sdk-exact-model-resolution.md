@@ -22,13 +22,23 @@ Part of [Phase 2](../../roadmap/features/authoring-sdk-host-boundary.md), based 
 - Both exact versions resolve → installed two-version regression through both SDK paths.
 - Wrong, withdrawn or ambiguous identities are refused → installed negative cases, including two programs targeting one hook.
 - Single-version behavior and pins remain valid → installed fixed and dynamic Booking controls and packet-free native admission smoke.
-**Plan review:** Pending independent architecture review.
+**Plan review:** Agent technical review: architecture GO on `c1de635`. Permit shared hooks only across distinct versions of the same domain. Reject ambiguous catalog matches before resolution. Keep exact selection and whole-catalog invalidation.
 **Approvals:** Not required at this risk level.
-**State:** Blocked
+**State:** Ready for review
 <!-- agent-workflow:end -->
 
-Implementation awaits independent review of the exact catalog and compatibility contract.
+## Plan review
+
+Architecture approved retaining rejection of cross-domain hook collisions and duplicate domain versions. Reordering the same fixed models preserves identity. Adding or withdrawing a version changes the catalog snapshot and blocks stale selection and offers without modifying history. Native compile, admit and invoke remain separate from Studio selection and do not require an authoring packet.
 
 ## Baseline evidence
 
 On installed `0.1.3-bounded-wording.1`, two catalog entries with the same Booking model digest and hook but different declared result types returned no definition in one order and the definition in the reverse order. Both orders called the adapter. The regression should refuse both before reading any definition bytes.
+
+## Implementation and evidence
+
+The fixed host looks up definitions by canonical digest and hook and keeps a separate hook-to-domain check. The component resolver requires exactly one authorized match before invoking the definition adapter. Canonical catalog sorting, snapshot identity, and trust checks remain in place.
+
+An offline install of the SDK candidate (`sha256:0d3d7fb49bd10d7452765c4ee85b6c039a000bb8f9e46b4ac5b056ad82fcc1d2`) passed all nine `fixed-model.test.mjs` cases in 17.7 seconds. The two-version test prepares each version through both the fixed API and the component turn, compares exact compiled bytes and checks the native result. It refuses withdrawn and wrong-hook choices and ambiguous pairs before adapter reads, rejects wrong bytes and pins, and refuses two versions of one hook in a single offer before observing examples. Reversing fixed model order preserves the selected revision. Extending the catalog hides the old pending offer, blocks the old selection, and leaves saved state intact. The existing Booking threshold holdout and cross-family and duplicate-domain-version checks passed.
+
+The installed stock smoke compiled, admitted, and ran a native artifact before loading the authoring packet. It asserted `NO_OP`, zero ordered units, and no effects. The SDK candidate retains all 62 bundled assets byte-for-byte.

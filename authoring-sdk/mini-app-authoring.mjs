@@ -31,8 +31,9 @@ export function readAuthoringCatalog(publisher, scope) {
 
 export function resolvePublishedDefinition(adapter, scope, entries, model, entrypoint) {
   authorizeScope(scope);
-  const entry = entries.find(entry => entry.model?.digest === model && Object.hasOwn(entry.entrypoints ?? {}, entrypoint));
-  if (!entry) return null;
+  const matchesByIdentity = entries.filter(entry => entry.model?.digest === model && Object.hasOwn(entry.entrypoints ?? {}, entrypoint));
+  if (matchesByIdentity.length !== 1) return null;
+  const [entry] = matchesByIdentity;
   const definition = adapter.resolveDefinition({ ...scope, model, entrypoint });
   if (!(definition?.dcmBytes instanceof Uint8Array) || digest(definition.dcmBytes) !== model || definition.pins?.modelRef?.digest !== model
       || definition.pins?.hook !== entrypoint) return null;
