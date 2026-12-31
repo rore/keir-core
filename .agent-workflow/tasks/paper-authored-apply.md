@@ -45,4 +45,6 @@ The disposable probe now also exercises native apply on the same pre-cutover ins
 
 Both requests also rejected three changes before confirmation and again before Resume: the other valid authored manifest and artifact substituted under the original revision and evidence IDs, changed valid settings on the original executable, and a newer explicitly compatible semantics document under which the SDK still reads the same Live selection. All three attempts left zero claims, dispatches and receipts before the valid run.
 
+The restart control now runs in a fresh Node process with a provider that throws if called. The new process gets the SQLite path, reconstructs the host, and reads the confirmed plan, claims, receipts and approved selection from storage. It verifies dispatch is off during lookup and issues an explicit Resume afterward. Both runs asserted different process IDs and finished with two exact dispatches and two receipts total. The lost-acknowledgment run reconciled `reviewed-yellow`; the cancellation run had no open claim to reconcile.
+
 This is an isolated pre-cutover run, not the final fixture or merge evidence. Core main still points to `11a68a1`; the SDK and paper cutover is not integrated. Reuse the probe on the exact installed cutover packages, then verify the reproducible example through result review.
