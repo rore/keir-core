@@ -131,6 +131,8 @@ An edit without `wording` is a free-form proposal. Its examples check the propos
 
 For a linked outcome, the isolated observer returns invocation records in execution order, including the order of hooks within one native action. When an action can invoke both ends, the same action must witness both ends. The SDK does not use a hook from a different invocation of that action to complete the pair.
 
+When `miniAppAuthoringHandler` refuses a specific declared link, its immediate caller can read the non-enumerable `error.linkClaims`. It identifies the zero-based dependency and link positions (`outcome` and `index`) and the scoped `failed` and `siblings` references. These are proposal claims, not proof. Unknown declarations and aggregate witness failures have no such detail. The turn does not send or persist it.
+
 For a configured evaluation, edition 9 skips an altered copy only when it replaces a direct, typed membership test with its proven value for the actual empty settings list. It still checks the original evaluation and other altered copies using the selected settings. Each invocation must report the `configDigest` it executed. Edition 8 stays readable under its original pin.
 
 For top-level `const` or `enum`, at least one allowed value must pass the full schema as an object. An observation must also contain at least one fact. Preflight does not determine whether arbitrary schema combinations admit a usable value. The SDK still validates each example against the full schema.

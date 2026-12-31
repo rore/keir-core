@@ -109,7 +109,8 @@ function candidate(base, snapshot, { broken, sibling, independent } = {}) {
 const packet = await loadPreparationPacket(await readPackagedPreparationPacket({ shared: true }), { shared: true });
 assert.ok(packet);
 const compiler = createCompiler();
-async function exercise(path, { relationships = load('semantics').relationships, first, retry, independent, correction, correctionText, clarify, nested, renewal } = {}) {
+async function exercise(path, { relationships = load('semantics').relationships, first, retry, independent, correction, correctionText,
+  clarify, nested, renewal, inspectLinkRefusal, omitWitness } = {}) {
   const semantics = { ...load('semantics'), relationships: nested ? [{
     kind: 'causality', from: 'parcel.flag', during: arrive, to: dispatch,
     fact: 'Flagging also checks whether dispatch must wait.', condition: 'A parcel is flagged.',
@@ -124,6 +125,7 @@ async function exercise(path, { relationships = load('semantics').relationships,
   const calls = [], hints = [];
   const host = { async observeCase(input) {
     const result = await observeCase(input, nested);
+    if (omitWitness) result.invocations = result.invocations.filter(({ entrypoint }) => entrypoint !== dispatch);
     const first = input.actions[0].id;
     if ((correction === 'unavailable' && first === 'AddedReceive') || first === 'UnavailableReceive')
       result.rows = result.rows.map(({ step }) => ({ step, state: 'UNKNOWN' }));
@@ -136,7 +138,10 @@ async function exercise(path, { relationships = load('semantics').relationships,
   const reply = { async complete(request) {
     const next = calls.length === 0 ? first : retry;
     calls.push(request.tools.map(tool => tool.name));
-    if (request.toolResult) hints.push(JSON.parse(request.toolResult.output).next);
+     if (request.toolResult) {
+       if (inspectLinkRefusal) assert.doesNotMatch(request.toolResult.output, /"linkClaims"|"fromHook"|"toHook"/);
+       hints.push(JSON.parse(request.toolResult.output).next);
+     }
     const repairing = calls.length > 1;
     const usage = { inputTokens: 0, outputTokens: 0 };
     if (repairing && (correction === 'text' || correctionText !== undefined)) {
@@ -163,9 +168,14 @@ async function exercise(path, { relationships = load('semantics').relationships,
     snapshot = context.snapshot;
     const proposed = candidate(base, snapshot, { ...next, independent: next?.independent ?? independent });
     const link = proposed.agreement.dependencies[0].links[0];
+    if (inspectLinkRefusal) {
+      proposed.agreement.outcomes.push('The parcel restriction also governs the second check.');
+      proposed.agreement.dependencies.push({ ...structuredClone(proposed.agreement.dependencies[0]), outcome: 2 });
+    }
     if (nested) link.to.step = null;
     if (next?.link === 'wrong-index') link.relationship = 7;
     if (next?.link === 'wrong-step') link.to.step = 'notTheRead';
+    if (next?.link === 'other-step') link.to.step = 'notAReadEither';
     if (next?.link === 'reversed') [link.from, link.to] = [link.to, link.from];
     if (correction) {
       proposed.programs[0].steps[0].let.cel += ' && size(input.labels) < 9';
@@ -240,14 +250,19 @@ async function exercise(path, { relationships = load('semantics').relationships,
       return Response.json({ status: 'completed', output, usage: { input_tokens: 10, output_tokens: 20 } });
     },
   }) : reply;
-  const result = await runAuthoringTurn({ provider, host: { readDraft: () => ({ revisionId: null, draftVersion: 0, suiteDigest: null }),
+   const tool = inspectLinkRefusal ? { ...handler, async run(...args) {
+     try { return await handler.run(...args); }
+     catch (error) { inspectLinkRefusal(error); throw error; }
+   } } : handler;
+   const result = await runAuthoringTurn({ provider, host: { readDraft: () => ({ revisionId: null, draftVersion: 0, suiteDigest: null }),
      discover: () => ({ ...described, base, snapshot }) }, state: createAuthoringState(ids),
     context: { ...ids, current: () => true, checkpoint(state) {
       if (renewal) renewal.checkpoints.push(structuredClone(state));
+      if (inspectLinkRefusal) assert.doesNotMatch(JSON.stringify(state), /"linkClaims"|"fromHook"|"toHook"/);
     } }, input: { id: 'input', text, expectedVersion: 0 },
     instructions: packet.instructions + (renewal ? ' '.repeat(renewal.padding ?? 55_000) : ''),
     tools: [clarificationTool, packet.prepareCandidateTool(scopedIsolation, entries, { base, snapshot })],
-  hostTools: { prepare_candidate: handler }, discoverBeforeReply: true, maxProviderCalls: 2, requireDiagnosedRepair: true });
+   hostTools: { prepare_candidate: tool }, discoverBeforeReply: true, maxProviderCalls: 2, requireDiagnosedRepair: true });
   if (clarify) {
     assert.equal(result.status, 'AWAITING_USER');
     assert.ok(!result.proposal);
@@ -377,6 +392,36 @@ test('both SDK entry paths allow one correction of an exact declared dependency 
     assert.equal(unrelated.failure, 'LINK_UNAVAILABLE', JSON.stringify(unrelated));
     assert.equal(unrelated.calls.length, 1);
   }
+});
+
+test('scoped link claims stay on the immediate refusal and never guess an unknown or aggregate failure', async () => {
+  const claims = [];
+  const inspectLinkRefusal = error => {
+    assert.equal(Object.keys(error).includes('linkClaims'), false);
+    assert.doesNotMatch(JSON.stringify([error.diagnostics, error.preparationRejection]), /"fromHook"|"toHook"/);
+    claims.push(error.linkClaims);
+  };
+  const ref = { relationship: 0, from: 'parcel.flag', to: 'parcel.status.restricted', fromHook: arrive, toHook: dispatch };
+  const expected = { outcome: 0, index: 0, failed: ref, siblings: [ref] };
+  const corrected = await exercise('component', { first: { link: 'wrong-step' }, inspectLinkRefusal });
+  assert.ok(corrected.proposal);
+  assert.equal(corrected.calls.length, 2);
+  assert.deepEqual(claims.splice(0), [expected]);
+  const exhausted = await exercise('component', {
+    first: { link: 'wrong-step' }, retry: { link: 'other-step' }, inspectLinkRefusal,
+  });
+  assert.equal(exhausted.failure, 'LINK_UNAVAILABLE');
+  assert.equal(exhausted.proposal, undefined);
+  assert.equal(exhausted.calls.length, 2);
+  assert.deepEqual(claims.splice(0), [expected, expected]);
+  const unknown = await exercise('component', { first: { link: 'wrong-index' }, inspectLinkRefusal });
+  assert.ok(unknown.proposal);
+  assert.deepEqual(claims.splice(0), [undefined]);
+  const aggregate = await exercise('component', { omitWitness: true, inspectLinkRefusal });
+  assert.equal(aggregate.failure, 'LINK_UNAVAILABLE');
+  assert.deepEqual(aggregate.diagnostics, [{ code: 'LINK_UNAVAILABLE', path: '/agreement/dependencies' }]);
+  assert.equal(aggregate.proposal, undefined);
+  assert.deepEqual(claims, [undefined]);
 });
 
 test('nested links require the declared write occurrence and cannot use ordinary invocations', () => {

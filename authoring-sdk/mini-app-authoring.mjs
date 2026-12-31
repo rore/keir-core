@@ -128,10 +128,24 @@ function repairIdentity(candidate, { index, path, field: bindingField }) {
   return { identity: digest(json(copy)), value };
 }
 
-function linkRepair(candidate, path, semantics) {
-  const indices = /^\/agreement\/dependencies\/(\d+)\/links\/(\d+)$/.exec(path);
-  if (!indices) return;
-  const [, outcome, index] = indices;
+function linkClaims(candidate, outcome, index, semantics) {
+  const dependencies = candidate.agreement.dependencies;
+  const reference = link => {
+    const declaration = semantics?.relationships?.[link.relationship];
+    if (declaration) return { relationship: link.relationship, from: declaration.from, to: declaration.to,
+      fromHook: link.from.hook, toHook: link.to.hook };
+  };
+  const failed = reference(dependencies[outcome].links[index]);
+  if (!failed) return;
+  const siblings = dependencies.flatMap(({ links }, row) => links.flatMap((link, position) => {
+    if (row === outcome && position === index) return [];
+    const claim = reference(link);
+    return claim ? [claim] : [];
+  }));
+  return { outcome, index, failed, siblings };
+}
+
+function linkRepair(candidate, outcome, index, semantics) {
   const link = candidate.agreement.dependencies[outcome].links[index];
   const fits = (end, reference, event) => {
     if (event && event !== end.hook) return false;
@@ -231,10 +245,15 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
         const labels = names?.(), review = packet.reviewPrograms(programs, entries, semantics, labels, candidate.view);
          if (review.problem) throw Object.assign(new PreparationError('REVIEW_UNAVAILABLE', review.problem.path), { expected: review.problem.expected });
         const links = packet.reviewDependencies?.(candidate, entries, semantics, isolation);
-        if (links?.problem) {
-          const cause = new PreparationError('LINK_UNAVAILABLE', links.problem);
-          if (!retry) cause.link = linkRepair(candidate, links.problem, semantics);
-          throw cause;
+         if (links?.problem) {
+           const cause = new PreparationError('LINK_UNAVAILABLE', links.problem);
+           const position = /^\/agreement\/dependencies\/(\d+)\/links\/(\d+)$/.exec(links.problem);
+           if (position) {
+             const outcome = Number(position[1]), index = Number(position[2]);
+             cause.linkClaims = linkClaims(candidate, outcome, index, semantics);
+             if (!retry) cause.link = linkRepair(candidate, outcome, index, semantics);
+           }
+           throw cause;
         }
         // Added examples cannot hide what the earlier ones already showed, so only the open parts of the same programs run again.
          // Copy IDs use the same order with either set of labels. Reuse only for the same resolved settings.
@@ -331,9 +350,10 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
             : `The compiler rejected ${path}: ${cause.code}. ${compilerDiagnosticMessage(cause.code)}`} Correct only that place and keep ${
             path.includes('/cases/') ? 'every expected result' : 'the agreed behavior'}. Send everything else unchanged.`;
         }
-        // A contradiction invalidates this turn's provisional result, even if the earlier examples passed.
-        const error = refuse(cause, path, hint, cause.code === 'EXAMPLES_FAILED' || cause.priorContradiction ? false : undefined, facts);
-        if (wording && hint) error.wordingRepair = true;
+         // A contradiction invalidates this turn's provisional result, even if the earlier examples passed.
+         const error = refuse(cause, path, hint, cause.code === 'EXAMPLES_FAILED' || cause.priorContradiction ? false : undefined, facts);
+         if (cause.linkClaims) Object.defineProperty(error, 'linkClaims', { value: cause.linkClaims });
+         if (wording && hint) error.wordingRepair = true;
         throw error;
       }
     },

@@ -22,13 +22,19 @@ Part of [Phase 2](../../roadmap/features/authoring-sdk-host-boundary.md). Bases:
 - Name-independent diagnosis → red/green installed renamed-parcel replay; exact failed relationship index/hook pairs, unrelated and unknown declarations, and one allowed repair versus an invalid retry.
 - Daymark retains its behavior → existing linked Team correction/save case and a focused no-save failure case for the existing message; verify no extra dispatch, writes, or replacement.
 - Install and compatibility → archive/lock integrity and retained historical assets, plus affected package and compiler checks.
-**Plan review:** Pending independent architecture review.
+**Plan review:** Agent technical review: independent architecture GO on `4ca15ed`. Use the parsed candidate at an indexed dependency failure; keep the transient result separate from provider diagnostics and checkpoint facts. Preserve first-attempt repair choices and correlate on either attempt.
 **Approvals:** Not required at this risk level.
-**State:** Blocked
+**State:** Ready for review
 <!-- agent-workflow:end -->
 
-Implementation awaits independent review of the diagnostic boundary.
+## Plan review
+
+The immediate host sees only the failed position and the scoped relationship references claimed by this proposal. Unknown indices and aggregate runtime witness failures have no attribution. Daymark retains its host-specific explanation and per-Send match for a subsequently refused correction. Verify matching and near-miss failures and reuse the existing successful correction case.
 
 ## Baseline evidence
 
 On the installed resolver candidate (`sha256:0d3d7fb49bd10d7452765c4ee85b6c039a000bb8f9e46b4ac5b056ad82fcc1d2`), the renamed `example.parcels` host rejected the wrong read occurrence as `LINK_UNAVAILABLE` at `/agreement/dependencies/0/links/0`. One corrected reply produced the proposal (two provider calls total). The immediate host adapter received the path and repair hint but no scoped relationship facts. This isolates the missing output without changing the existing correction contract.
+
+## Core implementation
+
+The handler attaches non-enumerable `linkClaims` only for a specific failed declared relationship. It describes the failed and sibling claims by scoped relationship reference and hook pair. The renamed-host regression fails on the old package because those claims are missing. The candidate passed the existing paired correction test and the new host-only attribution test, including a failed retry, an unknown index, and missing runtime evidence. The transient facts are separate from persisted rejection and provider diagnostics.
