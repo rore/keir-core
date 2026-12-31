@@ -20,9 +20,15 @@
 - Installed authoring and isolation → checked evidence for positive, negative and already-tagged examples. A rejected or incomplete preview and no confirmation produce zero native writes.
 - Exact execution → reject substituted artifact, changed settings, changed authority and duplicate confirmation. A changed target stays stale and a newly matching target stays untouched. Assert exact edits and receipts against independent expected data.
 - Recovery and portability → interrupt after a real fixture commit with its acknowledgement lost. Close and reopen SQLite, reconcile the original key with zero dispatches, explicitly Resume, and check one receipt per intended change. Submit a second request with different independently specified examples on the same frozen host contract.
-**Plan review:** Independent architecture review pending.
-**Approvals:** Explicit human plan approval and separate human result review required.
+**Plan review:** Agent technical review: independent GO on `816d08d4e25c2e8054c286b15b43245176cccd26`, using existing installed exports and a fixed disposable host. See the exact checks below.
+**Approvals:** Awaiting explicit human plan approval. Independent exact-result review and separate human result review remain required.
 **State:** Blocked
 <!-- agent-workflow:end -->
 
-This is the [authored-action increment](../../docs/internal/authoring-sdk-host-boundary.md#4-connect-authored-manual-actions-to-apply-once). It does not change the [accepted M6 baseline](recoverable-apply-once.md) or adopt packages in Daymark. Implementation waits for the paper settings merge and the plan reviews above.
+This is the [authored-action increment](../../docs/internal/authoring-sdk-host-boundary.md#4-connect-authored-manual-actions-to-apply-once). It does not change the [accepted M6 baseline](recoverable-apply-once.md) or adopt packages in Daymark. Paper settings merged in Core `026f296`. Implementation is blocked on human plan approval.
+
+## Independent plan review
+
+- Use `selected()` for the approved revision and evidence. Prepare the exact manifest, artifact map and parameters with the same authorized model for simulation and dispatch. Pin the selected revision, evidence, model, consumer, configuration, exact semantics and scope. Reject coherent artifact substitution and compatible-but-changed semantics before confirmation or dispatch.
+- Capture the actual simulated operation and arguments. Check their normalized delta against native behavior, and recheck actual scoped target IDs, version, color and authority inside the native transaction. Use yellow and non-yellow requests with the same tag and unchanged host and binding; keep the precompiled six-change regression. Stop if either condition would require widening the native grant.
+- Bind one-use confirmation to the saved plan and actor before claiming its reviewed changes. Test cancellation and lost acknowledgment separately. Reopen from durable plan and claim data, reconcile the original key with dispatch disabled, and explicitly Resume only unclaimed targets. Missing or conflicting receipt evidence stays unresolved. Keep the existing one-run-per-store key scope by using separate disposable stores for the two requests.
