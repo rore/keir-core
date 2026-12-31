@@ -33,6 +33,20 @@ const messagesFor = (messages, { actor, sessionId }) => messages.flatMap(({ role
   !owner || owner.actor === actor && owner.sessionId === sessionId ? [{ role, text }] : []);
 const summary = revision => ({ revisionId: revision.revisionId, source: revision.source,
   bundleDigest: revision.bundleDigest, evidence: revision.evidence, approved: !!revision.approval });
+const comparisonSource = ({ review, params, view }) => ({ rules: review.rules,
+  ...(params !== undefined && { params }), ...(view && { view: {
+    sections: view.sections, ...(view.collection && { collection: view.collection }),
+  } }) });
+function proposalComparison({ baseline }, { live, draft }) {
+  if (!baseline || typeof baseline.id !== 'string') return;
+  const { kind, id } = baseline;
+  if (kind === 'proposal') {
+    if (Array.isArray(baseline.source?.rules)) return { kind, id, source: baseline.source };
+    return;
+  }
+  const revision = kind === 'live' ? live : kind === 'draft' ? draft : undefined;
+  if (revision?.revisionId === id) return { kind, id, source: comparisonSource(revision.source) };
+}
 const approvalDigest = revision => identity({ evidence: revision.evidence, source: revision.source,
   snapshot: revision.snapshot, execution: revision.execution });
 const observedLinks = (source, cases, isolation) => (source.review.dependencies ?? []).every(({ links }) =>
@@ -127,8 +141,10 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
     try {
       if (draft) { admitted(draft); draftCurrent = true; }
     } catch { /* Keep the draft readable without new decision authority. */ }
+    const comparison = proposal && proposalComparison(proposal, { live: selected.revision, draft: draftCurrent ? draft : undefined });
     await authorizeSession(session);
-    return { version, messages: messagesFor(messages, session), proposal: proposal && { id: proposal.base, source: proposal.source },
+    return { version, messages: messagesFor(messages, session), proposal: proposal && { id: proposal.base, source: proposal.source,
+      ...(comparison && { comparison }) },
       draft: draft && { ...summary(draft), current: draftCurrent },
       active: selected.revision ? summary(selected.revision) : null,
       selection: { status: selected.status, ...(selected.reason && { reason: selected.reason }),
@@ -272,8 +288,16 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
     }
     check();
      state.messages.push({ role: 'assistant', text: withCorrectionExplanation(result.message, result.correctionExplanation), owner });
-    if (result.proposal) state.proposal = { ...result.proposal, sourceDigest: identity(result.proposal.source),
-      authority: { actor, sessionId, baseline: decisionBaseline(state) } };
+    if (result.proposal) {
+      const baseline = editSource ? { kind: editSource.kind, id: editSource.id }
+        : prior ? { kind: 'draft', id: state.draft.revisionId } : undefined;
+      if (baseline?.kind === 'proposal') {
+        const previous = comparisonSource(editRevision.source);
+        if (Buffer.byteLength(json(previous)) <= 98304) baseline.source = structuredClone(previous);
+      }
+      state.proposal = { ...result.proposal, sourceDigest: identity(result.proposal.source),
+        authority: { actor, sessionId, baseline: decisionBaseline(state) }, ...(baseline && { baseline }) };
+    }
     await write('COMPLETE', check);
   }
 
@@ -364,7 +388,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
           if (action === 'confirm') {
             const proposal = pendingOffer(state, session);
             requireState(proposal);
-            const { authority: _authority, ...revision } = proposal;
+            const { authority: _authority, baseline: _baseline, ...revision } = proposal;
             next = revision;
           } else {
             requireState(!state.proposal);

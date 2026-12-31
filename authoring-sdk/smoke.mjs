@@ -230,6 +230,7 @@ async function lifecycle(storage, db) {
   catalogVersion = 'initial';
   await act('send', 'Refuse ordinary requests instead');
   assert.ok(state.proposal);
+  assert.equal(state.proposal.comparison, undefined, 'The first proposal has no edit baseline.');
   assert.deepEqual(checkpoints.find(item => item?.usage).usage, { inputTokens: 2, outputTokens: 1 });
   await act('send', 'Explain the offer');
   assert.ok(state.proposal, 'An explanation must leave the pending offer available.');
@@ -248,6 +249,8 @@ async function lifecycle(storage, db) {
   assert.deepEqual(state.proposal, firstOffer, 'A failed replacement preserves the earlier valid offer.');
   assert.match(state.messages.at(-1).text, /No draft was saved/);
   await act('send', 'Refuse restricted requests', { edit: { kind: 'proposal', id: firstOffer.id } });
+  assert.deepEqual(state.proposal.comparison, { kind: 'proposal', id: firstOffer.id,
+    source: { rules: firstOffer.source.review.rules } });
   catalogVersion = 'stale-offer';
   await assert.rejects(act('confirm'), /STALE_CONTEXT/);
   catalogVersion = 'initial';
@@ -260,6 +263,7 @@ async function lifecycle(storage, db) {
   state = await authoring.command(session, confirm);
   assert.deepEqual(state.replay, { status: 'SAVED_UNCHECKED', revisionId: state.draft.revisionId });
   assert.equal(state.draft.evidence, undefined);
+  assert.equal(Object.hasOwn((await backend.read()).draft, 'baseline'), false);
   await act('check');
   const { revisionId, evidence, bundleDigest } = state.draft;
   assert.equal(evidence.passed, true);
@@ -361,6 +365,8 @@ async function lifecycle(storage, db) {
   assert.equal(calls, callsAfterDispatch);
   await act('send', 'Refuse ordinary requests instead');
   assert.ok(state.proposal);
+  assert.deepEqual(state.proposal.comparison, { kind: 'draft', id: state.draft.revisionId,
+    source: { rules: state.draft.source.review.rules } });
   assert.deepEqual(state.proposal.source.agreement.outcomes, ['Refuse ordinary requests.']);
   // A proposal that nobody confirmed yet is not offered after they change.
   const offered = await backend.read(), outdated = structuredClone(offered);
@@ -377,7 +383,45 @@ async function lifecycle(storage, db) {
   await assert.rejects(act('approve'), /STALE_CONTEXT/);
   assert.deepEqual(await reopened.selected(), selected);
   await act('check');
+  const draftRule = state.draft, liveRule = state.active;
+  assert.notEqual(draftRule.revisionId, liveRule.revisionId);
+  assert.notDeepEqual(draftRule.source.review.rules, liveRule.source.review.rules);
+  const editLive = command('send', 'Refuse ordinary requests instead', { edit: { kind: 'live', id: liveRule.revisionId } });
+  state = await authoring.command(session, editLive);
+  assert.deepEqual(state.proposal.comparison, { kind: 'live', id: liveRule.revisionId,
+    source: { rules: liveRule.source.review.rules } });
+  const proposal = state.proposal;
+  await act('send', 'Refuse restricted requests', { edit: { kind: 'proposal', id: proposal.id } });
+  assert.deepEqual(state.proposal.comparison, { kind: 'proposal', id: proposal.id, source: { rules: proposal.source.review.rules } });
+  const replacement = state.proposal;
+  await act('send', 'Refuse ordinary requests instead', { edit: { kind: 'proposal', id: replacement.id } });
+  assert.deepEqual(state.proposal.comparison, { kind: 'proposal', id: replacement.id,
+    source: { rules: replacement.source.review.rules } });
+  assert.deepEqual((await reopened.read(session)).proposal, state.proposal);
+  assert.deepEqual((await reopened.command(session, editLive)).proposal, state.proposal);
+  assert.equal((await reopened.read({ ...session, actor: 'other' })).proposal, undefined);
+  assert.equal((await reopened.read({ ...session, sessionId: 'other' })).proposal, undefined);
+  catalogVersion = 'stale-comparison';
+  assert.equal((await reopened.read(session)).proposal, undefined);
+  catalogVersion = 'initial';
+  const currentOffer = await backend.read(), legacyOffer = structuredClone(currentOffer);
+  delete legacyOffer.proposal.baseline;
+  replaceLatest(legacyOffer);
+  assert.equal((await reopened.read(session)).proposal.id, state.proposal.id);
+  assert.equal((await reopened.read(session)).proposal.comparison, undefined);
+  legacyOffer.proposal.baseline = { kind: 'unknown', id: 'old' };
+  replaceLatest(legacyOffer);
+  assert.equal((await reopened.read(session)).proposal.comparison, undefined);
+  const staleDecision = structuredClone(currentOffer);
+  staleDecision.draft.revisionId = 'changed-draft';
+  replaceLatest(staleDecision);
+  assert.equal((await reopened.read(session)).proposal, undefined);
+  replaceLatest(currentOffer);
+  await act('send', 'Refuse restricted requests', { edit: { kind: 'draft', id: draftRule.revisionId, replaceOfferId: state.proposal.id } });
+  assert.deepEqual(state.proposal.comparison, { kind: 'draft', id: draftRule.revisionId,
+    source: { rules: draftRule.source.review.rules } });
   await act('approve');
+  assert.equal(state.proposal, undefined);
   assert.deepEqual(await reopened.selected(), selected);
   await act('activate');
   assert.notEqual((await reopened.selected()).revisionId, selected.revisionId);

@@ -2,10 +2,10 @@ import { useState, type ReactNode } from "react";
 import StudioComposer from "./StudioComposer";
 import { DecisionButton, RuleChangeList, RuleSummary, RuleVersionSwitch, type RulePane } from "./rules";
 import { ruleChanges, type RuleFacts } from "./rule-changes";
-import type { EvaluationView, StudioAction, StudioSendOptions, StudioSource, StudioState } from "./state";
+import type { EvaluationView, StudioAction, StudioComparison, StudioSendOptions, StudioSource, StudioState } from "./state";
 
 export { StudioComposer };
-export type { StudioAction, StudioSendOptions, StudioSource, StudioState } from "./state";
+export type { StudioAction, StudioComparison, StudioSendOptions, StudioSource, StudioState } from "./state";
 
 function Exact({ value }: { value: unknown }) {
   return <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(value, null, 2)}</pre>;
@@ -56,13 +56,60 @@ function Examples({ cases, evidence, view }: {
   </section>;
 }
 
-function Source({ source, previous, previousId, evidence, inUse = false }: { source: StudioSource; previous?: StudioSource; previousId?: string; evidence?: NonNullable<StudioState["draft"]>["evidence"]; inUse?: boolean }) {
-  const before = previous?.review.rules, after = source.review.rules;
+const baselineLabel = { live: "Live", draft: "Draft", proposal: "Previous proposal" } as const;
+const setting = (value: unknown) => value === undefined ? undefined : JSON.stringify(value, (_key, item) =>
+  record(item) ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item);
+const grouping = (view: StudioComparison["source"]["view"]) => view?.collection &&
+  (view.collection.groupBy === null ? "Fixed sections" : `Field ${setting(view.collection.groupBy)}`);
+const ordering = (view: StudioComparison["source"]["view"]) => view?.collection &&
+  (view.collection.order.map(({ field, direction, missing }) =>
+    `${setting(field)} (${direction === "asc" ? "ascending" : "descending"}, missing ${missing})`).join("\n") || "None");
+const limit = (view: StudioComparison["source"]["view"]) =>
+  view?.collection ? String(view.collection.limit ?? "Unlimited") : undefined;
+const sections = (view: StudioComparison["source"]["view"]) => view &&
+  (view.sections.map(({ id, label }) => `${setting(label)} (${setting(id)})`).join("\n") || "None");
+
+function definitionChanges(previous: StudioComparison["source"], source: StudioSource) {
+  const keys = new Set([...Object.keys(previous.params ?? {}), ...Object.keys(source.params ?? {})]);
+  const settings = Array.from(keys, key => {
+    const value = (params: StudioSource["params"]) => params && Object.hasOwn(params, key) ? setting(params[key]) : undefined;
+    return { label: key, before: value(previous.params), after: value(source.params) };
+  }).filter(({ before, after }) => before !== after);
+  const presentation = [
+    { label: "Section order", value: sections, changed: setting(previous.view?.sections) !== setting(source.view?.sections) },
+    { label: "Group by", value: grouping, changed: previous.view?.collection?.groupBy !== source.view?.collection?.groupBy },
+    { label: "Sort order", value: ordering, changed: setting(previous.view?.collection?.order) !== setting(source.view?.collection?.order) },
+    { label: "Limit", value: limit, changed: previous.view?.collection?.limit !== source.view?.collection?.limit },
+  ].filter(({ changed }) => changed).map(({ label, value }) => ({ label, before: value(previous.view), after: value(source.view) }));
+  return { settings, presentation };
+}
+
+function DefinitionChanges({ changes, oldLabel, newLabel }: {
+  changes: ReturnType<typeof definitionChanges>; oldLabel: string; newLabel: string;
+}) {
+  const groups = [["Settings", changes.settings], ["Presentation", changes.presentation]] as const;
+  return <>{groups.map(([name, entries]) => entries.length ? <section key={name} aria-label={name}><h5>{name}</h5>
+    {entries.map(({ label, before, after }) => <section key={label}><h6>{label}</h6><dl>
+      <dt>{oldLabel}</dt><dd style={{ whiteSpace: "pre-wrap" }}>{before ?? "Not set"}</dd>
+      <dt>{newLabel}</dt><dd style={{ whiteSpace: "pre-wrap" }}>{after ?? "Not set"}</dd>
+    </dl></section>)}
+  </section> : null)}</>;
+}
+
+function Source({ source, comparison, evidence, draft = false }: { source: StudioSource; comparison?: StudioComparison;
+  evidence?: NonNullable<StudioState["draft"]>["evidence"]; draft?: boolean }) {
+  const before = comparison?.source.rules, after = source.review.rules;
   // Compare rule descriptions, not host-specific compiled program storage.
   const programs = (rules: RuleFacts[]) => rules.map(rule => ({ entrypoint: rule.entrypoint, source: JSON.stringify(rule) }));
-  const changes = before && ruleChanges({ rules: before, programs: programs(before) }, { rules: after, programs: programs(after) });
+  const changes = comparison && definitionChanges(comparison.source, source);
+  const afterLabel = draft ? "Draft" : "Proposed";
   return <>
-    {changes && before && <RuleChangeList changes={changes} before={before} after={after} version={previousId ?? "saved"} inUse={inUse} />}
+    {comparison && before && <RuleChangeList
+      changes={ruleChanges({ rules: before, programs: programs(before) }, { rules: after, programs: programs(after) })}
+      before={before} after={after} version={comparison.id} inUse={comparison.kind === "live"}
+      baselineLabel={baselineLabel[comparison.kind]} afterLabel={afterLabel}
+      details={changes && (changes.settings.length || changes.presentation.length)
+        ? <DefinitionChanges changes={changes} oldLabel={baselineLabel[comparison.kind]} newLabel={afterLabel} /> : undefined} />}
     <h4>What it does</h4><RuleSummary rules={after} />
     {source.review.dependencies?.map(({ outcome, mode, links }) => <section key={outcome} aria-label={`Outcome ${outcome} dependencies`}>
       {mode === "independent" ? <p>Outcome {outcome}: independent hooks</p> : <ul>{links.map(({ declaration, example }, index) =>
@@ -70,6 +117,14 @@ function Source({ source, previous, previousId, evidence, inUse = false }: { sou
     </section>)}
     {source.view && <section aria-label="Section order"><h4>Section order</h4>
       <ol>{source.view.sections.map(({ id, label }) => <li key={id}>{label} ({id})</li>)}</ol>
+    </section>}
+    {source.params && <section aria-label="Resolved settings"><h4>Resolved settings</h4><Exact value={source.params} /></section>}
+    {source.view?.collection && <section aria-label="Collection presentation"><h4>Collection presentation</h4>
+      <dl>
+        <dt>Group by</dt><dd>{grouping(source.view)}</dd>
+        <dt>Sort order</dt><dd style={{ whiteSpace: "pre-wrap" }}>{ordering(source.view)}</dd>
+        <dt>Limit</dt><dd>{limit(source.view)}</dd>
+      </dl>
     </section>}
     {!!source.review.gaps.length && <section aria-label="Not tested by the examples"><h4>Example coverage</h4><ul>
       {source.review.gaps.map((gap, index) => <li key={index}>{gap.rule}: {gap.what}{!gap.checked && " (coverage could not be determined)"}</li>)}
@@ -131,8 +186,8 @@ export function Studio({ state, pending, error, act, title = "Customization Stud
     {pane === "proposal" && proposal && <section aria-label="Current proposal"><h2>Proposed rule</h2><p>Not saved</p>
       <DecisionButton disabled={pending} onClick={() => act("confirm")}>Confirm</DecisionButton>
       {proposal.id && <DecisionButton disabled={pending} onClick={() => edit("proposal", proposal.id!)}>Edit this proposal</DecisionButton>}
-      <Source source={proposal.source} previous={draft?.source ?? active?.source} previousId={draft?.revisionId ?? active?.revisionId}
-        inUse={!!active && (!draft || sameRevision)} />
+      {active && <p>Live revision {active.revisionId} is in use.</p>}
+      <Source source={proposal.source} comparison={proposal.comparison} />
     </section>}
     {pane === "draft" && draft && <section aria-label="Saved draft"><h2>Saved draft</h2><p>Revision {draft.revisionId} · {draft.approved ? "Approved" : "Not approved"}</p>
       <DecisionButton disabled={pending || draft.current === false} onClick={() => edit("draft", draft.revisionId)}>Edit this draft</DecisionButton>
@@ -140,7 +195,9 @@ export function Studio({ state, pending, error, act, title = "Customization Stud
       <DecisionButton disabled={pending || draft.current === false} onClick={() => act("check")}>Check examples</DecisionButton>{" "}
       <DecisionButton disabled={pending || draft.current === false || !draft.evidence?.passed || draft.evidence.eligible === false || !!draft.approved} onClick={() => act("approve")}>Approve this draft</DecisionButton>{" "}
       <DecisionButton disabled={pending || draft.current === false || !draft.approved} onClick={() => act("activate")}>Activate</DecisionButton>
-      <Source source={draft.source} previous={active?.revisionId !== draft.revisionId ? active?.source : undefined} previousId={active?.revisionId} evidence={draft.evidence} inUse />
+      <Source source={draft.source} evidence={draft.evidence} draft
+        comparison={active && active.revisionId !== draft.revisionId ? { kind: "live", id: active.revisionId,
+          source: { rules: active.source.review.rules, params: active.source.params, view: active.source.view } } : undefined} />
     </section>}
     {pane === "live" && active && <section aria-label="Active rule"><h2>Active rule</h2><p>Revision {active.revisionId} · In use now</p>
       <DecisionButton disabled={pending} onClick={() => edit("live", active.revisionId)}>Edit the live version</DecisionButton>
