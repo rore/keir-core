@@ -36,7 +36,7 @@
 
 **Approvals:** Not required at this risk level.
 
-**State:** Blocked
+**State:** Ready for review
 <!-- agent-workflow:end -->
 
 The M4 contract is ready. Start implementation after M3 acceptance. Candidate tuple: `keir/5`, `keir-dcm/6`, `keir-artifact/6`, `keir-scenario/6`, producer `0.8.0`, descriptor recipe `/3`. Use the established [implementation brief](../../docs/internal/user-defined-workflows.md#4-match-text-predictably).
@@ -91,4 +91,12 @@ Claude cleared W75 offline on `bfb691c`. The captured proposals behaved as expec
 
 `93273ae` supplies agreed reasons from the exact existing reviewed examples, before running the proposed settings. The revised scripted fixture uses different match and nonmatch reasons. Chromium passed both settings edits by changing only the match answer, first verifying that the wrong expectation is refused. The grouped collection and ranked Node journeys passed. Independent captured settings replay and exact hosted clearance are still required before a fresh live Send.
 
-Claude cleared W79 offline: the captured proposal with corrected hidden rank checked, both settings edits and exact Restores passed, and the substring example needed only the changed match answer. All four grades passed with zero provider calls. [`3b5f1e6`](https://github.com/rore/keir-demo-app/commit/3b5f1e61f8bfbbef672caf7bfc7dec916ebb1ab1) restricts the lookup to own section keys. A normal browser journey with section ID `constructor` passed both settings edits, Restore, ranking and tag application. Archive manifest `48d6e7f08c233d068ce25bf188eb78a8073a843101f329ff2e69ceaad6c4445b`; [exact hosted attempt](https://github.com/rore/keir-demo-app/actions/runs/52876462925/attempts/1) is pending. The final live Send needs this hosted result and Claude's scoped recheck.
+Claude cleared W79 on exact [`3b5f1e6`](https://github.com/rore/keir-demo-app/commit/3b5f1e61f8bfbbef672caf7bfc7dec916ebb1ab1) with all four offline grades passing and zero provider calls. The uncorrected hidden-rank reply still fails. The corrected reply checked, both settings edits and exact Restores passed, and the substring example needed only the changed match answer. The lookup uses only own section keys. A separate browser journey with section ID `constructor` passed both settings edits, Restore, ranking and tag application. Archive manifest `48d6e7f08c233d068ce25bf188eb78a8073a843101f329ff2e69ceaad6c4445b`; a fresh frozen Send awaits the [exact hosted attempt](https://github.com/rore/keir-demo-app/actions/runs/52876462925/attempts/1).
+
+[Exact hosted attempt 52876462925/1](https://github.com/rore/keir-demo-app/actions/runs/52876462925/attempts/1) passed in **9m11s** including queue and setup (**21m54s** summed). Node 978 passed/12 skipped; Chromium 108 and 317 passed; all three required JVM cases passed. Claude was cleared for one fresh frozen Send on this exact archive. The live result is pending.
+
+The third live Send returned a proposal on `3b5f1e6` without correction. The Send log records `AWAITING_USER`, successful provider and tool results, and zero saved revisions. This confirms live preparation and the no-save promise. Final acceptance still needs the exact task orders, both settings edits, unchanged executable bytes, Restore with the original approval, and all four grades.
+
+**M4 accepted on `3b5f1e6`.** Claude passed behavior, promise, proof and clarity. Studio saved nothing before explicit use. Tasks matched every frozen order: original after reload, after adding `contract`, after both Restores, and after switching to substrings and reloading. Both settings edits made zero provider calls. The two Restores reused their exact revision and approval and added no evidence. Independent read-only SQLite verification confirmed byte-identical 5,948-byte artifacts and identical programs across the three versions, three distinct passing evidence records bound to their approvals, and the expected activation/rollback history. Count and editability wording remain follow-ups.
+
+The passing Send took 48.1s: one provider call, zero corrections, 12,289 input and 3,594 output tokens, **$0.073849 estimated**. M4 total, including both earlier failures: three Sends, three calls, zero corrections, 36,843 input and 10,914 output tokens, **$0.223071 estimated**. Actual billed cost is unknown.

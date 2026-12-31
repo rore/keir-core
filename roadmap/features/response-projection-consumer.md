@@ -1,7 +1,7 @@
 ---
 id: "response-projection-consumer"
 title: "Saved reviews, editable rules and controlled actions on existing records"
-status: "in-progress"
+status: "done"
 priority: "low"
 commitment: "committed"
 milestone: "Extend host behavior safely"
@@ -41,7 +41,7 @@ Continue through all six checkpoints. Each needs working software, a repeatable 
 
 **Packaged host readiness:** Install fresh Core and SDK packages and verify the same artifacts and failure behavior in Java and Node. Exercise both `createAuthoring()` and the separate components Daymark uses. Ship a host integration guide, compatibility matrix, adapter examples and reusable acceptance fixtures. Daymark runs all six checkpoints and preserves existing automation through migration and rollback. A Super Productivity-shaped fixture covers project grouping, planned-date sorting and authorized archived completions. A Zotero-shaped fixture covers settings, text, preview and interrupted tag application through the same SDK. Keep runtime independent of authoring and React.
 
-**First implementation assignment:** Review the evaluation request identity, trigger and placement, closed input/output types, failure/completeness rules and compatibility in the technical brief before changing schemas. Verify bounds and rejection of forged outputs, guarded writes and unauthorized fields. Start with the smallest saved Daymark review using the real compiler and runtime; carry it through Studio and Tasks before moving to settings. Later checkpoints settle collection limits, settings identity, portable text, snapshot isolation and manual action recovery before implementing each contract.
+**Demo accepted:** Daymark [`3b5f1e6`](https://github.com/rore/keir-demo-app/commit/3b5f1e61f8bfbbef672caf7bfc7dec916ebb1ab1) demonstrates all six checkpoints on disposable data. The independent task and paper fixtures passed against installed packages. Acceptance covers the demo; package publication and serving rollout remain separate.
 
 ## Notes
 
@@ -103,6 +103,10 @@ The Team authoring guidance correction passed independent offline review, recove
 
 **Combined successor [`bfb691c`](https://github.com/rore/keir-demo-app/commit/bfb691ca752d8d5983c9c4b93d371af8f146cde7)** keeps the rank fix and places cancellation and recovery controls before the long selection form. The three target sizes and restart readback passed locally. [Exact hosted qualification](https://github.com/rore/keir-demo-app/actions/runs/52874802247), the independent screen recheck and the final frozen M4 live result still gate combined acceptance.
 
-`bfb691c` passed hosted qualification in 7m20s inclusive (20m04s summed), and Claude cleared the hidden-rank wording and in-view Cancel offline. He cleared invalid-tag feedback, workspace scroll and rank-specific reason prefill on [`93273ae`](https://github.com/rore/keir-demo-app/commit/93273ae7796bec0664e418021150da3083730e19), with all four offline grades passing. Successor [`3b5f1e6`](https://github.com/rore/keir-demo-app/commit/3b5f1e61f8bfbbef672caf7bfc7dec916ebb1ab1) handles section names that coincide with inherited properties. The combined browser and exact recovery checks passed. [Exact hosted qualification](https://github.com/rore/keir-demo-app/actions/runs/52876462925) and a scoped recheck gate the next frozen Send.
+`bfb691c` passed hosted qualification in 7m20s inclusive (20m04s summed), and Claude cleared the hidden-rank wording and in-view Cancel offline. Successor [`3b5f1e6`](https://github.com/rore/keir-demo-app/commit/3b5f1e61f8bfbbef672caf7bfc7dec916ebb1ab1) fixed invalid-tag feedback, workspace scroll and rank-specific reason prefill. The combined browser and exact recovery checks passed. Claude cleared the exact candidate offline, including both settings edits and Restores, and gave GO on M5/M6. [Exact hosted qualification](https://github.com/rore/keir-demo-app/actions/runs/52876462925) gates the next frozen M4 Send.
+
+**`3b5f1e6` passed [exact hosted qualification](https://github.com/rore/keir-demo-app/actions/runs/52876462925/attempts/1)** in 9m11s including queue and setup (21m54s summed). Node passed 978 with 12 skips, Chromium passed 108 and 317, and all three JVM cases passed. M5/M6 passed on disposable data. Claude was cleared for one fresh frozen M4 Send; its result is the remaining combined acceptance gate.
+
+**The final M4 live Send passed all four grades.** Both settings edits, exact order after reload and both Restores passed with zero calls after authoring. Independent readback confirmed unchanged executable bytes and exact prior approvals. See the [M4 work record](../../.agent-workflow/tasks/bounded-review-text.md#frozen-m4-live-acceptance) for the usage and evidence and the [M6 work record](../../.agent-workflow/tasks/recoverable-apply-once.md) for recovery and untested paths.
 
 **Test runtime:** Core retained a matched **48.85%** reduction. Daymark retained the browser JVM fixture improvement (**13.75%** in the matched two-case check). The candidate for the whole Daymark suite was slower and had four Chromium failures; no aggregate Daymark reduction is verified.
