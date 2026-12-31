@@ -90,6 +90,30 @@ The adoption owner reported that a disposable migration preserved nine working c
 
 Independent readback on separate, byte-verified rehearsal copies confirmed that all 32 old revision, content, evidence and approval records were retained unchanged. The five deleted customizations refused on both builds. The earlier build opened the other 27 exact sources and artifacts, 24 recorded proofs and 20 approvals; all 51 cross-owner source and proof reads refused. A disposable static export rendered the 27 versions from those reads without a server, provider or dispatch. This is a local read-only access path; migrated Studio itself still refuses the older formats. The verification copies and export were removed, and both original input checksums stayed unchanged. Before any live migration, repeat on a fresh backup and retain the earlier build with the verified private history export.
 
-Daymark `8c69bb4bbaf5aae3ff1b9176e3e8991b62006fe6` adds browser fixture fixes to `f2f5af9`. [Hosted attempt 1](https://github.com/rore/keir-demo-app/actions/runs/52973100157/attempts/1) passed on that exact candidate: 916 Node tests passed and 12 skipped, both Chromium lanes passed (108 and 317), and all three mandatory JVM cases passed. Elapsed time was 7m35s including queue and setup, with 19m39s summed across jobs. The run used unpublished packages from Core `9080d3e` and cannot qualify the final released-package adoption. The released SDK must include the Studio comparison fix.
+## Daymark adoption
 
-The normal package builder verified unpublished Core `13e7412` assets including the merged Studio fix. SDK SHA-256 is `720788574eea417493d93f43a31615d977bd133551e27c33f957abf7d2aa33b3`. Compiler, Java runtime and Node runtime archives match `9080d3e`. The final package pair is still unpublished.
+Branch `work/one-keir-version` in `keir-demo-app`, tip `38e75a54f2504f874fce1f144024d40922f6fcd5`. Not merged: `main` waits for released packages.
+
+- **Packages.** Built offline from Core `9080d3e` and staged locally. `verify-core-release.py` passed on them, including clean installs and the packaged compiler, Java and Node examples.
+  - Compiler CLI 0.6.0: `11c0911ba2850de6cf9b09ac30a3b548be10797207a51e8f0eff34c18b280816`
+  - Java runtime 0.6.0: `16d397d117784a0b52e9955721891e7144b0f590f48228081081082cd07f470b`
+  - Node runtime 0.6.0: `a5fe62c08ad09629c0d3249546c4c3ebe6564c8c9f3d80e9a4be858adcba0ea1`
+  - Authoring SDK 0.2.0: `d88ea96083729b256b6dcdbd5fe26a13d2a8afda49dbe287a187b9cd5e8a8707`
+- **First hosted run** (52970141049, on `f2f5af9`). Node and JVM tests passed. In the browser 418 passed and 7 failed, all from outdated fixtures. The fix changed tests only.
+- **Hosted run on the first package pair.** [Attempt 1 on `8c69bb4`](https://github.com/rore/keir-demo-app/actions/runs/52973100157/attempts/1) passed: 916 Node checks with 12 skipped, both Chromium lanes (108 and 317), and all three mandatory JVM cases. Total elapsed time was 7m35s including queue and setup; summed job time was 19m39s.
+- **Second package pair.** The normal package builder verified the asset inventory and checksums at Core `13e7412`, including the merged Studio fix. SDK SHA-256 is `720788574eea417493d93f43a31615d977bd133551e27c33f957abf7d2aa33b3`. The compiler and both runtime archives match `9080d3e`. Daymark `38e75a5` pins the new SDK with no app or test changes. [Hosted verification](https://github.com/rore/keir-demo-app/actions/runs/52974883878) is running on that unpublished pair.
+- **No reader for retired formats.** The owner decided on 2026-12-31 that backward compatibility isn't needed now, only a one-off move of the local demo.
+
+## Local demo rehearsal
+
+Run on a copy, with the earlier build for comparison. The real demo hasn't been touched.
+
+- All 9 live customizations moved, and every saved example passes. Each converted version was checked, approved and turned on through the app's own services.
+- Both builds behaved the same in every view, Team page and task action compared. That includes completing 8 open tasks that were added under older rules.
+- Task-create keys (79), Team receipts (16), tasks, events, effect receipts and conversations read back unchanged. The store had no unfinished work, so nothing was replayed.
+- Every older version, check result and approval is still stored byte for byte.
+- **What is lost.** The new app can't open 27 of the 32 older Personal versions. The other 5 belong to deleted customizations and couldn't be opened before either. Ten of the 27 belong to six untitled drafts that are off and were not converted. The earlier build with the backup can still open them.
+
+## Before the final merge
+
+The package pair still needs a release. Then verify the exact Daymark commit with released provenance. Keep paid authoring and live demo migration separate.
