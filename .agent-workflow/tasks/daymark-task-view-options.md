@@ -58,4 +58,6 @@ Agent technical review: independent screenshot and source comparison gave GO on 
 Reviewed revision: Daymark worktree diff based on `775100b`.
 Verification adequacy: the screenshots compare the same saved view before and after; the browser checks also exercise version selection, settings, Restore and return to Tasks.
 
-The broader independent first-use walkthrough has been requested; pickup is still unconfirmed. The scoped checks used Chromium viewports rather than a physical phone or a screen reader. No provider requests or writes to the served demo were made.
+**Merged in Daymark [`e5d6f4b`](https://github.com/rore/keir-demo-app/commit/e5d6f4b52e03f5456826d9b06345e100b5e4b80e).** The independent first-use walkthrough verified the options panel, Studio return and receipt-confirmed follow-up at all three sizes. The two editing paths now have clearer labels, and ranked counts distinguish the displayed tasks from title matches. The final stale-row and Team-context navigation regression passed; the completion lifecycle passed in 13.1s at its original 30s limit. [Main CI](https://github.com/rore/keir-demo-app/actions/runs/52930175008).
+
+Nonblocking follow-ups: replace a one-choice version picker with plain status, let Escape dismiss options without losing settings edits, keep the header actions together below long phone titles, and clear the transient Restore confirmation when switching to Draft. The walkthrough used synthetic data and Chromium viewports. A physical phone and screen reader were not tested.

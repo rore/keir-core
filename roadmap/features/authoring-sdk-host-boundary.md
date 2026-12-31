@@ -30,4 +30,4 @@ The phased acceptance checks pass and merge. The paper host demonstrates a group
 
 ## Notes
 
-The SDK correctness and comparison slices can develop in parallel. Daymark adopts them after its separate [first-use correction](response-projection-consumer.md#first-use-follow-up). Later phases depend on the corrected boundary and reuse the existing independent fixtures and package checks.
+The [SDK safety slice](../../.agent-workflow/tasks/sdk-host-boundary-safety.md) merged in Core `9125fbe`. The separate [Daymark first-use correction](response-projection-consumer.md#first-use-follow-up) is integrated, so Daymark can adopt the comparison changes as soon as the SDK comparison slice is verified. Later phases depend on those combined changes and reuse the independent fixtures and package checks.

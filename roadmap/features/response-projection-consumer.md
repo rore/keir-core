@@ -113,4 +113,4 @@ The Team authoring guidance correction passed independent offline review, recove
 
 ## First-use follow-up
 
-The reported task-to-Studio routing, detached view options and stale results after detail completion have fixes verified in isolation. A separate walkthrough starts from normal Tasks with existing saved views and asks the reviewer to complete everyday goals without a prescribed click sequence. Resolve reproduced blockers and confusing choices, then verify keyboard and pointer use at desktop, phone and short-landscape sizes before merging. This proceeds independently of the [SDK boundary work](authoring-sdk-host-boundary.md).
+Daymark [`e5d6f4b`](https://github.com/rore/keir-demo-app/commit/e5d6f4b52e03f5456826d9b06345e100b5e4b80e) merged the first-use fixes for detached view options, stale results after task completion, Studio routing and follow-up visibility and focus. The designer verified the corrected journey at desktop, phone and short-landscape sizes. The [review record](../../.agent-workflow/tasks/daymark-task-view-options.md) retains the nonblocking findings. The [SDK boundary work](authoring-sdk-host-boundary.md) continues separately.
