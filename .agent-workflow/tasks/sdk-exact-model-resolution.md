@@ -28,3 +28,7 @@ Part of [Phase 2](../../roadmap/features/authoring-sdk-host-boundary.md), based 
 <!-- agent-workflow:end -->
 
 Implementation awaits independent review of the exact catalog and compatibility contract.
+
+## Baseline evidence
+
+On installed `0.1.3-bounded-wording.1`, two catalog entries with the same Booking model digest and hook but different declared result types returned no definition in one order and the definition in the reverse order. Both orders called the adapter. The regression should refuse both before reading any definition bytes.
