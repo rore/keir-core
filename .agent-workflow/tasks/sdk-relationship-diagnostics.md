@@ -53,6 +53,10 @@ The installed `8302ef9b` archive passed the extended linked Team control in 89.6
 
 Daymark `49c23d830c16185d958d6fb298713aa6502d5648` (tree `02463b9a5f115dc2c4fe3641ae3d1a49a438b552`) pins the corrected archive from Core `361b4fe`. A fresh offline install passed nine distribution and two compiler-provenance checks. Independent readback verified the archive SHA-256 and lock SHA-512, all 88 installed files, 62 unchanged bundled assets, and unchanged historical vendor archives.
 
-## Core result review
+## Result review
 
-Independent Core GO on `361b4feb9930fce17d007a8db91a9e9773d5a3d6` (tree `d4b72cb47f7682e62a80f14f303e9a9ec3717a3f`). The reviewer verified the archive and repeated the original failure using actual `edit.wording`, `displayedCandidateEdit` and `runAuthoringTurn`. The immediate refusal gave the host the exact scoped parcel claim with one provider request and no observation, proposal, repair, or fallback. Serialized errors, checkpoints, and the turn result contained no claims. The Core hold is cleared. Integration still awaits independent Daymark result review on the exact pin.
+Agent technical review: Independent architecture GO on the corrected Core handler and the exact Daymark pin. The Team explanation keeps the same failed endpoints, hooks, and distinct completion sibling within one Send. The final rejection code gate, confirmation, and offer and evidence protections remain in place.
+
+Reviewed revision: Core `361b4feb9930fce17d007a8db91a9e9773d5a3d6` (tree `d4b72cb47f7682e62a80f14f303e9a9ec3717a3f`) with Daymark `49c23d830c16185d958d6fb298713aa6502d5648` (tree `02463b9a5f115dc2c4fe3641ae3d1a49a438b552`).
+
+Verification adequacy: The reviewer repeated the failure using actual `edit.wording`, `displayedCandidateEdit` and `runAuthoringTurn`. The host received the exact claim with one provider request and no observation, proposal, repair, or fallback. Serialized errors, checkpoints, and the turn result contained no claims. The reviewer accepted the 89.6-second Daymark behavior run because the correction only changes the early wording refusal, and reviewed the exact final installation and asset evidence. The sibling-absent failure on the same discussion proved that the specific explanation does not carry across Sends.
