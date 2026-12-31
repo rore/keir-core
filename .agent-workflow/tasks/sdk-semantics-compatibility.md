@@ -28,3 +28,7 @@ Part of [Phase 2](../../roadmap/features/authoring-sdk-host-boundary.md). Bases:
 <!-- agent-workflow:end -->
 
 Implementation awaits independent review of the packet-independent comparison boundary.
+
+## Baseline evidence
+
+The installed Daymark-pinned SDK's retained packet returns `SAME`, `COMPATIBLE`, `INCOMPATIBLE`, `UNKNOWN`, and `COMPATIBLE` for saved versions 3, 2, 1, 4, and absent against current version 3 with versions 0 and 2 declared compatible and 1 incompatible. An absent document returns `UNKNOWN`. The installed `identity` export has no comparison, so a host must currently load the packet or duplicate the rule. Daymark's existing Personal and Team test already checks blocked decisions and an older revision serving open work; verify those same paths with no authoring packet.
