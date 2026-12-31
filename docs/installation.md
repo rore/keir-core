@@ -21,7 +21,11 @@ The authoring SDK has its own releases. For a new installation, use these togeth
 
 The compiler and the Java runtime need Java 21 (a JDK). The Node.js runtime needs Node.js 24. The authoring SDK needs Node.js 24.14.1 or later, and Java 21.
 
-**Upgrading from 0.5.2?** Core 0.6.0 runs only the current format, so it refuses extensions compiled earlier. Move each one to `keir/5` and its model to `keir-dcm/6`, compile it, check its examples and approve it again. Nothing is migrated or approved automatically.
+**Upgrading from 0.5.2?** Core 0.6.0 can't run extensions compiled by 0.5.2. Nothing is migrated or approved automatically, so do this first:
+
+1. Back up your data and keep the earlier build. Keep the old approvals as history.
+2. Change each extension to `keir/5` and its model to `keir-dcm/6`, then compile it again.
+3. Run its saved examples and approve the new version before you turn it on.
 
 ## Download and verify
 
