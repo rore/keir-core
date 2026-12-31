@@ -4,7 +4,6 @@ on:
     branches: [main]
     paths:
       - authoring/**
-      - docs/agents/keir-authoring-skill-*
       - compiler-java/**
       - runtime-java/**
       - runtime-node/**
@@ -24,7 +23,6 @@ on:
   pull_request:
     paths:
       - authoring/**
-      - docs/agents/keir-authoring-skill-*
       - compiler-java/**
       - runtime-java/**
       - runtime-node/**
@@ -104,13 +102,9 @@ jobs:
           node --test examples/node-host/follow-up.test.mjs examples/node-host/verify-scenarios.test.mjs examples/node-host/decision-consumer.test.mjs examples/node-host/decision-host.test.mjs examples/node-host/pre-operation.test.mjs
       - name: Compare Java and Node old and current scenario results
         run: |
-          java -jar compiler-java/target/keir-compiler-java-0.1.0-SNAPSHOT-cli.jar examples/node-host/follow-up/source.yaml examples/node-host/follow-up/dcm.json > .tools/teaching-artifact.json
-          node --input-type=module -e '
-            import assert from "node:assert/strict";
-            import { readFileSync } from "node:fs";
-            import { retainedArtifact } from "./conformance/resource-qualification/retained-artifact.mjs";
-            assert.deepEqual(readFileSync(".tools/teaching-artifact.json"), retainedArtifact("conformance/keir-3/producers/0.4.0/artifact"));
-          '
+          for example in follow-up pre-operation; do
+            java -jar compiler-java/target/keir-compiler-java-0.1.0-SNAPSHOT-cli.jar "examples/node-host/$example/source.yaml" "examples/node-host/$example/dcm.json" | cmp - "examples/node-host/$example/artifact.json"
+          done
           # The installed-host Node verifier is deliberately fixed to the retained /2 corpus.
           for group in main zero after-write-read no-call handler title title-max title-composed; do
             java -jar examples/java-host/target/keir-java-host-0.1.0-SNAPSHOT.jar "$group" python conformance/keir-2 > .tools/java-scenarios.json

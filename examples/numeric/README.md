@@ -1,6 +1,6 @@
-# Exact numeric source examples
+# Stock and quote examples
 
-These examples use the numeric profile available in [released Core packages](../../docs/installation.md). Run them from source with the compiler and Java/Node teaching hosts below.
+Two extensions that calculate with exact numbers. Run them from source with the Java and Node.js teaching hosts below.
 
 | Example | Business rule | Normal scenario |
 | --- | --- | --- |
@@ -27,4 +27,4 @@ The commands check outputs, calls and receipts against the saved scenarios.
 
 Stock uses teaching stubs, not an inventory service. A real host checks current permission, original request identity, protected actor and event scope before dispatch. It preserves the receipt even if the returned business value is invalid.
 
-The quote consumer validates decision, message and canonical amount before using the decision. ALLOW does not set a native price, authorize payment or commit an operation. The host still owns those actions. New artifacts require separate host selection and approval; old approvals are not transferred.
+The quote consumer validates decision, message and canonical amount before using the decision. ALLOW does not set a native price, authorize payment or commit an operation. The host still owns those actions.

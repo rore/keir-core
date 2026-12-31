@@ -2,7 +2,7 @@
 
 **Non-negotiable requirement.** Authoring **MUST NOT depend on any particular host, domain, capability or set of capabilities**. The only source of host-specific knowledge for authoring is the host's published, authorized capability contract and the scoped facts available through it. The user supplies the business goal and choices. Keir supplies the method.
 
-Design for implementation. The interfaces below are proposed. The [current authoring packet](../agents/authoring-companion.md) and [mini-app contract](../specs/mini-app.md) describe what ships today. See the separate [Demo replacement plan](demo-authoring-rewrite.md) for migration work.
+Design for implementation. The interfaces below are proposed. The [current authoring packet](../agents/assistant-instructions.md) and [mini-app contract](../specs/mini-app.md) describe what ships today. See the separate [Demo replacement plan](demo-authoring-rewrite.md) for migration work.
 
 ### What this forbids
 

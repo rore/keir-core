@@ -5,14 +5,3 @@
 [Run the pre-operation decision](../../docs/quickstart.md#try-a-pre-operation-decision). Its [host](pre-operation/run.mjs) uses the same binding and invocation APIs, then consumes ALLOW, DENY or failed evaluation before counting simulated native continuation. The [source](pre-operation/source.yaml) uses the capabilities declared by its [model](pre-operation/dcm.json).
 
 [Embed Keir in your application](../../docs/embedding.md) · [Node.js API](../../docs/specs/host-model-binding.md#api-shapes)
-
-<a id="examples-for-earlier-profiles"></a>
-<a id="implementation-reference-for-earlier-examples"></a>
-<a id="effect3-qualification"></a>
-<a id="qualified-write-example"></a>
-<a id="read1-example"></a>
-<a id="original-read-only-example"></a>
-<a id="effect1-simulation"></a>
-<a id="original-simulated-write"></a>
-<a id="read2-and-effect2-examples"></a>
-<a id="catalog-bound-read-and-simulated-write-examples"></a>

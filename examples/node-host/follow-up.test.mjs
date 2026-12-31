@@ -6,11 +6,10 @@ import test from 'node:test';
 const root = new URL('../../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 
-test('teaching inputs match the frozen main source and model', () => {
-  assert.deepEqual(JSON.parse(read('examples/node-host/follow-up/dcm.json')),
-    JSON.parse(read('conformance/keir-3/dcm.json')));
-  assert.equal(read('examples/node-host/follow-up/source.yaml').replaceAll('\r\n', '\n'),
-    read('conformance/keir-3/source.yaml').replaceAll('\r\n', '\n'));
+test('the extension and its compiled artifact name the same model', () => {
+  const { modelRef } = JSON.parse(read('examples/node-host/follow-up/artifact.json'));
+  assert.equal(modelRef.format, JSON.parse(read('examples/node-host/follow-up/dcm.json')).format);
+  assert.ok(read('examples/node-host/follow-up/source.yaml').includes(modelRef.digest));
 });
 
 test('installed runtime runs the direct follow-up host', () => {

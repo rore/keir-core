@@ -42,7 +42,7 @@ Start with [Getting started](docs/quickstart.md) to run and change one extension
 
 The [documentation index](docs/README.md) links the guides and references.
 
-- [Keir specification](docs/specs/README.md): language, application model, compiler and runtime contracts. Use the [compatibility matrix](docs/specs/compiler-artifact.md#source-and-artifact-identity) when selecting packages.
+- [Keir specification](docs/specs/README.md): language, application model, compiler and runtime contracts. See [which formats go together](docs/specs/compiler-artifact.md#source-and-artifact-identity).
 - [Verification and testing](CONTRIBUTING.md#testing-principles): tested behavior and its evidence.
 - [Contributing](CONTRIBUTING.md) and [roadmap](roadmap/scope.md).
 

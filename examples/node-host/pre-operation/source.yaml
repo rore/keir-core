@@ -1,5 +1,5 @@
-language: keir/2
-domain: {id: sample.operations, version: '1', fingerprint: 'sha256:80babcb918f9592457fbdf82aaf76ea28cfc30b6b2bd14fb23f2efc550f83813'}
+language: keir/3
+domain: {id: sample.operations, version: '1', fingerprint: 'sha256:14fa21f387e341c2a64d25ebd4a3ac8dc5d39220cbfd54658a16127d5beb4fd2'}
 entrypoint: BeforeOperation
 name: operation-guard
 steps:

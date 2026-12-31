@@ -1,5 +1,3 @@
-<a id="host-examples"></a>
-<a id="run-the-java-and-nodejs-host-examples"></a>
 # Keir examples
 
 Each example has a small host with simulated services, so nothing real is changed.
@@ -12,10 +10,16 @@ Each example has a small host with simulated services, so nothing real is change
 | **Stock and quote** | Exact numbers: order what's missing, or calculate a discount with a chosen rounding | [Node.js and Java](numeric/README.md) |
 | **Inventory mini-app** | Two extensions that work together: one marks a batch when it arrives, the other blocks its release | [Java](java-host/README.md#run-the-two-hook-inventory-fixture) |
 
+These two are automated tests. They're the best code to read for features that aren't released yet:
+
+| Test | What it shows |
+| --- | --- |
+| [Planned tasks](authoring/planned-tasks-collection.test.mjs) | A read-only evaluation for each task, then groups, sorting and a limit. See [Show a saved view](../authoring-sdk/README.md#show-a-saved-view) |
+| [Reading list](authoring/paper-review.test.mjs) | Settings, text matching, and a [preview of changes](../authoring-sdk/README.md#preview-changes-and-apply-them) that are then applied safely |
+
 Start with the follow-up. [Inside Keir](../docs/inside-keir.md) explains its source line by line.
 
 <a id="run-both-hosts"></a>
-<a id="read-the-host-code"></a>
 ## Read the code
 
 | Example | Model | Extension | Host |
@@ -31,8 +35,6 @@ To use this in your own application, continue with [Embed Keir](../docs/embeddin
 
 [Change the follow-up title and compile it](../docs/quickstart.md#change-the-extension-and-compile-it).
 
-<a id="guarded-result-scalar-dataflow"></a>
-<a id="guarded-result-scalar-dataflow-development-preview"></a>
 ## More test cases
 
-The [conformance files](../conformance/README.md) are for people who work on Keir. They hold the models, sources, compiled artifacts and expected results that both runtimes must match. One set shows how to [use the result of a conditional operation](../conformance/keir-3/README.md).
+The [conformance files](../conformance/README.md) are for people who work on Keir. They hold the models, sources, compiled artifacts and expected results that both runtimes must match.

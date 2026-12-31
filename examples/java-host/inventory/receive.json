@@ -1,9 +1,9 @@
 {
-  "language": "keir/2",
+  "language": "keir/3",
   "domain": {
     "id": "sample.inventory",
     "version": "1",
-    "fingerprint": "sha256:db5d85f83c21584d1e094b8fa6d41ad242cf84b5621c383d4fe128e055bf2e65"
+    "fingerprint": "sha256:71689d34b3520c59c022b743267a0e9fc932d5d8e67db080a9e5bd2d4cae9ad6"
   },
   "entrypoint": "InventoryArrived",
   "name": "mark-low-stock-lot",

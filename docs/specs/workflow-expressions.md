@@ -1,9 +1,6 @@
-<a id="keir-2-workflow-expressions"></a>
 # Workflow expressions
 
-This reference defines scalar, list, time and numeric expressions. The [profile matrix](compiler-artifact.md#source-and-artifact-identity) determines which forms a host supports.
-
-Keir 2 adds bounded list membership, optional values and elapsed-time expressions. The host defines input data, operations and lifecycle. It binds a model and prepares the compiled artifact. Event extensions run after commit; read-only [decisions](pre-operation-decisions.md) run before a native operation under the `/3` model contract.
+This page has the exact rules for lists, optional values, numbers and time in expressions. [Source and expressions](language.md) covers the rest of the language, and [Text matching](review-text.md) covers words and substrings.
 
 ## Bounded scalar lists
 
@@ -20,7 +17,7 @@ For example, if `input.labels` has element type `Label`, bind the fixed label wi
   let: {cel: 'reviewLabel in input.labels'}
 ```
 
-Only the numeric profile adds global `size(list)`, returning Integer `0..maxItems` for an existing named bounded list. Empty lists count as zero; duplicates count separately. No String/map size, receiver syntax, constructed lists, indexing, aggregates or numeric list elements are admitted. A supplied page's length is not its total remote match count. `g ? size(r.items) : 0` remains invalid for a guarded result: scalar proof does not grant list access.
+`size(list)` returns an Integer from 0 to `maxItems` for an existing named bounded list. Empty lists count as zero; duplicates count separately. No String/map size, receiver syntax, constructed lists, indexing, aggregates or numeric list elements are admitted. A supplied page's length is not its total remote match count. `g ? size(r.items) : 0` remains invalid for a guarded result: scalar proof does not grant list access.
 
 ## Optional fields and arguments
 
@@ -32,15 +29,15 @@ Use `has(record.field)` on a direct selection of a declared optional field. A re
 
 Runtimes validate raw input and adapter values before conversion. Records reject unknown fields. Timestamps must already have the exact wire spelling, and outgoing timestamps retain three fractional digits. Oversized values report `BUDGET_EXCEEDED`.
 
-### Conditional result existence is a separate proof
+### Results of conditional calls
 
 Use [guarded-result scalar access](language.md#steps-and-data-flow) for the result of a conditional call. If an earlier CALL `r` has `when: g`, use `g ? r.reference : input.existingReference`. Only that exact immutable Boolean BIND identifier proves existence in its true arm. A list or record from a guarded result is still unavailable as an expression value, even if membership or size would return a scalar.
 
-For an optional scalar, use both proofs in one expression: `g ? (has(r.note) ? r.note : "") : ""`. A presence test does not prove that its record exists. Existing optional-field proof forms remain valid inside the guard-proved arm, but neither `g && r.flag` nor a later CALL's `when: g` supplies a result-existence proof. Proofs do not escape to siblings or later bindings. A scalar BIND produced by a valid conditional retains its exact nominal/enum/timestamp type normally. See [independent preparation](compiler-artifact.md#lowered-steps-and-expressions) and [sparse activation](runtime.md#guarded-result-activation); no nullable value, list conditional or additional effect is introduced.
+For an optional scalar, use both proofs in one expression: `g ? (has(r.note) ? r.note : "") : ""`. A presence test does not prove that its record exists. Existing optional-field proof forms remain valid inside the guard-proved arm, but neither `g && r.flag` nor a later CALL's `when: g` supplies a result-existence proof. Proofs do not escape to siblings or later bindings. A scalar BIND produced by a valid conditional retains its exact nominal/enum/timestamp type normally. See [independent preparation](compiler-artifact.md#lowered-steps-and-expressions) and [sparse activation](runtime.md#guarded-result-activation).
 
 ## Numeric arithmetic and rounding
 
-Only the numeric source/model pair admits these operations. [Value bounds and canonical spelling](domain-model.md#numeric-values) apply to each operand and each normalized result. Integer and Decimal never mix implicitly; use `toDecimal(Integer)` or exact whole/range-checked `toInteger(Decimal)`. Decimal strings are not String operands.
+[Value bounds and canonical spelling](domain-model.md#numeric-values) apply to each operand and each normalized result. Integer and Decimal never mix implicitly; use `toDecimal(Integer)` or exact whole/range-checked `toInteger(Decimal)`. Decimal strings are not String operands.
 
 | Operation | Integer | Decimal |
 | --- | --- | --- |
@@ -69,11 +66,11 @@ Explicit rounding functions return Decimal:
 | `HALF_UP` | Nearest, ties away from zero. |
 | `HALF_EVEN` | Nearest, ties to an even retained coefficient at the requested scale. |
 
-For example, `round(decimal("2.345"), 2, "HALF_EVEN")` returns wire `"2.34"`; `2.355` rounds to `"2.36"`. A 7.5% discount on `199.95` is `multiplyRounded(decimal("199.95"), decimal("0.925"), 2, "HALF_EVEN")`, yielding `"184.95"`. These are semantic examples, not claims of installed-package execution. The host owns the amount unit and accounting policy.
+For example, `round(decimal("2.345"), 2, "HALF_EVEN")` returns wire `"2.34"`; `2.355` rounds to `"2.36"`. A 7.5% discount on `199.95` is `multiplyRounded(decimal("199.95"), decimal("0.925"), 2, "HALF_EVEN")`, yielding `"184.95"`. The host owns the amount unit and accounting policy.
 
 Normalize after rounding, before the final bound check. Rounding `99999999999999999999.999999999999999999` at scale 2 can carry to `100000000000000000000`, which fits. Exact lower-scale values are not padded: rounding `12` to scale 2 still emits `"12"`. Formatting two display places is a host concern. Rounding cannot rescue final overflow. `round(a*b, ...)` also cannot rescue an exact multiplication that already failed; use `multiplyRounded` for that purpose. For `10^-18 × 10^-18`, exact multiplication fails but rounded multiplication at scale 18 HALF_EVEN returns zero; UNNECESSARY fails.
 
-An escaping numeric arithmetic/conversion error yields `FAILED`/`EXPRESSION_FAILED` at its binding, unless unknown write evidence takes `UNCERTAIN` precedence. Numeric representability failures are not `BUDGET_EXCEEDED`. Existing Timestamp overflow remains a resource-classified error. Conditional laziness and Boolean error masking below remain unchanged; malformed host/adapter data cannot be masked. See [runtime numeric boundaries](runtime.md#numeric-validation-and-evaluation).
+An escaping numeric arithmetic/conversion error yields `FAILED`/`EXPRESSION_FAILED` at its binding, unless unknown write evidence takes `UNCERTAIN` precedence. Numeric representability failures are not `BUDGET_EXCEEDED`. Timestamp overflow is a resource error and reports `BUDGET_EXCEEDED`. Conditional laziness and Boolean error masking work [as below](#timestamps-and-elapsed-durations); malformed host/adapter data cannot be masked. See [runtime numeric boundaries](runtime.md#numeric-validation-and-evaluation).
 
 ## Timestamps and elapsed durations
 
@@ -99,24 +96,49 @@ CEL Boolean semantics still apply. A pure arithmetic error can be masked by `fal
 
 ## Inventory example
 
-On an inventory arrival, the extension asks the host whether a matching item is already open. It checks the requested label, the lookup result, and the optional `enabled` flag before requesting one adjustment. The due time is 168 hours after the existing expiry when present, or after the arrival time otherwise. [Model](../../conformance/keir-3/dcm-inventory.json) · [Source](../../conformance/keir-3/source-inventory.json) · [Compiled artifact](../../conformance/keir-3/artifact-inventory.json)
+On an inventory arrival, the extension asks the host whether a matching item is already open. It checks the requested label, the lookup result, and the optional `enabled` flag before requesting one adjustment. The due time is 168 hours after the existing expiry when present, or after the arrival time otherwise. These are its steps, for this [model](../../examples/java-host/inventory/dcm.json):
 
-The model and artifact have separate byte pins. [Model digest](../../conformance/keir-3/dcm-inventory.sha256) · [Artifact digest](../../conformance/keir-3/artifact-inventory.sha256)
+```yaml
+steps:
+  - id: open
+    call: inventory.findOpen
+    args:
+      label: {cel: input.targetLabel}
+      warehouseId: {cel: input.warehouseId}
+  - id: eligible
+    let: {cel: 'input.targetLabel in input.labels && !open.matches && (has(input.enabled) ? input.enabled : true)'}
+  - id: due
+    let: {cel: 'has(input.expiresAt) ? input.expiresAt + duration("604800s") : input.occurredAt + duration("604800s")'}
+  - id: adjusted
+    call: inventory.adjust
+    when: eligible
+    args:
+      itemId: {cel: input.itemId}
+      dueAt: {cel: due}
+    onError:
+      ACCESS_DENIED:
+        record:
+          eligible: {literal: false}
+return:
+  record:
+    eligible: {cel: eligible}
+    dueAt: {cel: due}
+```
 
-| Scenario | Expected behavior |
+| Case | Expected behavior |
 | --- | --- |
-| [Adjustment](../../conformance/keir-3/scenarios/inventory/inventory-adjusted.json) | The absent `enabled` flag uses the extension's default of `true`. The host confirms the adjustment, and the due time is `2026-03-14T12:34:56.789Z`. |
-| [Present false](../../conformance/keir-3/scenarios/inventory/inventory-optional-false.json) | `enabled: false` skips the adjustment. The result still reports the due time computed from the existing expiry. |
-| [No match at the list limit](../../conformance/keir-3/scenarios/inventory/inventory-max-no-match.json) | None of the 16 labels matches. The extension reports `eligible: false` and the host performs only the lookup. |
-| [Handled denial](../../conformance/keir-3/scenarios/inventory/inventory-handler-omits-due.json) | The host rejects the write with `ACCESS_DENIED` and `NONE` effect evidence. The handler returns `eligible: false` and omits `dueAt`. |
-| [Timestamp overflow](../../conformance/keir-3/scenarios/inventory/inventory-selected-overflow.json) | The lookup runs, then timestamp addition fails with `BUDGET_EXCEEDED`. The extension stops before requesting the adjustment. |
-| [Unselected overflow branch](../../conformance/keir-3/scenarios/inventory/inventory-lazy-overflow.json) | The existing expiry supplies the due time. Adding 168 hours to the arrival time would overflow, but that branch is unselected. The host confirms the adjustment. |
+| Adjustment | The absent `enabled` flag uses the extension's default of `true`. The host confirms the adjustment, and the due time is `2026-03-14T12:34:56.789Z`. |
+| Present false | `enabled: false` skips the adjustment. The result still reports the due time computed from the existing expiry. |
+| No match at the list limit | None of the 16 labels matches. The extension reports `eligible: false` and the host performs only the lookup. |
+| Handled denial | The host rejects the write with `ACCESS_DENIED` and `NONE` effect evidence. The handler returns `eligible: false` and omits `dueAt`. |
+| Timestamp overflow | The lookup runs, then timestamp addition fails with `BUDGET_EXCEEDED`. The extension stops before requesting the adjustment. |
+| Unselected overflow branch | The existing expiry supplies the due time. Adding 168 hours to the arrival time would overflow, but that branch is unselected. The host confirms the adjustment. |
 
 ## Execution boundary
 
-An extension has at most eight steps, four possible calls and one possible write. A pre-operation decision permits zero possible writes. Every possible write counts, including writes in mutually exclusive branches. A host may expose separate create and update operations for event hooks, and each extension chooses at most one. Permissions, keys, the native mutation and its evidence remain the host's responsibility.
+An extension has at most eight steps, four possible calls and one possible write. A pre-operation decision or a read-only evaluation permits none. Every possible write counts, including writes in mutually exclusive branches. A host may expose separate create and update operations for event hooks, and each extension chooses at most one. Permissions, keys, the native mutation and its evidence remain the host's responsibility.
 
-Each expression has at most 64 AST nodes, depth 16 and 512 source bytes. The artifact has at most 512 expression nodes in total. The ceiling is 16,384 bytes per checked expression, 65,536 bytes each for descriptors and the model, and 64 events per trace. A membership test checks at most 16 bounded scalar elements. These limits bound admitted work. Native callbacks and elapsed deadlines retain the existing host and runtime obligations.
+Each expression has at most 64 AST nodes, depth 16 and 512 source bytes. The artifact has at most 512 expression nodes in total. The ceiling is 16,384 bytes per checked expression, 65,536 bytes each for descriptors and the model, and 64 events per trace. A membership test checks at most 16 bounded scalar elements. See [all limits](runtime.md#limits).
 
 ## Checked expressions and descriptor identity
 
@@ -130,13 +152,4 @@ Each expression has at most 64 AST nodes, depth 16 and 512 source bytes. The art
 
 Preparation independently checks optional-field presence proofs and exact semantic types, as well as the complete checked expression and its type and reference maps.
 
-The descriptor recipe `keir-record-descriptors/2` keeps `keir_read.proto`, `proto3`, package `keir.read`, ASCII-sorted records and fields, and consecutive field numbers starting at 1. Each field sets `json_name` to its exact model name. List fields are repeated BOOL or STRING fields. Other fields use the optional label. Optional Boolean and String-based scalars use `proto3_optional` and a synthetic oneof. Required Boolean and String-based scalars omit both `proto3_optional` and `oneof_index`. Oneofs follow field order with zero-based indexes. Each name starts with an underscore followed by the field name, with additional leading underscores until it is unique among field and oneof names. Timestamp fields use `.google.protobuf.Timestamp` and its natural presence. Requiredness is checked before conversion.
-
-Include the standard `google/protobuf/timestamp.proto` descriptor only for models that use Timestamp. It precedes `keir_read.proto` and is named as a dependency. Its 255 bytes have SHA-256 `422a163a2d7051465e0a516584b4d96d18c270ec4e7ad3c21ad33e5c440ebecc`. Timestamp seconds use the standard epoch, with nanos in the range 0 through 999,999,999 and divisible by 1,000,000. Duration literals have nonnegative seconds and zero nanos.
-
-Serialize descriptors deterministically. Validation rejects unknown fields and any additional imports, options, extensions or source information.
-
-Recipe `/3`, used with model `/4`, adds Integer and the mandatory opaque Decimal dependency. The [descriptor/type bridge](compiler-artifact.md#descriptortype-bridge) gives the numeric checked overloads and dependency order.
-
-<a id="version-matrix"></a>
-The [version rules](compiler-artifact.md#source-and-artifact-identity) show which formats work together.
+See the [descriptor/type bridge](compiler-artifact.md#descriptortype-bridge) for how records become protobuf descriptors, and for the [numeric operations](compiler-artifact.md#numeric-checked-operations).

@@ -2,7 +2,7 @@
 
 An extension is a custom rule in an application. Keir's language lets it combine inputs, conditions and calls to operations the app exposes. The app supplies its business data and actions, plus any AI assistant and review screens.
 
-These are **logic sketches, not Keir syntax**. The booking, support, expense and quoting apps are made up. Daymark is a real **task-management demo app**; its tasks belong to Daymark, not to Keir.
+These are **logic sketches, not Keir syntax**. The booking, support, expense, quoting and inventory apps are made up. Daymark is a real **task-management demo app**; its tasks belong to Daymark, not to Keir.
 
 ## 1. Choose an answer from input
 
@@ -77,7 +77,7 @@ If the lookup runs but fails, the app blocks continuation. It never falls throug
 
 ## 5. Apply a percentage with explicit rounding
 
-A quoting app supplies an amount and a discount rate. This needs Core 0.5.0 or later.
+A quoting app supplies an amount and a discount rate.
 
 ```text
 subtotal ← 199.95
@@ -89,10 +89,77 @@ Result: 184.95
 
 **Shows:** exact Decimal arithmetic and a chosen rounding rule, not binary floating-point or silent rounding. Currencies, units and accounting policy belong to the app. See the [stock and quote examples](../examples/numeric/README.md).
 
+## 6. Work out a date when a value may be missing
+
+An inventory app reports a delivery. Some items have an expiry date and some don't.
+
+```text
+After a delivery is recorded:
+
+  IF the item has an expiry date:
+    due ← expiry date + 7 days
+  ELSE:
+    due ← delivery time + 7 days
+
+  SET the item's review date to due
+```
+
+**Shows:** a value can be missing, and the extension must say what happens then. It can add a fixed amount of time to a date. The app supplies the times, because an extension can't read the clock.
+
+## 7. Sort records into a view
+
+A support app shows open requests. It asks the extension about one request at a time.
+
+```text
+While a list of requests is shown, for each request:
+
+  IF it's closed:
+    HIDE it
+  ELSE IF it's waiting for the customer:
+    SHOW it under "Waiting" with "Customer hasn't replied"
+  ELSE:
+    SHOW it under "To do" with "Needs an answer"
+```
+
+**Shows:** a **read-only evaluation**. It returns a result for one record and changes nothing. The app collects the results, then groups, sorts and counts them. In Daymark, this is how a **Task view** works.
+
+## 8. Let people change values
+
+A support app routes requests that mention certain words. The team wants to change the words without a new extension.
+
+```text
+Settings:
+  words ← "refund", "invoice"
+
+While a list of requests is shown, for each request:
+
+  IF the title contains any of the words, as whole words, ignoring case:
+    SHOW it under "Billing"
+  ELSE:
+    HIDE it
+```
+
+**Shows:** two things.
+
+- **Settings** are values that people can change later. The program stays the same, but the app checks and approves the new values before they're used.
+- **Text matching** can look for whole words or for any part of the text. It compares letters. It doesn't understand meaning, so "money back" doesn't match "refund".
+
+Settings and text matching aren't in a release yet, and neither are read-only evaluations.
+
+## 9. Combine several moments
+
+Some requests need more than one extension: "Create a check when a camera is lent out, and don't close the loan until the check is done." The app checks, approves and turns on the whole set as one unit. See [Mini-apps](mini-apps.md).
+
 ## From a sketch to a running extension
 
 The app's assistant can help draft the extension. Keir compiles it against the app's declared capabilities. The app supplies example inputs and simulated service responses for review, records approval and controls activation. Keir then runs the compiled version through the app's services without another AI request.
 
-Before-save decisions are read-only. An extension responding after an event may contain at most one call that can change data. The app still enforces permissions and current business facts when saving, and checks uncertain outcomes before retrying.
+| When it runs | What it can do |
+| --- | --- |
+| Before something is saved | Read, then allow or block |
+| After something happened | Read, then make at most one change |
+| While records are shown | Work out a result for each record. It changes nothing |
+
+The app still enforces permissions and current business facts when saving, and checks uncertain outcomes before retrying.
 
 Next: [follow the guided tour](guided-tour.md), [run and change an extension](quickstart.md), or [look inside Keir](inside-keir.md).

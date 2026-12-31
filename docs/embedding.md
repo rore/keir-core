@@ -15,14 +15,14 @@ This guide connects the runtime, which works on its own. To let people describe,
 
 ## Choose when extensions run
 
-| | After an event | Before an operation |
-| --- | --- | --- |
-| **Example** | A task was completed | A task is about to be saved |
-| **The extension can** | Read, then make at most one write | Read only |
-| **It returns** | Any result you define | `ALLOW` or `DENY` |
-| **If it fails** | The original operation stays done | The operation must not continue |
+| | After an event | Before an operation | While reading |
+| --- | --- | --- | --- |
+| **Example** | A task was completed | A task is about to be saved | A list of tasks is shown |
+| **The extension can** | Read, then make at most one write | Read only | Read only |
+| **It returns** | Any result you define | `ALLOW` or `DENY` | A result for one record |
+| **If it fails** | The original operation stays done | The operation must not continue | That record has no result |
 
-Each needs a [supported combination of formats](specs/compiler-artifact.md#source-and-artifact-identity).
+The third one, called an evaluation, isn't in a release yet. [Choose your formats](specs/compiler-artifact.md#source-and-artifact-identity) before you write the model.
 
 <a id="1-define-what-the-host-exposes"></a>
 ## 1. Describe what your application exposes
@@ -66,7 +66,6 @@ Try the [sample cases](../examples/README.md#run-both-hosts) or a [decision](qui
 
 [Exact API for Java and Node.js](specs/host-model-binding.md#api-shapes)
 
-<a id="connect-a-task-service"></a>
 ## 4. Connect your real services
 
 Your code receives the operation's arguments and the context. It calls your service, which checks the user's current permissions and that the request key is genuine. Then it reports what happened. For `tasks.create`:
@@ -115,19 +114,24 @@ Leave time for this. If the operation must end by `D` and you need `R` for your 
 
 One request can need extensions at several moments, such as "create a check" and later "block until the check is done". [Mini-apps](mini-apps.md#look-inside) shows how to load, test and turn on such a set together.
 
-## Preview and apply a reviewed change
+## Results while reading
 
-Suppose someone wants to tag a selection of records. Show the exact additions before asking them to confirm. With the reviewed-effects SDK candidate:
+*Not released yet.* An evaluation works out a result for one record, for example which section of a view it belongs to. You bind, prepare and run it like any other extension.
 
-1. Use `previewEffects` from `@keir/authoring/effect-preview`. Run the same artifact against a fresh authorized snapshot, binding writes to the simulation. Compare observed before and after values. Only a complete, current manual preview can become a plan.
-2. Save the confirmed plan before dispatch. Pin what will run, who approved it, the exact targets and versions, and the intended changes. An incomplete or changed plan needs a new preview.
-3. Use `runReviewedEffects` from `@keir/authoring/reviewed-effects`. Your `claim` callback records an original operation key before dispatch. In the native transaction, check the claim, current authority and record version. Save the change and its receipt together.
-4. On interruption, read the original receipt or close its claim under the same transaction lock so a late write cannot commit. Pause while the result is uncertain. Resume only after an explicit decision, for targets the run has not started.
+- Read the records yourself, and pass only those that this person may see.
+- Use a result only if the run completed in time and the list of effects is empty. Otherwise show that the record couldn't be checked. Don't hide it silently.
+- Group, sort and count in your application. In Node.js, the SDK can [do that for you](../authoring-sdk/README.md#show-a-saved-view).
 
-The SDK does not provide storage or grant permission. If your host cannot enforce those native guarantees, offer preview only. The installed [paper fixture](../examples/authoring/paper-review.test.mjs) demonstrates the callbacks, including lost-reply recovery. The [planned-task fixture](../examples/authoring/planned-tasks-collection.test.mjs) shows a separate read-only collection adapter. See [candidate compatibility and fixture checks](internal/user-defined-workflows.md#integrate-and-verify-a-host).
+[Exact rules](specs/host-model-binding.md#read-only-evaluation)
 
-<a id="example-node-host"></a>
-<a id="use-the-same-artifact-in-java"></a>
+## Values that people can change
+
+*Not released yet.* An extension can have [settings](specs/configured-settings.md), such as a list of projects or words. Pass the approved values as the third argument to `prepareProgram`. Changing them doesn't change the artifact, but check and approve the new values before you use them. Every result carries a `configDigest` that says which values it ran with.
+
+## Changes to many records
+
+*Not released yet.* An extension makes at most one change per run. To tag a selection of records, for example, run it once for each record. First show the exact changes and ask for confirmation. The SDK has functions to [preview the changes and apply them safely](../authoring-sdk/README.md#preview-changes-and-apply-them).
+
 ## Example hosts
 
 The same model, artifact and cases run in both languages.

@@ -33,31 +33,31 @@ const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const matches = (bytes, pin) => bytes instanceof Uint8Array && bytes.length > 0 && bytes.length <= 65536
   && bytes.length === pin?.bytes && digest(bytes) === `sha256:${pin.sha256}`;
 const entries = {
-  manifestBytes: 'docs/agents/keir-authoring-skill-v3.json',
-  skillBytes: 'docs/agents/keir-authoring-skill-v3.md',
-  referenceBytes: 'docs/specs/language.md',
+  manifestBytes: 'authoring/instructions/keir-authoring-skill-v3.json',
+  skillBytes: 'authoring/instructions/keir-authoring-skill-v3.md',
+  referenceBytes: 'authoring/instructions/keir-language-v3.md',
   toolBytes: 'authoring/prepare-candidate-v3.mjs',
   semanticsBytes: 'authoring/host-semantics.mjs',
   reviewBytes: 'authoring/review.mjs',
 };
 const evaluationEntries = {
-  evaluationManifest: 'docs/agents/keir-authoring-skill-v4.json',
-  evaluationInstructions: 'docs/agents/keir-evaluation.md',
+  evaluationManifest: 'authoring/instructions/keir-authoring-skill-v4.json',
+  evaluationInstructions: 'authoring/instructions/keir-evaluation.md',
   evaluationTools: 'authoring/evaluation-packet.mjs',
   evaluationReview: 'authoring/review-evaluation.mjs',
 };
 const settingsEntries = {
-  settingsManifest: 'docs/agents/keir-authoring-skill-v5-current.json',
-  settingsInstructions: 'docs/agents/keir-settings.md',
+  settingsManifest: 'authoring/instructions/keir-authoring-skill-v5-current.json',
+  settingsInstructions: 'authoring/instructions/keir-settings.md',
   settingsTools: 'authoring/configured-packet.mjs',
   settingsReview: 'authoring/review-configured.mjs',
 };
 const currentEvaluationEntries = {
-  currentEvaluationManifest: 'docs/agents/keir-authoring-skill-v6.json',
-  currentEvaluationInstructions: 'docs/agents/keir-evaluation-v6.md',
+  currentEvaluationManifest: 'authoring/instructions/keir-authoring-skill-v6.json',
+  currentEvaluationInstructions: 'authoring/instructions/keir-evaluation-v6.md',
   currentEvaluationReview: 'authoring/review-evaluation-v6.mjs',
-  evaluationV7Manifest: 'docs/agents/keir-authoring-skill-v7.json',
-  evaluationV7Instructions: 'docs/agents/keir-evaluation-v7.md',
+  evaluationV7Manifest: 'authoring/instructions/keir-authoring-skill-v7.json',
+  evaluationV7Instructions: 'authoring/instructions/keir-evaluation-v7.md',
   evaluationV7Review: 'authoring/review-evaluation-v7.mjs',
 };
 const evaluationPackets = new WeakSet();
@@ -99,18 +99,18 @@ async function readPacket(pathFor, { evaluation = false, settings = false, curre
   };
   try {
     const files = { ...entries, ...((evaluation || settings) && evaluationEntries), ...(settings && settingsEntries),
-      ...((current || shared) && { conversationInstructions: 'docs/agents/keir-authoring-conversation-v1.md' }),
+      ...((current || shared) && { conversationInstructions: 'authoring/instructions/keir-authoring-conversation-v1.md' }),
       ...((((current || shared) && evaluation) || settings) && currentEvaluationEntries),
-      ...(shared && { sharedManifest: 'docs/agents/keir-authoring-loop-v8.json',
-        sharedInstructions: 'docs/agents/keir-authoring-loop-v8.md', sharedTools: 'authoring/shared-loop-v8.mjs' }),
-       ...(shared === true && { sharedV9Manifest: 'docs/agents/keir-authoring-loop-v9.json',
+      ...(shared && { sharedManifest: 'authoring/instructions/keir-authoring-loop-v8.json',
+        sharedInstructions: 'authoring/instructions/keir-authoring-loop-v8.md', sharedTools: 'authoring/shared-loop-v8.mjs' }),
+       ...(shared === true && { sharedV9Manifest: 'authoring/instructions/keir-authoring-loop-v9.json',
          sharedV9Review: 'authoring/review-configured-v9.mjs' }),
-       ...(collection && { collectionManifest: 'docs/agents/keir-authoring-loop-v10.json',
+       ...(collection && { collectionManifest: 'authoring/instructions/keir-authoring-loop-v10.json',
           collectionTools: 'authoring/collection-packet.mjs' }),
-       ...(configured && { configuredV11Manifest: 'docs/agents/keir-authoring-loop-v11.json',
+       ...(configured && { configuredV11Manifest: 'authoring/instructions/keir-authoring-loop-v11.json',
           configuredV11Review: 'authoring/review-configured-v11.mjs' }),
-       ...(text && { textManifest: 'docs/agents/keir-authoring-loop-v12.json',
-         textInstructions: 'docs/agents/keir-authoring-loop-v12.md', textReview: 'authoring/review-text-v12.mjs' }) };
+       ...(text && { textManifest: 'authoring/instructions/keir-authoring-loop-v12.json',
+         textInstructions: 'authoring/instructions/keir-authoring-loop-v12.md', textReview: 'authoring/review-text-v12.mjs' }) };
     const bytes = await Promise.all(Object.entries(files).map(async ([key, entry]) => [key, await read(key, entry)]));
     return { ...Object.fromEntries(bytes), manifestDigest: PACKET_PIN };
   } catch { return null; }
