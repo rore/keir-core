@@ -16,10 +16,13 @@
 **Discovery:** `authoring-sdk/index.mjs` resolves the actual edit source and fences a pending proposal to its owner, current draft and selection. Its public view discards the edit source. `studio/index.tsx` assumes Draft before Live and compares only rule prose. Editing an unsaved offer replaces the prior offer, so its baseline cannot be recovered from the current Draft.
 **Material assumptions:** Live and Draft baselines can be projected only through the existing visible and admitted state. An unsaved Proposal requires a bounded snapshot of its comparison facts. If either claim fails, omit the unavailable comparison and reassess before changing any authority or persistence guarantees.
 **Plan:** Record the applied baseline kind and exact ID when a Send produces a proposal. Use an exact visible revision for Live and Draft; for an edit of the pending Proposal keep only its old display facts, without cases, compiled bytes, approvals or nested prior offers. Use the admitted Draft only when it was actually supplied as the ordinary prior context. Return comparison facts only with the admitted pending proposal. Older proposals lack provenance and must not be attributed to a guessed version. Teach default Studio to label the actual source and render resolved settings and collection group, order and limit differences; show Live separately through the existing version switch. Keep the new field optional for custom clients and out of confirmed revisions and evidence identity. Leave case projection, Undo, Restore and Daymark adoption for their own existing Phase 3 acceptance.
-**Verification plan:** Extend the packaged SQLite and clone lifecycle control with different Live, Draft and successive Proposal versions, reload and refusal cases. Render default Studio for unchanged rule prose but changed settings or limit, with the recorded labels and no invented baseline. Verify other sessions and stale offers cannot read the saved proposal facts, and check/approval/selection still use the same identity. Type-check the SDK and exercise its headless package without React.
+**Verification plan:**
+- Exact Live, Draft and successive Proposal baselines, replay, reload and refusal → packaged SQLite and clone lifecycle smoke.
+- Settings-only and limit-only differences with the right labels and no invented baseline → installed default Studio render controls.
+- No stale or cross-session disclosure, unchanged check/approval/selection identity and headless use → lifecycle smoke, installed configured and evaluation checks and declaration type-check.
 **Plan review:** Agent technical review: independent GO on Core `2cfdf21` and plan blob `4cf7d8df23b703d74c51550eb991e87fb32dc472`. Compare only the exact admitted source and project a single bounded predecessor outside the proposal source. Test owner/session, stale state, replay, legacy offers, prior context and removal before the unchecked save. Render resolved settings and presentation independently of rule text.
 **Approvals:** Not required at this risk level.
-**State:** Ready to implement
+**State:** Ready for review
 <!-- agent-workflow:end -->
 
 This is the first shared Studio slice of [the host-boundary plan](../../docs/internal/authoring-sdk-host-boundary.md#3-share-settings-evidence-and-decision-screens). Daymark's current-format adoption can progress independently. The SDK change introduces no new decision action.
@@ -31,3 +34,12 @@ An isolated server render with the installed `9080d3e` SDK and runtime used dist
 ## Implementation
 
 The offer stores one comparison reference outside its source and confirmation drops it before the first save. When an edit replaces an unsaved offer, it keeps one bounded snapshot of the predecessor's rule descriptions, settings and presentation. The admitted view reads from the same store snapshot and shows no guessed baseline. The default Studio keeps the active revision separate from the comparison and displays configuration changes even when the rule text is unchanged.
+
+## Verification
+
+Built the normal archives from `785b84a96171e9aa34fb42fbceca8d0cc29ec995`. Asset inventory and checksum verification passed. SDK SHA-256: `3901f66ec06e881d60bbf6b81ff259a903882d29b4aa476b72b43e772ec1d14c`. The compiler, JVM and Node runtime archives match the reviewed `9080d3e` build.
+
+- The clean headless consumer passed declaration type-checking and the packaged SQLite and clone lifecycle smoke. The controls cover Live and Draft edits, consecutive proposal replacement, reload, different actors and sessions, context and decision changes, replay, missing or unknown provenance, and the unchecked save after confirmation.
+- The new lifecycle smoke failed as expected against the previous installed SDK. Its first replacement had no comparison for the previous Proposal.
+- The installed React consumer passed both render controls. The exact prior Proposal is labelled while Live is shown separately. Identical rule descriptions still show settings and presentation changes, including a limit-only edit. Older offers have no guessed comparison.
+- Installed configured and evaluation smokes and `paper-settings.test.mjs` passed. Exact settings, evidence, eligibility and activation remain covered.
