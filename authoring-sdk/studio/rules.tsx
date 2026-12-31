@@ -36,19 +36,21 @@ export function RuleSummary({ rules, title, renderRule = rule => <RuleLines rule
   return <>{rules.map(rule => <div key={rule.entrypoint} className="rule-summary">{!titled && <strong>{rule.event}</strong>}{renderRule(rule)}</div>)}</>;
 }
 
-export function RuleChangeList({ changes, before, after, version, inUse, formatValue = value => value ?? "not set", formatField = field => field }: {
+export function RuleChangeList({ changes, before, after, version, inUse, baselineLabel, afterLabel = "Proposed",
+  formatValue = value => value ?? "not set", formatField = field => field }: {
   changes: RuleChange[]; before: RuleFacts[]; after: RuleFacts[]; version: number | string; inUse: boolean;
+  baselineLabel?: string; afterLabel?: string;
   formatValue?: (value: string | undefined, field: string | undefined) => string; formatField?: (field: string) => string;
 }) {
   const parts = (event: string) => Math.max(...[before, after].map(items => items.filter(item => item.event === event).reduce((sum, item) => sum + item.actions.length + (item.refuses || item.returns ? 1 : 0), 0)));
   return <section aria-label="What changes">
-    <h4>What changes from version {version}</h4>
+    <h4>What changes from {baselineLabel ?? "version"} {version}</h4>
     {changes.length ? changes.map((change, index) => {
       const { before, after, whole, field, part } = change;
       const label = !field ? part : parts(change.event) > 1 ? `${part}: ${formatField(field)}` : sentence(formatField(field));
       const compared = differingWords(formatValue(before, field), formatValue(after, field));
       return <section key={index}><h5>{changes[index - 1]?.event !== change.event && change.event}</h5><p>{label}</p>
-        {whole ? <p>{after === undefined ? `Removed. It was: ${before}.` : `Added: ${after}.`}</p> : <dl>{[inUse ? "In use" : "Saved", "Proposed"].map((name, at) => {
+        {whole ? <p>{after === undefined ? `Removed. It was: ${before}.` : `Added: ${after}.`}</p> : <dl>{[baselineLabel ?? (inUse ? "In use" : "Saved"), afterLabel].map((name, at) => {
           const [start, middle, end] = compared[at];
           return <div key={name}><dt>{name}</dt><dd>{start}{start && middle && " "}{middle && <strong>{middle}</strong>}{(start || middle) && end && " "}{end}</dd></div>;
         })}</dl>}</section>;

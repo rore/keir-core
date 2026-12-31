@@ -106,6 +106,8 @@ Asking a question about a proposal doesn't remove it. You can still confirm it, 
 
 Without `wording`, an edit can change anything. Its examples check the new behavior, and the review shows which expected results changed. Passing examples don't prove that nothing else changed.
 
+`state.proposal.comparison`, when available, identifies the version used for comparison. It contains the kind (`live`, `draft` or `proposal`), its exact ID and the earlier rule descriptions, resolved settings and collection presentation. An older proposal may have no comparison. Studio shows the comparison source and identifies the Live revision separately.
+
 ## Connect your application
 
 ```js
