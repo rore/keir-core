@@ -1,0 +1,30 @@
+# Author and revise a grouped paper view from installed Keir packages
+
+First [Phase 3](../../roadmap/features/authoring-sdk-host-boundary.md) increment. Core base `35d855b`. Use a disposable, headless consumer.
+
+<!-- agent-workflow:start -->
+**Outcome:** An independent paper host authors and checks a grouped view, then checks a settings-only revision through installed Keir exports.
+**Target:** Core authoring SDK and the independent paper fixture.
+**Scope:** Grouped paper view authoring and the smallest shared settings revision operation needed by that host.
+**Constraints:** No Daymark imports or copied adapter logic, private package paths, real provider calls, writes to paper records, or changes to native effect authority. Preserve original program bytes, historical revisions, existing approval and selection rules, and all Daymark pins and behavior.
+**Completion criteria:** A clean installed consumer authors and checks a grouped paper view from a scripted Send with independent expected membership and order. A settings-only revision keeps its program bytes and bundle digest, binds new settings and evidence to a new draft, and leaves Live and its approval intact until separate decisions. Stale edits and wrong expectations cannot grant approval.
+**Requirement baseline:**
+{"source":"work-record-initial","outcome":"An independent paper host authors and checks a grouped view, then checks a settings-only revision through installed Keir exports.","scope":"Grouped paper view authoring and the smallest shared settings revision operation needed by that host.","constraints":"No Daymark imports or copied adapter logic, private package paths, real provider calls, writes to paper records, or changes to native effect authority. Preserve original program bytes, historical revisions, existing approval and selection rules, and all Daymark pins and behavior.","completion_criteria":"A clean installed consumer authors and checks a grouped paper view from a scripted Send with independent expected membership and order. A settings-only revision keeps its program bytes and bundle digest, binds new settings and evidence to a new draft, and leaves Live and its approval intact until separate decisions. Stale edits and wrong expectations cannot grant approval."}
+**Relationships:**
+{"schema_version":1,"sources":[{"provider":"minimap","scope_ref":"roadmap:v1:git:github.com/rore/keir-core#roadmap","local_ref":"item:v1:authoring-sdk-host-boundary"}],"pull_requests":[]}
+**Risk:** Elevated
+**Complexity:** Moderate
+**Reason:** Gray SDK paths and a new entry to save a checked settings revision. Existing authorization, evidence, approval and execution trust rules remain in force.
+**Discovery:** The installed planned-task fixture authors collections; the paper fixture starts from compiled rules. The SDK admits exact resolved settings and verifies invocation witnesses, but `createAuthoring().command()` has no provider-free settings revision entry point.
+**Material assumptions:** Existing settings, collection, admission and check code can verify a revision without recompilation or changing decision authority. Stop if the fixture needs a host-side grader or the approach requires changing execution trust.
+**Plan:** Start with a no-write paper collection on the existing SDK: two shelf groups, order/cutoff witnesses and a typed visibility setting. Keep paper facts, request and examples in the fixture. Add the smallest exact-source settings entry into the existing saved-but-unchecked and check pipeline. Use independently supplied expectations, never observed answers. Preserve previous source, inputs, artifact bytes and separate decisions. Do not add UI, change the packet builder, or start the authored manual-write slice.
+**Verification plan:**
+- Authored collection → clean installed `createAuthoring()` Send/Confirm/Approve/Activate with real compiler/runtime, two groups, exact order, cutoff and hidden rows.
+- Typed settings revision → same bundle and bytes, new configuration and checked evidence, no provider calls or paper writes, exact source and stale decision controls, wrong expectations ineligible, Live untouched until separate approval and activation.
+- Compatibility → reuse installed Booking and configured lifecycle controls on affected SDK code; check historic packet asset equality.
+**Plan review:** Pending independent architecture review.
+**Approvals:** Not required at this risk level.
+**State:** Blocked
+<!-- agent-workflow:end -->
+
+The grouped authoring baseline is independently testable using the current installed packages. The settings command awaits independent review.
