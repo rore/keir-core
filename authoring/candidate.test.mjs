@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { correctsOnly, prepareCandidateTool, readCandidate, replacesOnly } from './prepare-candidate-v3.mjs';
+import { correctsOnly, prepareCandidateTool, readCandidate, replacesOnly } from './candidate.mjs';
 
 const record = (properties, required = Object.keys(properties)) => ({ type: 'object', properties, required, additionalProperties: false });
 const isolation = {
@@ -38,7 +38,7 @@ test('the structured wire writes Keir source, decodes facts and keeps ordered ex
   const { candidate } = read({ candidate: wire() });
   assert.deepEqual(Object.keys(candidate.programs[0]), ['model', 'entrypoint', 'source']);
   assert.deepEqual(JSON.parse(candidate.programs[0].source), {
-    language: 'keir/3', domain: { id: 'example.records', version: '1', fingerprint: `sha256:${'a'.repeat(64)}` },
+    language: 'keir/5', domain: { id: 'example.records', version: '1', fingerprint: `sha256:${'a'.repeat(64)}` },
     entrypoint: 'Check.Record', name: 'check', steps: [
       { id: 'low', let: { cel: 'input.score == "2"' } },
       { id: 'change', call: 'records.change', args: { note: { literal: 'A "quoted" note' } }, when: 'low',

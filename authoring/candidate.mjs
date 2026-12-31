@@ -1,11 +1,11 @@
-const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+import { validCollection, validCollectionFields } from '../authoring-sdk/collection-fields.mjs';
+import { need, object, Problem, record, size } from './shared.mjs';
+
 const id = value => typeof value === 'string' && /^[A-Za-z][A-Za-z0-9.]{0,99}$/.test(value);
 const text = value => typeof value === 'string' && value.isWellFormed() && value.trim().length > 0;
-const size = value => new TextEncoder().encode(value).length;
 
 const string = (description, pattern) => ({ type: 'string', description, ...(pattern && { pattern }) });
 const list = (items, description) => ({ type: 'array', items, description });
-const object = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 
 // A closed editing form for Keir source. Named maps become lists of rows, so a provider can enforce every object.
 const binding = { description: 'One Keir binding.', anyOf: [
@@ -85,47 +85,100 @@ const published = (values, description) => {
   return { type: 'string', description, ...(choices.length && { enum: choices }) };
 };
 
+const evaluates = hook => hook?.consumer?.kind === 'EVALUATION';
+
+// ---- Views. An evaluation can place each record in a section. A collection also groups, orders and limits the records.
+const plain = { type: 'string' };
+const viewSchema = object({
+  entrypoint: string('The evaluation entrypoint that supplies the sections.'),
+  sectionField: string('The declared String output field that identifies a section.'),
+  sections: list(object({ id: string('A stable section ID.'), label: string('Its plain-text label.') }), 'Sections in presentation order.'),
+});
+const count = { type: 'integer', minimum: 0, maximum: 64 };
+const collectionExpected = object({
+  groups: { type: 'array', maxItems: 64, items: object({
+    id: plain, matched: count,
+    shown: { type: 'array', maxItems: 64, items: plain, description: 'Exact action IDs in display order, after the limit.' },
+  }), description: 'Expected group results in display order. Include empty fixed sections.' },
+  hidden: count,
+  belowCutoff: count,
+});
+function collectionView({ entrypoint, fields }) {
+  const sortFields = Object.keys(fields.sort);
+  const collection = object({
+    groupBy: fields.groups.length ? { anyOf: [{ type: 'string', enum: fields.groups }, { type: 'null' }] } : { type: 'null' },
+    order: { type: 'array', maxItems: sortFields.length ? 3 : 0,
+      description: 'Order within each group. Distinct fields only. Missing placement is independent of direction.',
+      items: object({
+        field: { type: 'string', ...(sortFields.length && { enum: sortFields }) },
+        direction: { type: 'string', enum: ['asc', 'desc'] },
+        missing: { type: 'string', enum: ['first', 'last'] },
+      }) },
+    limit: { anyOf: [{ type: 'integer', minimum: 1, maximum: fields.maxPerGroup }, { type: 'null' }],
+      description: 'Maximum displayed records per group, or null. All matching records are ordered before applying the limit.' },
+  });
+  return object({ ...viewSchema.properties, entrypoint: { type: 'string', enum: [entrypoint] }, collection });
+}
+
+// ---- Links between programs. `relationship` is an index in the host's relationship list.
+const occurrence = object({ hook: plain, step: { type: ['string', 'null'] } });
+const linkSchema = object({ relationship: { type: 'integer' }, from: occurrence, to: occurrence, example: plain });
+const dependencySchema = object({ outcome: { type: 'integer' }, hooks: { type: 'array', items: plain },
+  mode: { type: 'string', enum: ['independent', 'linked'] }, links: { type: 'array', items: linkSchema } });
+
+const settingsSchema = { anyOf: [object({
+  type: string('The exact settings record named by the published model.'),
+  defaults: string('JSON object text containing the initial settings values.'),
+}), { type: 'null' }] };
+
 // The host passes the isolation declaration of the current scope, so each case can use only its operations, arguments and facts.
 // It also passes the current catalog entries, so each program can name only a published model and entrypoint,
-// and the current snapshot and base, so neither has to be copied.
+// and the current snapshot and base, so neither has to be copied. Fields for views, settings and links appear only when
+// an offered entry can use them.
 export function prepareCandidateTool(isolation, entries = [], { snapshot, base } = {}) {
   const { initial, operations } = declared(isolation), label = '^[A-Za-z][A-Za-z0-9.]*$';
+  const hooks = entries.flatMap(entry => Object.entries(entry?.entrypoints ?? {}));
+  const evaluation = hooks.some(([, hook]) => evaluates(hook)), { collection } = isolation ?? {};
+  const grouped = hooks.some(([name, hook]) => name === collection?.entrypoint && evaluates(hook)) && validCollectionFields(collection.fields);
   const row = (operation, args, facts) => object({
     id: string('An ID unique in this case.', label), operation, args,
-    facts: { ...facts, description: 'What the person agreed should be observed after this action.' },
+    facts: { ...facts, description: 'Expected result for this example from the requested behavior.' },
   });
+  const example = {
+    id: string('A unique ID.', label),
+    initial: initial.schema,
+    actions: list(operations.length ? { anyOf: operations.map(({ id, args, facts }) =>
+      row({ type: 'string', enum: [id] }, args.schema, facts.schema)) }
+      : row(string('A declared operation ID.'), field(null, 'input').schema, field(null, 'observation').schema), 'Ordered actions.'),
+  };
   return { name: 'prepare_candidate',
-    description: 'Prepare a proposal from the agreed scope, declared programs and independent cases. Does not save or check it.',
+    description: 'Prepare a supported request with its material constraints, declared programs and independent examples. This does not save anything.',
     parameters: object({ candidate: object({
       snapshot: published([snapshot], 'The current catalog snapshot, copied exactly.'),
       base: published([base], 'The current base, copied exactly.'),
       agreement: object({
-        outcomes: list(string('One agreed outcome in plain language.'), 'At least one.'),
-        exclusions: list(string('One agreed exclusion or limit in plain language.'), 'Empty when there are none.'),
+        outcomes: list(string('One intended outcome in plain language.'), 'At least one.'),
+        exclusions: list(string('One exclusion or limit the person requested or accepted, in plain language.'), 'Empty when there are none.'),
+        ...(hooks.length > 1 && { dependencies: list(dependencySchema,
+          'For multiple programs, one record for each outcome, using its 1-based number. Use [] for one program.') }),
       }),
       programs: list(object({
         model: published(entries.map(entry => entry?.model?.digest), 'The digest of the published model that declares this entrypoint.'),
-        entrypoint: published(entries.flatMap(entry => Object.keys(entry?.entrypoints ?? {})), 'The declared entrypoint ID.'),
+        entrypoint: published(hooks.map(([name]) => name), 'The declared entrypoint ID.'),
         domain: object({ id: string('The domain ID of that model.'), version: string('The domain version of that model.') }),
         name: string('A short source label.', '^[a-z][a-z0-9-]*$'),
-        steps: list(step, 'One to eight ordered Keir steps.'),
+        steps: list(step, evaluation
+          ? 'One to eight ordered steps. For a constant evaluation, bind a Boolean literal true and use it for a Boolean result.'
+          : 'One to eight ordered Keir steps.'),
         return: bindings('The Keir return record: every required output field of the entrypoint.'),
+        ...(entries.some(entry => entry?.params !== undefined) && { params: settingsSchema }),
       }), 'One program per used entrypoint. The language and model fingerprint are added for you.'),
-      cases: list(object({
-        id: string('A unique ID.', label),
-        initial: initial.schema,
-        actions: list(operations.length ? { anyOf: operations.map(({ id, args, facts }) =>
-          row({ type: 'string', enum: [id] }, args.schema, facts.schema)) }
-          : row(string('A declared operation ID.'), field(null, 'input').schema, field(null, 'observation').schema), 'Ordered actions.'),
-      }), 'Independent examples, including a match and a close miss.'),
+      cases: list(grouped ? { anyOf: [object(example), object({ ...example, collectionExpected })] } : object(example),
+        'Independent examples, including a match and a close miss.'),
+      ...(evaluation && { view: { anyOf: [viewSchema, { type: 'null' }, ...(grouped ? [collectionView(collection)] : [])] } }),
     }) }),
   };
 }
-
-class Problem extends Error {
-  constructor(path, expected) { super(expected); this.path = path; }
-}
-const need = (valid, path, expected) => { if (!valid) throw new Problem(path, expected); };
 
 function fields(value, names, path) {
   need(record(value), path, `an object with ${names.join(', ')}`);
@@ -186,16 +239,27 @@ function readStep(value, path) {
     ...(value.when !== null && { when: words(value.when, `${path}/when`) }),
     ...(Object.keys(handlers).length > 0 && { onError: handlers }) };
 }
+function readSettings(value, entry, path) {
+  if (entry?.params === undefined) {
+    need(value === undefined || value === null, path, 'null for a program without declared settings');
+    return undefined;
+  }
+  need(record(value) && Object.keys(value).length === 2 && value.type === entry.params
+    && typeof value.defaults === 'string' && size(value.defaults) <= 8192, path, 'the published settings record and its bounded initial values');
+  return { type: value.type, defaults: jsonObject(value.defaults, path) };
+}
 // The compiler still checks this source against the language and the trusted model.
-function readProgram(value, path) {
+function readProgram(wire, path, entries) {
+  const { params, ...known } = wire ?? {}, value = record(wire) ? known : wire;
   fields(value, ['model', 'entrypoint', 'domain', 'name', 'steps', 'return'], path);
   need(typeof value.model === 'string' && /^sha256:[a-f0-9]{64}$/.test(value.model), `${path}/model`, 'a published model digest');
   fields(value.domain, ['id', 'version'], `${path}/domain`);
   const { model } = value, entrypoint = identifier(value.entrypoint, `${path}/entrypoint`);
-  return { model, entrypoint, source: JSON.stringify({ language: 'keir/3',
+  const settings = readSettings(params, entries.find(entry => entry.model?.digest === model), `${path}/params`);
+  return { model, entrypoint, source: JSON.stringify({ language: 'keir/5',
     domain: { id: words(value.domain.id, `${path}/domain/id`), version: words(value.domain.version, `${path}/domain/version`), fingerprint: model },
     entrypoint, name: words(value.name, `${path}/name`), steps: items(value.steps, 1, 8, `${path}/steps`, readStep),
-    return: { record: readBindings(value.return, `${path}/return`) } }) };
+    return: { record: readBindings(value.return, `${path}/return`) }, ...(settings && { params: settings }) }) };
 }
 
 function readDeclared(value, declaration, path) {
@@ -220,27 +284,113 @@ function readCase(value, path, { initial, operations }) {
   need(size(JSON.stringify(result)) <= 32000, path, 'at most 32000 bytes');
   return result;
 }
+function readCollectionCase(wire, path, declarations, view) {
+  const { collectionExpected, ...value } = wire ?? {};
+  const result = readCase(value, path, declarations);
+  need(validExpected(collectionExpected, result.actions, view), `${path}/collectionExpected`, 'independent group membership, order and counts');
+  return { ...result, collectionExpected: structuredClone(collectionExpected) };
+}
+
+const exact = (value, schema) => record(value) && Object.keys(value).length === schema.required.length
+  && schema.required.every(name => Object.hasOwn(value, name));
+const bounded = (value, bytes) => text(value) && value.trim() === value && size(value) <= bytes;
+export const validView = view => exact(view, viewSchema)
+  && typeof view.entrypoint === 'string' && /^[A-Za-z][A-Za-z0-9.]{0,99}$/.test(view.entrypoint)
+  && typeof view.sectionField === 'string' && /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(view.sectionField)
+  && Array.isArray(view.sections) && view.sections.length >= 1 && view.sections.length <= 16
+  && view.sections.every(section => exact(section, viewSchema.properties.sections.items)
+    && bounded(section.id, 64) && bounded(section.label, 120))
+  && new Set(view.sections.map(({ id }) => id)).size === view.sections.length;
+
+function readView(value, isolation, entries) {
+  if (value === undefined || value === null) return undefined;
+  const { collection, ...ordinary } = record(value) ? value : {}, { entrypoint, fields: offered } = isolation?.collection ?? {};
+  need(!record(value) || !Object.hasOwn(value, 'collection') || ordinary.entrypoint === entrypoint
+    && entries.some(entry => evaluates(entry.entrypoints?.[entrypoint])) && validCollection(collection, offered, ordinary.sections),
+  '/candidate/view/collection', 'a collection using the declared fields and bounds');
+  need(validView(ordinary), '/candidate/view', 'null or a valid ordered section definition');
+  return structuredClone(value);
+}
+
+// The expected groups must account for every action of the example exactly once.
+function validExpected(expected, actions, { collection, sections }) {
+  if (!exact(expected, collectionExpected) || !Array.isArray(expected.groups) || expected.groups.length > 64
+      || ![expected.hidden, expected.belowCutoff].every(value => Number.isInteger(value) && value >= 0 && value <= actions.length))
+    return false;
+  const fixed = collection.groupBy === null;
+  if (fixed && expected.groups.length !== sections.length) return false;
+  const groupIds = new Set(), unused = new Set(actions.map(({ id }) => id));
+  let matched = 0;
+  for (const [index, group] of expected.groups.entries()) {
+    if (!exact(group, collectionExpected.properties.groups.items)
+        || typeof group.id !== 'string' || !group.id.length || !group.id.isWellFormed() || size(group.id) > 256
+        || groupIds.has(group.id) || fixed && group.id !== sections[index].id
+        || !Number.isInteger(group.matched) || group.matched < (fixed ? 0 : 1) || group.matched > actions.length
+        || !Array.isArray(group.shown) || group.shown.length !== Math.min(group.matched, collection.limit ?? group.matched)
+        || !Array.from(group.shown).every(id => unused.delete(id))) return false;
+    groupIds.add(group.id);
+    matched += group.matched;
+  }
+  return matched + expected.hidden === actions.length && unused.size === expected.hidden + expected.belowCutoff;
+}
+
+// Checks the form of each outcome's links. Whether a link holds is checked against the programs, the host's facts and the examples.
+function readDependencies(value, { outcomes }, programs, cases) {
+  const path = '/agreement/dependencies', valid = (ok, at) => need(ok, at, 'the hooks and links of each outcome, in order');
+  if (programs.length === 1) {
+    valid(value === undefined || Array.isArray(value) && !value.length, path);
+    return undefined;
+  }
+  valid(Array.isArray(value) && value.length === outcomes.length, path);
+  const hooks = new Set(programs.map(program => program.entrypoint)), covered = new Set();
+  for (const [index, row] of value.entries()) {
+    const at = `${path}/${index}`;
+    valid(exact(row, dependencySchema) && row.outcome === index + 1 && Array.isArray(row.hooks) && row.hooks.length
+      && row.hooks.length === new Set(row.hooks).size && row.hooks.every(hook => hooks.has(hook))
+      && ['independent', 'linked'].includes(row.mode) && Array.isArray(row.links) && row.links.length <= 8
+      && (row.mode === 'linked') === (row.links.length > 0), at);
+    row.hooks.forEach(hook => covered.add(hook));
+    for (const [number, link] of row.links.entries())
+      valid(exact(link, linkSchema) && Number.isInteger(link.relationship) && link.relationship >= 0 && link.relationship < 64
+        && cases.some(example => example.id === link.example)
+        && [link.from, link.to].every(end => exact(end, occurrence) && row.hooks.includes(end.hook)
+          && (end.step === null || typeof end.step === 'string'))
+        && link.from.hook !== link.to.hook, `${at}/links/${number}`);
+    if (row.mode !== 'linked') continue;
+    const connected = new Set(row.hooks.slice(0, 1));
+    for (let pass = 1; pass < row.hooks.length; pass++) for (const { from, to } of row.links)
+      if (connected.has(from.hook) || connected.has(to.hook)) { connected.add(from.hook); connected.add(to.hook); }
+    valid(connected.size === row.hooks.length, at);
+  }
+  valid(covered.size === hooks.size, path);
+  return value;
+}
 
 // Checks the wire shape, writes each Keir source and splits every case into its actions and ordered expectations. Returns {candidate} or {problem: {path, expected}}.
 // The path never contains authored values. The host resolves snapshot, base and model authority,
 // and validates the typed facts and operations against those declarations.
-export function readCandidate(args, isolation) {
+export function readCandidate(args, isolation, entries = []) {
   try {
     fields(args, ['candidate'], '');
-    const { candidate } = args;
+    need(record(args.candidate), '/candidate', 'an object with snapshot, base, agreement, programs, cases');
+    need(size(JSON.stringify(args.candidate)) <= 65536, '/candidate', 'at most 65536 bytes');
+    const { view: wireView, ...candidate } = args.candidate;
     fields(candidate, ['snapshot', 'base', 'agreement', 'programs', 'cases'], '/candidate');
-    need(size(JSON.stringify(candidate)) <= 65536, '/candidate', 'at most 65536 bytes');
     for (const name of ['snapshot', 'base'])
       need(text(candidate[name]) && size(candidate[name]) <= 256, `/candidate/${name}`, 'the exact current value');
-    fields(candidate.agreement, ['outcomes', 'exclusions'], '/candidate/agreement');
-    const agreement = { outcomes: items(candidate.agreement.outcomes, 1, 16, '/candidate/agreement/outcomes', words),
-      exclusions: items(candidate.agreement.exclusions, 0, 16, '/candidate/agreement/exclusions', words) };
-    const programs = items(candidate.programs, 1, 8, '/candidate/programs', readProgram);
+    need(record(candidate.agreement), '/candidate/agreement', 'an object with outcomes, exclusions');
+    const { dependencies: links, ...agreed } = candidate.agreement;
+    fields(agreed, ['outcomes', 'exclusions'], '/candidate/agreement');
+    const agreement = { outcomes: items(agreed.outcomes, 1, 16, '/candidate/agreement/outcomes', words),
+      exclusions: items(agreed.exclusions, 0, 16, '/candidate/agreement/exclusions', words) };
+    const programs = items(candidate.programs, 1, 8, '/candidate/programs', (program, at) => readProgram(program, at, entries));
     unique(programs, 'entrypoint', '/candidate/programs');
-    const declarations = declared(isolation);
-    const cases = items(candidate.cases, 1, 16, '/candidate/cases', (scenario, at) => readCase(scenario, at, declarations));
+    const view = readView(wireView, isolation, entries), declarations = declared(isolation);
+    const cases = items(candidate.cases, 1, 16, '/candidate/cases', (scenario, at) => (view?.collection ? readCollectionCase : readCase)(scenario, at, declarations, view));
     unique(cases, 'id', '/candidate/cases');
-    return { candidate: { snapshot: candidate.snapshot, base: candidate.base, agreement, programs, cases } };
+    const dependencies = readDependencies(links, agreement, programs, cases);
+    return { candidate: { snapshot: candidate.snapshot, base: candidate.base, agreement: { ...agreement, ...(dependencies && { dependencies }) },
+      programs, cases, ...(view && { view }) } };
   } catch (error) {
     if (!(error instanceof Problem)) throw error;
     return { problem: { path: error.path || '/', expected: error.message } };

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareSemantics, readHostSemantics, undescribedUse } from './host-semantics.mjs';
+import { compareSemantics } from '../authoring-sdk/identity-bytes.mjs';
+import { readHostSemantics, undescribedUse } from './host-semantics.mjs';
 
 const entries = [
   { model: { digest: 'sha256:a' }, domain: { id: 'example.first', version: '1' },
