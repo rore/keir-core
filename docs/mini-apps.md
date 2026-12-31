@@ -64,8 +64,8 @@ In a Node.js application, the [authoring SDK](../authoring-sdk/README.md) does t
 There is no special "mini-app language". Each part is an ordinary extension with its own source and its own model. This is the one that blocks the loan, as the assistant wrote it, shown here as YAML:
 
 ```yaml
-language: keir/3
-domain: {id: daymark.shared-before-complete.team, version: '1', fingerprint: 'sha256:3ddb5cc64c85dd9001b86603c71226c1ceb8e9bdbbe6f86ece76efb66ec9b2af'}
+language: keir/5
+domain: {id: daymark.shared-before-complete.team, version: '1', fingerprint: 'sha256:28d11fb0fbbc6dc6d514e99382260e13d6f5ec37914e00a72e66f5aa3d6ce8cd'}
 entrypoint: TaskBeforeComplete
 name: loan-return-gate
 steps:
@@ -108,9 +108,9 @@ The manifest lists each moment with the hash of its compiled extension. This is 
 {
   "format": "keir-mini-app/1",
   "hooks": {
-    "TaskBeforeComplete": "sha256:7f4303c3e5143825547c1811e138bd58aaa948fd1ed30a04bf965b38324f51ce",
-    "TaskCompleted": "sha256:a485f57a03ceb6693a2032a77aa12af7f035b4f073db1876b5d5f770676669b8",
-    "TaskCreated": "sha256:72d2a39c2410b6b9092ee1613fb1a6bd8a12f49bcf19405cd8e76d51f4a384ed"
+    "TaskBeforeComplete": "sha256:cf3890cea3514b869444d57a7b935d83eaa373f6bb6879fb196586b1df325c88",
+    "TaskCompleted": "sha256:391221b65202e82b9f6123cab13dafaa6d8f68d3386a73d7b7ea64fb1407d1dd",
+    "TaskCreated": "sha256:896335270088ffc14a4639c9ec103aa554fcfb0c85510638e6d3d9257c4d3b50"
   }
 }
 ```

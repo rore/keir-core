@@ -119,3 +119,12 @@ Run on a copy, with the earlier build for comparison. The real demo hasn't been 
 ## Before the final merge
 
 The package pair still needs a release. Then verify the exact Daymark commit with released provenance. Keep paid authoring and live demo migration separate.
+
+## Release text
+
+The guides and the README inside the SDK package still called 0.1.2 the released version and marked shipped features as unreleased. Published packages can't be changed, so the release must be cut after this text is corrected.
+
+- Branch `work/release-0.6.0` updates the guides, the SDK README and the example's package names. It lands only when the owner approves the release, because its links point to the new release pages.
+- Packages built from `ed18dcb` pass `verify-core-release.py`. Only the SDK archive differs from the `13e7412` build. The booking example runs from those packages as its README describes.
+- The mini-app guide's rule and manifest were recompiled in the current format.
+- After publication, Daymark must pin the published SDK archive and run its hosted suite once more.

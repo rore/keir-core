@@ -6,24 +6,23 @@ You supply the parts that only your application knows: what extensions may use, 
 
 This guide is for developers. If Keir is new to you, read [Inside Keir](https://github.com/rore/keir-core/blob/main/docs/inside-keir.md) first.
 
-**What's released.** Authoring SDK 0.1.2 with `@keir/runtime-node` 0.5.2. This guide describes the next release, which uses a newer format, so read the [guide for 0.1.2](https://github.com/rore/keir-core/blob/11a68a1bfe9ea551d6467ad32abda936d49013f5/authoring-sdk/README.md) to use the released packages. Sections marked *not released yet* are new since then. The SDK is experimental, so its API can change between versions.
+**Versions.** This guide is for authoring SDK 0.2.0 with `@keir/runtime-node` 0.6.0. The SDK is experimental, so its API can change between versions.
 
 ## Run the example
 
 The [example](https://github.com/rore/keir-core/tree/main/examples/authoring) is a small booking app. An administrator describes what should happen to bookings with guests, and the app then does it.
 
-You need Node.js 24.14.1 or later and Java 21. Get a copy of the released version and run it:
+You need Node.js 24.14.1 or later and Java 21. Get the example and the packages, then run it:
 
 ```sh
-git clone https://github.com/rore/keir-core.git
+git clone --depth 1 --branch v0.6.0 https://github.com/rore/keir-core.git
 cd keir-core
-git checkout 11a68a1  # the last version for these packages
 cd examples/authoring
 RELEASES=https://github.com/rore/keir-core/releases/download
-curl -fLO "$RELEASES/v0.5.2/keir-runtime-node-0.5.2.tgz" &&
-curl -fLO "$RELEASES/authoring-sdk-v0.1.2/keir-authoring-0.1.2.tgz" &&
-curl -fsSL "$RELEASES/v0.5.2/SHA256SUMS" | sha256sum --check --ignore-missing &&
-curl -fsSL "$RELEASES/authoring-sdk-v0.1.2/SHA256SUMS" | sha256sum --check &&
+curl -fLO "$RELEASES/v0.6.0/keir-runtime-node-0.6.0.tgz" &&
+curl -fLO "$RELEASES/authoring-sdk-v0.2.0/keir-authoring-0.2.0.tgz" &&
+curl -fsSL "$RELEASES/v0.6.0/SHA256SUMS" | sha256sum --check --ignore-missing &&
+curl -fsSL "$RELEASES/authoring-sdk-v0.2.0/SHA256SUMS" | sha256sum --check &&
 npm install &&
 node run.mjs
 ```
@@ -35,12 +34,11 @@ It stops if a checksum doesn't match. If your Mac has no `sha256sum`, use `shasu
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-git clone https://github.com/rore/keir-core.git
+git clone --depth 1 --branch v0.6.0 https://github.com/rore/keir-core.git
 cd keir-core
-git checkout 11a68a1  # the last version for these packages
 cd examples/authoring
 $releases = 'https://github.com/rore/keir-core/releases/download'
-$packages = @{ 'v0.5.2' = 'keir-runtime-node-0.5.2.tgz'; 'authoring-sdk-v0.1.2' = 'keir-authoring-0.1.2.tgz' }
+$packages = @{ 'v0.6.0' = 'keir-runtime-node-0.6.0.tgz'; 'authoring-sdk-v0.2.0' = 'keir-authoring-0.2.0.tgz' }
 foreach ($release in $packages.Keys) {
   $file = $packages[$release]
   Invoke-WebRequest -UseBasicParsing "$releases/$release/$file" -OutFile $file
@@ -95,7 +93,7 @@ Asking a question about a proposal doesn't remove it. You can still confirm it, 
 
 ### Change a proposal or a saved version
 
-*Not released yet.* These options on `send` say exactly what the message is about:
+These options on `send` say exactly what the message is about:
 
 | Option | Effect |
 | --- | --- |
@@ -139,7 +137,7 @@ This is most of the work. Start from the example's [host.mjs](https://github.com
 
 Two more are optional. `validatePlan()` rejects a proposal that your application can't support. `validateTrace()` checks that the reported results and the extensions that ran agree.
 
-**If your models never change while the application runs**, there's less to write (*not released yet*). Pass their bytes instead of `discover()` and `resolveDefinition()`, and pass `semantics` and `isolation` as plain objects:
+**If your models never change while the application runs**, there's less to write. Pass their bytes instead of `discover()` and `resolveDefinition()`, and pass `semantics` and `isolation` as plain objects:
 
 ```js
 host: { id: 'example.bookings', models: [bookingModelBytes], semantics, isolation, observeCase }
@@ -155,11 +153,11 @@ The SDK checks this setup when it starts. The assistant is offered only moments 
 
 One host can offer several moments, such as "after a loan is added" and "before it's completed". The assistant can then propose several extensions that work together as a [mini-app](https://github.com/rore/keir-core/blob/main/docs/mini-apps.md).
 
-**If one extension's write makes another one run** in the same action (*not released yet*), declare `nestedInvocation: { version: 1, from, capability, to }` on that action in `isolation()`. Then report the second run with `nested: { from, writeStep }`, where `writeStep` is the step that made the write. Report it only if you saw that call happen.
+**If one extension's write makes another one run** in the same action, declare `nestedInvocation: { version: 1, from, capability, to }` on that action in `isolation()`. Then report the second run with `nested: { from, writeStep }`, where `writeStep` is the step that made the write. Report it only if you saw that call happen.
 
 #### Settings
 
-*Not released yet.* With a [model that has settings](https://github.com/rore/keir-core/blob/main/docs/specs/configured-settings.md), a proposal also contains their values.
+With a [model that has settings](https://github.com/rore/keir-core/blob/main/docs/specs/configured-settings.md), a proposal also contains their values.
 
 - `observeCase()` receives the exact values as `params`. Pass them to `prepareMiniApp()`.
 - Report each run with the `configDigest` that the runtime returned. The SDK rejects a result that ran with other values.
@@ -167,7 +165,7 @@ One host can offer several moments, such as "after a loan is added" and "before 
 
 #### Read-only evaluations
 
-*Not released yet.* An [evaluation](https://github.com/rore/keir-core/blob/main/docs/specs/host-model-binding.md#read-only-evaluation) works out a result for one record, such as whether a view shows it. Describe its input and every returned field, and offer an action that runs only that evaluation. An example compares the complete result.
+An [evaluation](https://github.com/rore/keir-core/blob/main/docs/specs/host-model-binding.md#read-only-evaluation) works out a result for one record, such as whether a view shows it. Describe its input and every returned field, and offer an action that runs only that evaluation. An example compares the complete result.
 
 A proposal for a view can include `source.view`: the moment, the field that names the section, and the sections with their labels. Keep it together with the checked extension. [Show a saved view](#show-a-saved-view) runs it on real records.
 
@@ -280,7 +278,7 @@ For `revise-settings`, pass the current command `version`, an `operationId`, the
 
 ## Show a saved view
 
-*Not released yet.* An evaluation answers for one record. `evaluateReviewCollection` from `@keir/authoring/review-collection` runs it for many, then groups, sorts and limits them:
+An evaluation answers for one record. `evaluateReviewCollection` from `@keir/authoring/review-collection` runs it for many, then groups, sorts and limits them:
 
 ```js
 const view = await evaluateReviewCollection({
@@ -308,7 +306,7 @@ The [planned tasks test](https://github.com/rore/keir-core/blob/main/examples/au
 
 ## Preview changes and apply them
 
-*Not released yet.* Suppose an extension adds a tag to each selected record that matches. Someone should see the exact changes first, then run exactly those. Two functions help:
+Suppose an extension adds a tag to each selected record that matches. Someone should see the exact changes first, then run exactly those. Two functions help:
 
 | | What it does |
 | --- | --- |
