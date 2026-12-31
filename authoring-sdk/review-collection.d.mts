@@ -63,7 +63,7 @@ export function evaluateReviewCollection<Record extends { id: string }>(input: {
   deadline: Deadline;
   signal?: AbortSignal;
 }): Promise<ReviewCollection>;
-type CollectionExpected = {
+export type CollectionExpected = {
   groups: readonly { id: string; matched: number; shown: readonly string[] }[];
   hidden: number;
   belowCutoff: number;
