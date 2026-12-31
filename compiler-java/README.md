@@ -36,7 +36,7 @@ Starting Java takes far longer than compiling one source. To compile many, such 
 Build it against the compiler JAR your host pins:
 
 ```sh
-node compiler-java/batch/build.mjs keir-compiler-java-0.5.0-cli.jar keir-compiler-batch.jar
+node compiler-java/batch/build.mjs keir-compiler-java-<version>-cli.jar keir-compiler-batch.jar
 ```
 
 The same JDK build always produces the same bytes. Pin them next to the compiler. The [authoring SDK](../authoring-sdk/README.md) includes a built launcher. The compiler ZIP doesn't.

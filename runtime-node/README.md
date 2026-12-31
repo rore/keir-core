@@ -53,6 +53,6 @@ For an evaluation, use the result only if the run completed in time with empty e
 
 For a pre-operation decision, consume the complete outcome and require valid COMPLETED ALLOW with empty effects before continuing. DENY or failed evaluation blocks the native operation; a handled business rejection returning ALLOW still blocks. Recheck native permissions, selection and mutable facts before commit, within the original deadline. Cancellation closes the attempt. Keep the native result separate from the decision.
 
-See [which formats go together](https://github.com/rore/keir-core/blob/main/docs/specs/compiler-artifact.md#source-and-artifact-identity) when you select packages.
+See [the document formats](https://github.com/rore/keir-core/blob/main/docs/specs/compiler-artifact.md#source-and-artifact-identity) when you select packages.
 
 [API signatures](https://github.com/rore/keir-core/blob/main/docs/specs/host-model-binding.md#api-shapes) · [Write evidence](https://github.com/rore/keir-core/blob/main/docs/specs/runtime.md#write-evidence) · [Decision walkthrough](https://github.com/rore/keir-core/blob/main/docs/quickstart.md#try-a-pre-operation-decision)

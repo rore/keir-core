@@ -10,7 +10,7 @@ The compiler accepts UTF-8 JSON or [restricted YAML](compiler-artifact.md#input-
 
 | Field | Meaning |
 | --- | --- |
-| `language` | `keir/3`, or `keir/5` for an extension with [settings](configured-settings.md) or [text matching](review-text.md). It must fit the model's format. See [which formats go together](compiler-artifact.md#source-and-artifact-identity). |
+| `language` | `keir/5`. |
 | `domain` | Exactly `id`, `version` and `fingerprint`. The first two equal the model's domain fields. The fingerprint is the model's [canonical digest](compiler-artifact.md#canonical-bytes-and-digest-rules): `sha256:` plus 64 lowercase hexadecimal digits. |
 | `entrypoint` | The ID of a declared [entrypoint](domain-model.md#entrypoints). It sets the input and output records and which calls are allowed. |
 | `name` | A label matching `[a-z][a-z0-9-]{0,63}`. |
@@ -95,7 +95,7 @@ The model's [types](domain-model.md#types) are scalars, bounded lists of scalars
 | Values | Boolean, String and Integer constants, names that are in scope, and declared fields |
 | Logic | `!`, `&&`, <code>&#124;&#124;</code> and `?:` with branches of the same scalar type |
 | Comparison | `==` and `!=` on Boolean, String, nominal, enum, Integer and Decimal values; `==` and `<` on Timestamps; `<`, `<=`, `>` and `>=` on numbers |
-| Text | `+` on two plain Strings. In `keir/5`, also [`contains` and `matchesAny`](review-text.md) |
+| Text | `+` on two plain Strings, and [`contains` and `matchesAny`](review-text.md) |
 | Lists | [`value in list` and `size(list)`](workflow-expressions.md#bounded-scalar-lists) |
 | Optional fields | [`has(record.field)`](workflow-expressions.md#optional-fields-and-arguments) |
 | Numbers | [Exact arithmetic, conversions and explicit rounding](workflow-expressions.md#numeric-arithmetic-and-rounding) |
@@ -151,5 +151,5 @@ See [all diagnostics](compiler-artifact.md#diagnostics) and [limits](runtime.md#
 | Decision | [Source](../../examples/node-host/pre-operation/source.yaml) · [Model](../../examples/node-host/pre-operation/dcm.json) | A read, then `ALLOW` or `DENY` with a message |
 | Stock | [Source](../../examples/numeric/stock/source.json) · [Model](../../examples/numeric/stock/dcm.json) | Integers, and using the result of a guarded write |
 | Quote | [Source](../../examples/numeric/quote/source.json) · [Model](../../examples/numeric/quote/dcm.json) | Decimals, rounding and an optional value |
-| Read-only evaluation | [Source](../../conformance/keir-4/evaluation/source.json) · [Model](../../conformance/keir-4/evaluation/dcm.json) | A result for one record that changes nothing |
-| Settings and text matching | [Source](../../conformance/keir-6/text.keir.json) · [Model](../../conformance/keir-6/text-dcm.json) | `params`, `contains` and `matchesAny` |
+| Read-only evaluation | [Source](../../conformance/evaluation/source.json) · [Model](../../conformance/evaluation/dcm.json) | A result for one record that changes nothing |
+| Settings and text matching | [Source](../../conformance/text/text.keir.json) · [Model](../../conformance/text/text-dcm.json) | `params`, `contains` and `matchesAny` |

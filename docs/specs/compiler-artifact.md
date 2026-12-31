@@ -4,24 +4,16 @@ The compiler checks a [Keir source document](language.md) against the applicatio
 
 ## Source and artifact identity
 
-Pick the row that fits what your application offers to extensions, and use every format from that row:
+| Document | `format` | Schema |
+| --- | --- | --- |
+| Source (its field is `language`) | `keir/5` | [source](../../schemas/source.schema.json) |
+| Model | `keir-dcm/6` | [dcm](../../schemas/dcm.schema.json) |
+| Artifact | `keir-artifact/6` | [artifact](../../schemas/artifact.schema.json) |
+| [Scenario](scenarios.md) | `keir-scenario/6` | [scenario](../../schemas/scenario.schema.json) |
 
-| Your extensions | Source | Model | Artifact | Scenario |
-| --- | --- | --- | --- | --- |
-| Have no settings | [`keir/3`](../../schemas/source-3/source.schema.json) | [`keir-dcm/4`](../../schemas/dcm-4/dcm.schema.json) | [`keir-artifact/4`](../../schemas/artifact-4/artifact.schema.json) | [`keir-scenario/4`](../../schemas/scenario-4/scenario.schema.json) |
-| Have [settings](configured-settings.md) that people can change, or use [text matching](review-text.md) | [`keir/5`](../../schemas/source-5/source.schema.json) | [`keir-dcm/6`](../../schemas/dcm-6/dcm.schema.json) | [`keir-artifact/6`](../../schemas/artifact-6/artifact.schema.json) | [`keir-scenario/6`](../../schemas/scenario-6/scenario.schema.json) |
+The compiler and runtimes accept only these. The numbers differ because each document changes separately. A schema checks only a document's structure. The compiler and runtimes check the rest.
 
-Both rows have the same types, numbers, entrypoints and limits. The second adds the two text functions and an optional settings record. The model decides whether its extensions have settings. Formats from different rows don't work together. A schema checks only a document's structure. The compiler and runtimes check the rest.
-
-The released packages support the first row, without [read-only evaluation](domain-model.md#entrypoints). For evaluation and the second row, [build Keir from source](../../CONTRIBUTING.md#build-and-test).
-
-**Producer.** An artifact names the compiler contract that produced it, called the producer. It isn't a package version. The runtimes require this exact name:
-
-| Model | Producer |
-| --- | --- |
-| `keir-dcm/4` | `keir-compiler-java/0.5.0` |
-| `keir-dcm/4` that declares an evaluation entrypoint | `keir-compiler-java/0.6.0`, for every artifact compiled against it |
-| `keir-dcm/6` | `keir-compiler-java/0.8.0` |
+**Producer.** An artifact names the compiler contract that produced it, called the producer: `keir-compiler-java/0.9.0`. It isn't a package version. The runtimes require this exact name.
 
 **Changing an extension.** A new or edited source compiles to new bytes, which need their own approval. Installing another package version doesn't recompile, approve or turn off anything.
 
@@ -35,7 +27,7 @@ java -jar compiler-java/target/keir-compiler-java-0.1.0-SNAPSHOT-cli.jar source.
 
 The CLI writes artifact bytes to stdout on exit 0. On failure it writes an array of `{code,path,message}` diagnostics to stderr. Exit 1 means the compiler rejected the inputs. Exit 2 means the number of arguments is wrong or an input file is unreadable. Use byte-preserving redirection, including PowerShell 7.4 or later on Windows.
 
-In a [release ZIP](../installation.md#use-the-compiler) the JAR is named after the package version, such as `keir-compiler-java-0.5.2-cli.jar`.
+In a [release ZIP](../installation.md#use-the-compiler) the JAR is named after the package version, such as `keir-compiler-java-<version>-cli.jar`.
 
 In Java, call `new KeirCompiler().compile(sourceBytes, trustedDcmBytes, KeirCompiler.Environment.supported())`. A successful `Compilation` has `artifact()`, `artifactDigest()` and an empty `diagnostics()` list. A failed compilation returns diagnostics and null artifact bytes and digest. `succeeded()` distinguishes the two outcomes.
 
@@ -67,13 +59,13 @@ An artifact is one JSON object with exactly these fields:
 
 | Field | Content |
 | --- | --- |
-| `format` | The artifact format |
+| `format` | `keir-artifact/6` |
 | `compiler` | The [producer](#source-and-artifact-identity) |
 | `environment` | Exactly `celJava`, `celNode`, `protobufJava` and `protobufNode`, with the versions in [Descriptor/type bridge](#descriptortype-bridge) |
 | `sourceDigest` | The digest of the canonical decoded source |
 | `modelRef` | The [model reference](#model-reference) |
 | `entrypoint` | The ID of the model's entrypoint |
-| `params` | `keir-artifact/6` only: the [settings declaration](configured-settings.md#declare-and-compile) |
+| `params` | Only if the model declares settings: the [settings declaration](configured-settings.md#declare-and-compile) |
 | `expressions`, `steps`, `return` | The compiled program, described below |
 
 ### Model reference

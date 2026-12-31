@@ -90,10 +90,9 @@ test('checked sort keys come only from required typed outputs in proof and proje
   const collection = { groupBy: null, order: [sort('rank', 'desc'), sort('title')], limit: 1 };
   const view = { entrypoint: 'Review', collection, sections, sectionField: 'section' };
   const declaration = { fields, operation: 'review', visibleField: 'visible', reasonField: 'reason' };
-  const model = { format: 'keir-dcm/6', entrypoints: { Review: { output: 'Result', consumer: { kind: 'EVALUATION' } } },
+  const model = { entrypoints: { Review: { output: 'Result', consumer: { kind: 'EVALUATION' } } },
     types: { Result: { fields: { priorityScore: 'Integer' } } } };
   assert.equal(validCollectionOutputs(view, declaration, model), true);
-  assert.equal(validCollectionOutputs(view, declaration, { ...model, format: 'keir-dcm/5' }), false);
   for (const priorityScore of ['String', { type: 'Integer', optional: true }, undefined]) {
     assert.equal(validCollectionOutputs(view, declaration, { ...model,
       types: { Result: { fields: { priorityScore } } } }), false);

@@ -2,8 +2,6 @@
 
 The domain capability model (DCM) says what a host offers to extensions: the moments when they can run, the data they get and the operations they can call. The compiler and runtimes check its structure, references and limits.
 
-Use [`keir-dcm/6`](../../schemas/dcm-6/dcm.schema.json) if people can change an extension's [settings](configured-settings.md) or if extensions use [text matching](review-text.md). Otherwise use [`keir-dcm/4`](../../schemas/dcm-4/dcm.schema.json). See [which formats go together](compiler-artifact.md#source-and-artifact-identity).
-
 The model doesn't say what an event or operation means, or how one affects another. A host that offers AI authoring adds that in a separate [semantics document](host-semantics.md), which never changes the model or its fingerprint.
 
 ## Model fields and identity
@@ -12,13 +10,13 @@ Objects are closed, with unique keys and no extra fields. A null value is invali
 
 | Field | Meaning |
 | --- | --- |
-| `format` | `keir-dcm/4` or `keir-dcm/6`. |
+| `format` | `keir-dcm/6`. See its [schema](../../schemas/dcm.schema.json). |
 | `domain` | Exactly `{id, version}`. Both are nonempty strings. Together with the model's canonical digest they identify the snapshot used to compile and run an extension. |
 | `types` | One to 16 named business types, plus the built-in `String`, `Boolean`, `Timestamp`, `Integer` and `Decimal`. |
 | `capabilities` | Zero to eight named host operations. An empty catalog supports extensions that use only their input and local bindings. |
 | `entrypoints` | One to four named hooks that can run an extension. |
 | `hostKey` | Exactly `{source, type}`. The source is `requestKey`. The type is a nonempty label for the host's native key contract. |
-| `params` | Optional in `keir-dcm/6`, not allowed in `keir-dcm/4`. Names the [settings record](configured-settings.md#declare-and-compile) shared by every entrypoint. |
+| `params` | Optional. Names the [settings record](configured-settings.md#declare-and-compile) shared by every entrypoint. |
 
 The [source document](language.md#source-document) names the domain ID, version and canonical digest. The [compiled artifact](compiler-artifact.md) references the exact model, including its format and descriptor recipe. The digest covers the complete DCM, including unused types and operations. Changing a model field changes the digest. To adopt the new model, recompile and select the new artifact. Existing artifacts continue to require the model they reference.
 
@@ -134,5 +132,5 @@ This table explains the [follow-up model](../../examples/node-host/follow-up/dcm
 
 `TaskId` and `ProjectId` are distinct types, so the extension cannot pass a task ID where a project ID is expected. The example uses the default call and write limits.
 
-For the other two kinds, see the [decision model](../../examples/node-host/pre-operation/dcm.json) and the [evaluation model](../../conformance/keir-4/evaluation/dcm.json).
+For the other two kinds, see the [decision model](../../examples/node-host/pre-operation/dcm.json) and the [evaluation model](../../conformance/evaluation/dcm.json).
 

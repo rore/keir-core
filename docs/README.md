@@ -27,7 +27,7 @@ A coding assistant can do steps 2 and 3 with the [integration checklist](agents/
 
 ## 4. Look up exact behavior
 
-The [Keir specification](specs/README.md) is the complete technical reference. It lists each question with the page that answers it, including [which formats go together](specs/compiler-artifact.md#source-and-artifact-identity). The [JSON schemas](../schemas/) show what the files look like.
+The [Keir specification](specs/README.md) is the complete technical reference. It lists each question with the page that answers it, including the [document formats](specs/compiler-artifact.md#source-and-artifact-identity). The [JSON schemas](../schemas/) show what the files look like.
 
 ## For contributors
 

@@ -46,7 +46,7 @@ The verifier also checks the installed packages against:
 - the [mini-app](specs/mini-app.md) vectors, and the inventory example, which must fail when one write is left out
 - exact evaluation artifacts. Both runtimes must agree on the results and record no effects
 
-If the release profile pairs this Core version with an [authoring SDK](../authoring-sdk/README.md) version, the Core release also contains the SDK. Then the builder verifies the pinned preparation packet, builds the batch launcher against the same compiler JAR included in the compiler ZIP, and builds Studio using locked npm inputs. The verifier installs the SDK without React, checks its declarations and packet, and runs a scripted Send and single and batch compilation.
+The Core release also contains the [authoring SDK](../authoring-sdk/README.md). The builder verifies the pinned preparation packet, builds the batch launcher against the same compiler JAR included in the compiler ZIP, and builds Studio using locked npm inputs. The verifier installs the SDK without React, checks its declarations and packet, and runs a scripted Send and single and batch compilation.
 
 The opt-in `python -B scripts/test-verify-core-release.py --source-probes` check exercises that probe code against local compiler/runtime builds and rejects wrong expectations. It does not install packages or replace the committed-source builder and actual installed-package smoke.
 

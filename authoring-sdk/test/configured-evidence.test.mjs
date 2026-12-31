@@ -1,23 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { digest } from '../identity.mjs';
-import { preparePublishedMiniApp } from '../mini-app-preparation.mjs';
-import { observeHost, validInvocations } from '../verification.mjs';
+import { observeHost, validInvocations, verifyProposal } from '../verification.mjs';
 
-test('configured and evaluation models require their preparation packet before compilation', async () => {
-  const model = digest('published model');
-  for (const [dcm, code] of [
-    [{ format: 'keir-dcm/5' }, 'SETTINGS_PACKET_REQUIRED'],
-    [{ format: 'keir-dcm/4', entrypoints: { Review: { consumer: { kind: 'EVALUATION' } } } }, 'EVALUATION_PACKET_REQUIRED'],
-  ]) {
-    await assert.rejects(preparePublishedMiniApp({ programs: [{ model, entrypoint: 'Review' }], cases: [] }, {
-      check() {}, validatePlan() {},
-      resolveDefinition: () => ({
-        pins: { hook: 'Review', modelRef: { digest: model } },
-        dcmBytes: Buffer.from(JSON.stringify(dcm)),
-      }),
-      compiler: { compile: () => assert.fail('Missing preparation packet reached compilation') },
-    }), { code, path: '/programs' });
+test('a proposal is checked only by the packet that prepared it', async () => {
+  const packet = { manifestDigest: digest('current'), verifyExamples: () => assert.fail('An unverified proposal reached the examples') };
+  const model = JSON.stringify({ format: 'keir-dcm/6', entrypoints: {} });
+  for (const preparation of [undefined, digest('earlier')]) {
+    await assert.rejects(verifyProposal(packet, { programs: [{ model: digest(model), entrypoint: 'Review' }], preparation }, [], {
+      resolveDefinition: () => ({ dcmBytes: Buffer.from(model) }),
+    }), { code: 'REVIEW_UNAVAILABLE', path: '/programs' });
   }
 });
 

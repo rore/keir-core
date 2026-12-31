@@ -96,10 +96,10 @@ export function validateScopedOperations(cases, isolation, entries, { checkExpec
 }
 
 // The caller parses the Core wire, owns the base/snapshot check and supplies
-// current published definitions and the native case validator.
+// current published definitions and the native case validator. Without a packet, the result only shows that the
+// programs compile and fit together. It names no preparation, so it can't become a proposal.
 export async function preparePublishedMiniApp(candidate, { compiler, resolveDefinition, validatePlan, check, signal, useHostRegistry, admit, packet, isolation, params: priorParams }) {
   check(candidate);
-  if (!packet) throw new PreparationError('REVIEW_UNAVAILABLE', '/programs');
   // Freeze the independent expectations before compilation can return anything.
   const cases = candidate.cases.map(scenario => {
     const frozen = json(scenario);
@@ -107,7 +107,7 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
   });
   if (candidate.view !== undefined) {
     const { collection, ...view } = candidate.view ?? {};
-    if (!packet.validView(view) || Object.hasOwn(candidate.view, 'collection')
+    if (!packet?.validView(view) || Object.hasOwn(candidate.view, 'collection')
         && (isolation?.collection?.entrypoint !== view.entrypoint
           || !validCollection(collection, isolation.collection.fields, view.sections)))
       throw new PreparationError('INVALID_EVALUATION_VIEW', '/view');
@@ -153,7 +153,7 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
   for (const [index, { digest: caseDigest, frozen }] of cases.entries())
     validateExpectedRows(JSON.parse(frozen).expected, bundle.bundleDigest, caseDigest, index);
   check(candidate);
-  return { bundleDigest: bundle.bundleDigest, artifacts, cases, preparation: packet.manifestDigest,
+  return { bundleDigest: bundle.bundleDigest, artifacts, cases, ...(packet && { preparation: packet.manifestDigest }),
     ...(configured && { params: bundle.params, configDigest: bundle.configDigest }) };
 }
 

@@ -2,7 +2,7 @@
 
 Settings let people change an extension's values without a new program. For example, a view can have an `excluded` list of up to eight projects, and the extension tests `input.project in params.excluded`. Changing the list keeps the compiled artifact, but the new values need their own check and approval.
 
-Settings need `keir/5` source and a `keir-dcm/6` model. See [which formats go together](compiler-artifact.md#source-and-artifact-identity).
+Settings are optional. The [model](domain-model.md) decides whether its extensions have them.
 
 ## Declare and compile
 

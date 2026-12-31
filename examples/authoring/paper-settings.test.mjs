@@ -10,7 +10,7 @@ import { prepareMiniApp } from '@keir/runtime-node/mini-app';
 
 const domain = { id: 'example.paper-library', version: '1' }, entrypoint = 'ReviewPaper';
 const model = Buffer.from(json({
-  format: 'keir-dcm/5', domain, params: 'Settings', hostKey: { source: 'requestKey', type: 'example.PaperRead' },
+  format: 'keir-dcm/6', domain, params: 'Settings', hostKey: { source: 'requestKey', type: 'example.PaperRead' },
   capabilities: {},
   types: {
     Id: { kind: 'nominal', base: 'String' },

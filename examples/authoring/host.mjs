@@ -51,7 +51,7 @@ export const host = {
     types: model.types, entrypoints: model.entrypoints, capabilities: model.capabilities }] }),
   semantics: () => semantics,
   resolveDefinition: () => ({ definitionId: 'bookings', dcmBytes,
-    pins: { definitionId: 'bookings', hook: HOOK, compiler: 'keir-compiler-java/0.5.0', modelDigest: modelRef.digest, modelRef } }),
+    pins: { definitionId: 'bookings', hook: HOOK, compiler: 'keir-compiler-java/0.9.0', modelDigest: modelRef.digest, modelRef } }),
 
   // What an example can set up, do and observe.
   isolation: () => ({

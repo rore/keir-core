@@ -13,7 +13,7 @@ The exact rules, for looking things up. To learn Keir, start with [Inside Keir](
 | What data, operations and moments can an application offer? | [Application model](domain-model.md) |
 | What do its events and operations mean? | [Host semantics](host-semantics.md) |
 | **Compiling and running** | |
-| What does the compiler produce, and which formats go together? | [Compiler and artifacts](compiler-artifact.md) |
+| What does the compiler produce, and what are the document formats? | [Compiler and artifacts](compiler-artifact.md) |
 | How does an application connect its operations and run an extension? | [Host API](host-model-binding.md) |
 | What happens during a run, a failure or a timeout? What are the limits? | [Runtime](runtime.md) |
 | **Kinds of extensions** | |

@@ -20,25 +20,16 @@ It's part of the authoring SDK. You can use it without the rest of the SDK.
 ```js
 import { loadPreparationPacket, readPackagedPreparationPacket } from '@keir/authoring/preparation-packet';
 
-const options = { shared: true };   // see the table below
-const files = await readPackagedPreparationPacket(options);
-const packet = files && await loadPreparationPacket(files, options);
+const files = await readPackagedPreparationPacket();
+const packet = files && await loadPreparationPacket(files);
 if (!packet) throw new Error('The assistant instructions are missing or changed');
 ```
 
-Choose `options` for your [model](../specs/compiler-artifact.md#source-and-artifact-identity):
+It fits every model, with or without [settings](../specs/configured-settings.md), decisions and read-only evaluations. The assistant gets a field only if your model and `isolation` declare something for it.
 
-| Your model | `options` |
-| --- | --- |
-| `keir-dcm/4` | `{ shared: true }` |
-| `keir-dcm/4` with read-only evaluations | `{ shared: true, evaluation: true }`. For grouped views, add `collection: true` |
-| `keir-dcm/6` | `{ shared: true, settings: true, evaluation: true, collection: 'v12' }` |
+`packet.instructions` is the text for the assistant, and the functions below are on `packet`. `packet.manifestDigest` identifies these instructions and checks. `loadPreparationPacket` runs nothing if a file is missing or changed.
 
-These options aren't released yet. With SDK 0.1.2, call both functions without options.
-
-`packet.instructions` is the text for the assistant, and the functions below are on `packet`. `packet.manifestDigest` identifies the instructions that you loaded.
-
-With each proposal, save the `preparation` value that `preparePublishedMiniApp` from `@keir/authoring/mini-app-preparation` returns. It names the instructions and checks that this proposal was made with, and can differ from `packet.manifestDigest`.
+With each proposal, save the `preparation` value that `preparePublishedMiniApp` from `@keir/authoring/mini-app-preparation` returns. It says which instructions and checks this proposal was made with. After you update the SDK, prepare open proposals again. Approved extensions keep running.
 
 ### Build the proposal tool
 

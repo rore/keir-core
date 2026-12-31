@@ -53,3 +53,15 @@ This is a one-off local job, not a product feature.
 - Rehearse on a copy. Recompile each saved customization in the current format, run its own saved examples, and compare the results with the earlier build's.
 - Settle an interrupted **Apply once** run on the earlier build first.
 - Then migrate the real store and check the customizations in the running demo.
+
+## Core cutover
+
+- **One format.** The compiler and both runtimes accept only the current source, model, artifact and scenario formats, with one producer. The older schemas, fixtures and dead prototypes are gone. Producer tests only check rejection.
+- **One instruction set.** The SDK ships three files: instructions, language and one checker. One pin covers all of their bytes. A missing or changed file is refused before any of its code runs.
+- **Old and new checker compared.** They gave the same answer in all 1,695 comparisons, over 2,748 altered copies, except for these accepted differences:
+  - Changed copies of a fixed Integer output now keep their type. Before, they could never compile, so they proved nothing.
+  - Models without settings now also get changed copies of Integer outputs.
+  - A few problems name a more exact place.
+- **What `preparation` means now.** A new proposal must come from the current instructions and checks, and an open proposal from earlier ones is no longer offered. For an approved extension the value only records its origin, so a later SDK doesn't turn it off.
+- **Removed on purpose.** Reading stored SDK state from before approvals recorded what they ran against, and the links that the review guessed by itself. Links that a proposal declares are still checked.
+- **Known gap until the next release.** The released packages can't run the new format. The install pages say so and link to the matching earlier guides.

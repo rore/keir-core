@@ -1,14 +1,11 @@
 // Run from a consumer with the candidate SDK and runtime installed.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { createAuthoring, sqliteStore } from '@keir/authoring';
 import { createCompiler } from '@keir/authoring/compiler';
 import { digest, json } from '@keir/authoring/identity';
 import { PreparationError, preparePublishedMiniApp } from '@keir/authoring/mini-app-preparation';
-import { CURRENT_EVALUATION_PACKET_PIN, EVALUATION_PACKET_PIN, SHARED_PACKET_PIN, SHARED_V8_PACKET_PIN,
-  loadPreparationPacket, readPackagedPreparationPacket } from '@keir/authoring/preparation-packet';
+import { loadPreparationPacket, PREPARATION_PIN, readPackagedPreparationPacket } from '@keir/authoring/preparation-packet';
 import { bindModel, invokeProgram } from '@keir/runtime-node';
 import { prepareMiniApp } from '@keir/runtime-node/mini-app';
 
@@ -16,14 +13,14 @@ const entrypoint = 'Review', domain = { id: 'example.read-review', version: '1' 
 const input = { available: 'Boolean', excluded: 'Boolean', first: 'Boolean', second: 'Boolean', third: 'Boolean', priority: 'Priority' };
 const output = { visible: 'Boolean', section: 'String' };
 const dcm = {
-  format: 'keir-dcm/4', domain, hostKey: { source: 'requestKey', type: 'example.ReviewKey' }, capabilities: {},
+  format: 'keir-dcm/6', domain, hostKey: { source: 'requestKey', type: 'example.ReviewKey' }, capabilities: {},
   types: { Id: { kind: 'nominal', base: 'String' }, Priority: { kind: 'enum', values: ['high', 'normal', 'low'] }, Input: { kind: 'record', fields: input },
     Output: { kind: 'record', fields: output } },
   entrypoints: { [entrypoint]: { trigger: 'REQUEST', placement: 'ON_READ', input: 'Input', output: 'Output', effectGrant: 0,
     event: { idType: 'Id', sourceType: 'Id' }, consumer: { id: 'example.review', kind: 'EVALUATION', version: '1' } } },
 };
 const dcmBytes = Buffer.from(json(dcm)), model = { digest: digest(dcmBytes), domainId: domain.id, domainVersion: domain.version };
-const definition = { dcmBytes, definitionId: 'review', pins: { hook: entrypoint, modelRef: model, compiler: 'keir-compiler-java/0.6.0' } };
+const definition = { dcmBytes, definitionId: 'review', pins: { hook: entrypoint, modelRef: model, compiler: 'keir-compiler-java/0.9.0' } };
 const { boundModel, diagnostic } = bindModel(dcmBytes, {});
 assert.equal(diagnostic, null);
 // Use intentionally swapped labels to verify that the review exposes the exact mapping.
@@ -154,36 +151,15 @@ const provider = {
   },
 };
 const session = { actor: 'example', sessionId: 'fixture', authorize() {} };
-const oldGuide = await loadPreparationPacket(await readPackagedPreparationPacket());
-const old = createAuthoring({ host, provider, store: sqliteStore(new DatabaseSync(':memory:')), packet: oldGuide });
-await assert.rejects(old.command(session, { action: 'send', version: 0, operationId: 'old', text: 'classify' }), /AUTHORING_GUIDE_UNAVAILABLE/);
 await assert.rejects(preparePublishedMiniApp({ programs: [{ model: model.digest, entrypoint }], cases: [] }, {
-  packet: oldGuide, resolveDefinition: () => definition, check() {}, validatePlan() {},
-  compiler: { compile: () => assert.fail('Old packet reached compilation') },
-}), { code: 'EVALUATION_PACKET_REQUIRED' });
-await assert.rejects(preparePublishedMiniApp({ programs: [{ model: model.digest, entrypoint }], cases: [] }, {
-  packet: oldGuide, check() {},
+  check() {},
   resolveDefinition: () => assert.fail('An invalid host plan reached definition resolution'),
   validatePlan() { throw new PreparationError('SELECTION_OCCUPIED', '/selection'); },
 }), { code: 'SELECTION_OCCUPIED', path: '/selection' });
 assert.equal(providerCalls, 0);
-const pkg = await readPackagedPreparationPacket({ evaluation: true });
-assert.equal((await loadPreparationPacket(pkg)).manifestDigest, EVALUATION_PACKET_PIN);
-assert.equal(await loadPreparationPacket({ ...pkg, evaluationReview: Buffer.from('changed') }), null);
-const fresh = await readPackagedPreparationPacket({ evaluation: true, current: true });
-assert.equal((await loadPreparationPacket(fresh, { current: true })).manifestDigest, CURRENT_EVALUATION_PACKET_PIN);
-for (const part of ['conversationInstructions', 'currentEvaluationManifest', 'currentEvaluationInstructions', 'currentEvaluationReview',
-  'evaluationV7Manifest', 'evaluationV7Instructions', 'evaluationV7Review']) {
-  assert.equal(await loadPreparationPacket({ ...fresh, [part]: undefined }, { current: true }), null);
-  assert.equal(await loadPreparationPacket({ ...fresh, [part]: Buffer.from('changed') }, { current: true }), null);
-}
-const shared = await readPackagedPreparationPacket({ evaluation: true, shared: true });
-assert.equal((await loadPreparationPacket(shared, { shared: true })).manifestDigest, SHARED_PACKET_PIN);
-for (const part of ['sharedManifest', 'sharedInstructions', 'sharedTools', 'sharedV9Manifest', 'sharedV9Review'])
-  assert.equal(await loadPreparationPacket({ ...shared, [part]: Buffer.from('changed') }, { shared: true }), null);
-const sharedV8 = await readPackagedPreparationPacket({ evaluation: true, shared: 'v8' });
-assert.equal((await loadPreparationPacket(sharedV8, { shared: 'v8' })).manifestDigest, SHARED_V8_PACKET_PIN);
-assert.equal(await loadPreparationPacket(sharedV8, { shared: true }), null);
+const files = await readPackagedPreparationPacket();
+assert.equal((await loadPreparationPacket(files)).manifestDigest, PREPARATION_PIN);
+for (const name of Object.keys(files)) assert.equal(await loadPreparationPacket({ ...files, [name]: Buffer.from('changed') }), null);
 
 const db = new DatabaseSync(':memory:');
 const storage = sqliteStore(db);
@@ -220,7 +196,7 @@ assert.equal(state.proposal.source.cases.at(-1).id, 'Both');
 await command('confirm');
 for (const text of ['priority-exclusive', 'priority-negative', 'constant']) {
   await command('send', text);
-  assert.equal(state.proposal.source.preparation, SHARED_PACKET_PIN);
+  assert.equal(state.proposal.source.preparation, PREPARATION_PIN);
   await command('confirm');
 }
 await command('send', 'named-chain');
@@ -234,7 +210,7 @@ assert.equal(state.proposal.source.view.sections.length, 4);
 await command('confirm');
 await command('send', 'inline');
 assert.deepEqual(state.proposal.source.view, view);
-assert.equal(state.proposal.source.preparation, SHARED_PACKET_PIN);
+assert.equal(state.proposal.source.preparation, PREPARATION_PIN);
 assert.deepEqual(state.proposal.source.review.rules[0].returns.map(({ label }) => label), ['section', 'visible']);
 assert.match(state.proposal.source.review.rules[0].returns[0].value, /Second section \(“first”\).*First section \(“second”\)/);
 await command('confirm');
@@ -247,25 +223,4 @@ assert.equal(state.selection.status, 'LIVE');
 tamper = true;
 assert.equal((await authoring.read(session)).selection.status, 'BLOCKED');
 
-if (process.env.KEIR_PREVIOUS_SDK) {
-  const previous = await import(pathToFileURL(resolve(process.env.KEIR_PREVIOUS_SDK, 'index.mjs')).href);
-  const history = new DatabaseSync(':memory:');
-  try {
-    const store = sqliteStore(history);
-    const old = previous.createAuthoring({ host, provider, store });
-    let legacy = await old.read(session);
-    for (const action of ['send', 'confirm', 'approve', 'activate', 'send']) {
-      legacy = await old.command(session, { action, version: legacy.version, operationId: `old-${legacy.version}`, text: 'classify' });
-    }
-    assert.equal(legacy.proposal.source.preparation, EVALUATION_PACKET_PIN);
-    const selected = await old.selected();
-    const newer = createAuthoring({ host, provider, store });
-    assert.deepEqual(await newer.selected(), selected);
-    const current = await newer.read(session);
-    assert.equal(current.proposal, undefined);
-    assert.equal(current.active.source.preparation, EVALUATION_PACKET_PIN);
-    await assert.rejects(newer.command(session, { action: 'confirm', version: current.version, operationId: 'old-confirm' }), /STALE_CONTEXT/);
-    assert.deepEqual(await newer.selected(), selected);
-  } finally { history.close(); }
-}
 console.log('Evaluation SDK passes exact case checks, rejects incomplete results and missing invocations, and activates the approved ordered view.');

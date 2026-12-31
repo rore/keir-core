@@ -21,6 +21,8 @@ The authoring SDK has its own releases. For a new installation, use these togeth
 
 The compiler and the Java runtime need Java 21 (a JDK). The Node.js runtime needs Node.js 24. The authoring SDK needs Node.js 24.14.1 or later, and Java 21.
 
+**These guides describe the next release.** Its extensions and models use a newer format that 0.5.2 can't run. To use the released packages, read the [guides and examples for 0.5.2](https://github.com/rore/keir-core/tree/11a68a1bfe9ea551d6467ad32abda936d49013f5).
+
 **Not released yet:** [read-only evaluations](embedding.md#results-while-reading), [settings and text matching](embedding.md#values-that-people-can-change), and the SDK's [views](../authoring-sdk/README.md#show-a-saved-view) and [previewed changes](../authoring-sdk/README.md#preview-changes-and-apply-them). To try them, [build Keir from source](../CONTRIBUTING.md#build-and-test).
 
 Installing a new release doesn't change your existing extensions. They keep their approved, compiled versions. Nothing is recompiled, migrated or approved automatically.

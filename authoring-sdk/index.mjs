@@ -34,7 +34,7 @@ const messagesFor = (messages, { actor, sessionId }) => messages.flatMap(({ role
 const summary = revision => ({ revisionId: revision.revisionId, source: revision.source,
   bundleDigest: revision.bundleDigest, evidence: revision.evidence, approved: !!revision.approval });
 const approvalDigest = revision => identity({ evidence: revision.evidence, source: revision.source,
-  ...(revision.execution && { snapshot: revision.snapshot, execution: revision.execution }) });
+  snapshot: revision.snapshot, execution: revision.execution });
 const observedLinks = (source, cases, isolation) => (source.review.dependencies ?? []).every(({ links }) =>
   links.every(link => source.cases.some((item, index) =>
     item.id === link.example && cases[index]?.outcome.status === 'PASS'
@@ -96,13 +96,11 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       const revision = state.active;
       requireState(revision && state.selection === revision.revisionId);
       const context = inputs();
-      if (revision.execution) {
-        const previous = revision.execution.semantics;
-        requireState(/^sha256:[a-f0-9]{64}$/.test(previous?.digest) && revision.execution.digest === executionDigest(context)
-          && ['SAME', 'COMPATIBLE'].includes(compareSemantics(previous.version, context.semantics)));
-        requireState(identity(context) === fingerprint());
-      }
-      const bundle = approved(revision, context, !revision.execution);
+      const previous = revision.execution.semantics;
+      requireState(/^sha256:[a-f0-9]{64}$/.test(previous?.digest) && revision.execution.digest === executionDigest(context)
+        && ['SAME', 'COMPATIBLE'].includes(compareSemantics(previous.version, context.semantics)));
+      requireState(identity(context) === fingerprint());
+      const bundle = approved(revision, context, false);
       return { status: 'LIVE', revision, bundle };
     } catch {
       return { status: 'BLOCKED', reason: 'The selected rule could not be verified. Review a replacement or disable it.' };
@@ -113,7 +111,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
     const proposal = state.proposal;
     if (!proposal?.authority || proposal.authority.actor !== actor || proposal.authority.sessionId !== sessionId
         || proposal.authority.baseline !== decisionBaseline(state)) return;
-    if (proposal.source.preparation !== PREPARATION_PIN) return;
+    if (proposal.source.preparation !== PREPARATION_PIN) return; // Prepared with other instructions or checks.
     try {
       admitted(proposal, context ?? inputs());
       return proposal;

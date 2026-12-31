@@ -180,7 +180,7 @@ def npm_command(npm_cache, offline):
     return command
 
 
-def pack_npm(package, output, AUTHORING_ASSET, npm_cache, offline, required):
+def pack_npm(package, output, name, npm_cache, offline, required):
     run([*npm_command(npm_cache, offline), "pack", "--json", "--pack-destination", str(output)],
         package, stdout=subprocess.PIPE)
     tgz = output / name
@@ -233,7 +233,7 @@ def package_authoring(source, output, args, cli, license_bytes):
     required = ["package.json", "README.md", "LICENSE", "index.mjs", "index.d.ts",
                 "dist/studio/index.js", "dist/studio/index.d.ts", "dist/studio/state.d.ts",
                 *(str(path.relative_to(package).as_posix()) for path in dist.rglob("*") if path.is_file())]
-    return pack_npm(package, output, name, args.npm_cache, args.offline, required)
+    return pack_npm(package, output, AUTHORING_ASSET, args.npm_cache, args.offline, required)
 
 
 def build(args, scratch, output):

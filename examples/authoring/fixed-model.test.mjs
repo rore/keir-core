@@ -219,7 +219,7 @@ test('fixed and component catalogs resolve distinct versions of the same hook ex
   const fixed = setup();
   const semantics = { ...fixed.semantics, domains: entries.map(({ domain }) => domain) };
   const isolation = fixed.isolation;
-  const packet = await loadPreparationPacket(await readPackagedPreparationPacket({ shared: true }), { shared: true });
+  const packet = await loadPreparationPacket(await readPackagedPreparationPacket());
   const described = packet.readHostSemantics(semantics, entries);
   assert.equal(described.problem, undefined);
   const compiler = createCompiler();
@@ -307,7 +307,7 @@ test('bad setup stays outside the provider and dispatch checkpoint', async () =>
     assert.equal(appends, 0);
     assert.equal(store.read(), null);
   };
-  await verify(host => { host.models = [Buffer.from('{"format":"keir-dcm/4","format":"keir-dcm/4"}')]; }, '/host/models/0');
+  await verify(host => { host.models = [Buffer.from('{"format":"keir-dcm/6","format":"keir-dcm/6"}')]; }, '/host/models/0');
   await verify(host => { host.models.push(host.models[0]); }, '/host/models/1');
   await verify(host => {
     const second = JSON.parse(host.models[0]);
