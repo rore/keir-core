@@ -38,6 +38,8 @@ The [exact Daymark main run](https://github.com/rore/keir-demo-app/actions/runs/
 
 The [exact model resolver](../../.agent-workflow/tasks/sdk-exact-model-resolution.md) merged in Core `d5b549b` after independent review. Both installed SDK paths match by digest and hook and reject ambiguity before reading a definition.
 
-[Relationship diagnostics](../../.agent-workflow/tasks/sdk-relationship-diagnostics.md) merged in Core `b5bfc1c` and Daymark `49c23d8` after independent review. The SDK identifies the scoped failed relationship. Daymark keeps its existing explanations and preserves the original offer and saved state on failed retries. Shared semantics compatibility and factual host descriptions remain open in Phase 2.
+[Relationship diagnostics](../../.agent-workflow/tasks/sdk-relationship-diagnostics.md) merged in Core `b5bfc1c` and Daymark `49c23d8` after independent review. The SDK identifies the scoped failed relationship. Daymark keeps its existing explanations and preserves the original offer and saved state on failed retries.
 
 The [relationship-diagnostics Daymark main run](https://github.com/rore/keir-demo-app/actions/runs/52949703126/attempts/1) passed 979 Node checks (12 skipped), both Chromium lanes (108 and 317 passed), and all three mandatory JVM cases on `49c23d8`. It finished within the 10m qualification limit: 9m05s including queue and setup, 20m42s summed across jobs.
+
+[Shared semantics compatibility](../../.agent-workflow/tasks/sdk-semantics-compatibility.md) merged in Core `a141e0d` and Daymark `00978e9` after independent review. With shared authoring preparation absent, Daymark's saved Personal and Team task rules rejected stale decisions, allowed explicitly compatible decisions, and ran their native hooks with no provider calls and unchanged revisions and evidence. Factual host descriptions remain open in Phase 2.
