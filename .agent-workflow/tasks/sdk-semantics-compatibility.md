@@ -22,12 +22,14 @@ Part of [Phase 2](../../roadmap/features/authoring-sdk-host-boundary.md). Bases:
 - Version outcomes preserved → compare the installed export against retained packet output for same, compatible, incompatible, unknown and historical version zero.
 - Daymark saved rules work without an authoring packet → reuse Personal and Team saved-rule fixtures after preparation; check readback, decision fences, real native outcomes and unchanged saved evidence; make the packet absence and zero new Sends observable.
 - Offline adoption → exact archive and lock integrity, installed files, and preserved historical assets.
-**Plan review:** Pending independent architecture review.
+**Plan review:** Agent technical review: independent architecture GO on `d33dd62`. Keep Core's scoped document validation and all saved-state guards; Daymark keeps the decision wrapper and historical behavior. Validate comparison fields before comparing; keep frozen packet bytes and exports.
 **Approvals:** Not required at this risk level.
-**State:** Blocked
+**State:** Ready to implement
 <!-- agent-workflow:end -->
 
-Implementation awaits independent review of the packet-independent comparison boundary.
+## Plan review
+
+The standalone comparison requires a positive safe current version, a nonnegative safe saved version (nullish means zero), and two arrays of at most 256 earlier, nonnegative safe versions with no holes or repeats across either array. Malformed comparison data gives `UNKNOWN`, even on a version match. Wording changes do not affect compatibility. Reopen the existing Daymark task-rule fixtures with shared preparation absent; the separate Task View packet is outside that claim.
 
 ## Baseline evidence
 

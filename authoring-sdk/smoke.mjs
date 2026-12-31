@@ -9,7 +9,7 @@ import { createAuthoring, sqliteStore } from '@keir/authoring';
 import { bindModel, invokeProgram, prepareProgram } from '@keir/runtime-node';
 import { prepareMiniApp } from '@keir/runtime-node/mini-app';
 import { createCompiler } from '@keir/authoring/compiler';
-import { digest, json, readFixedModel } from '@keir/authoring/identity';
+import { compareSemantics, digest, json, readFixedModel } from '@keir/authoring/identity';
 import { preparePublishedMiniApp } from '@keir/authoring/mini-app-preparation';
 import { loadPreparationPacket, readPackagedPreparationPacket } from '@keir/authoring/preparation-packet';
 
@@ -62,8 +62,24 @@ const stocked = await invokeProgram(nativeStock.prepared, { itemId: 'sample' }, 
 assert.equal(stocked.classification, 'COMPLETED');
 assert.deepEqual(stocked.result, { status: 'NO_OP', ordered: '0' });
 assert.deepEqual(stocked.effects, []);
+
+const semantics = { version: 3, compatibleWith: [0, 2], incompatibleWith: [1] };
+const savedVersions = [3, 2, 1, 4, undefined, null];
+const decisions = savedVersions.map(saved => compareSemantics(saved, semantics));
+assert.deepEqual(decisions, ['SAME', 'COMPATIBLE', 'INCOMPATIBLE', 'UNKNOWN', 'COMPATIBLE', 'COMPATIBLE']);
+assert.equal(compareSemantics(undefined, { ...semantics, compatibleWith: [2] }), 'UNKNOWN');
+for (const document of [
+  undefined, { version: 3 }, { ...semantics, version: 0 }, { ...semantics, version: Infinity },
+  { ...semantics, compatibleWith: '10' }, { ...semantics, compatibleWith: [1] },
+  { ...semantics, incompatibleWith: [1, 1] }, { ...semantics, compatibleWith: [3] },
+  { ...semantics, compatibleWith: [-1] }, { ...semantics, compatibleWith: ['2'] },
+  { ...semantics, compatibleWith: new Array(1) }, { ...semantics, compatibleWith: Array(257).fill(0) },
+]) assert.equal(compareSemantics(3, document), 'UNKNOWN');
+for (const saved of ['3', -1, 1.5, Infinity]) assert.equal(compareSemantics(saved, semantics), 'UNKNOWN');
 const packet = await readPackagedPreparationPacket();
-assert.ok(await loadPreparationPacket(packet));
+const retainedGuide = await loadPreparationPacket(packet);
+assert.ok(retainedGuide);
+assert.deepEqual(savedVersions.map(saved => retainedGuide.compareSemantics(saved, semantics)), decisions);
 
 // Pass the shared evaluation fixture directory when qualifying an evaluation-capable SDK.
 if (process.argv[3]) {

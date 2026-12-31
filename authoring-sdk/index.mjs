@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { compareMiniApp } from '@keir/runtime-node/mini-app';
-import { digest, json, semanticsIdentity } from './identity.mjs';
+import { compareSemantics, digest, json, semanticsIdentity } from './identity.mjs';
 import { createCompiler } from './compiler.mjs';
 import { captureAuthoringInput, checkEditOffer, clarificationTool, createAuthoringState, describedCatalog, normalizeSendOptions, offerContext, runAuthoringTurn } from './keir-authoring-agent.mjs';
 import { AuthoringError } from './authoring-provider.mjs';
@@ -115,7 +115,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
         requireState(!described.problem && described.semantics && Number.isSafeInteger(previous?.version)
           && /^sha256:[a-f0-9]{64}$/.test(previous.digest)
           && revision.execution.digest === executionDigest(context)
-          && ['SAME', 'COMPATIBLE'].includes(guide.compareSemantics(previous.version, described.semantics)));
+          && ['SAME', 'COMPATIBLE'].includes(compareSemantics(previous.version, described.semantics)));
         requireState(identity(context) === fingerprint());
       }
       const bundle = approved(revision, context, !revision.execution);
