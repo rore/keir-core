@@ -36,4 +36,6 @@ The [first Phase 2 slice](../../.agent-workflow/tasks/sdk-host-boundary-authorin
 
 The [exact Daymark main run](https://github.com/rore/keir-demo-app/actions/runs/52944701482/attempts/1) passed 979 Node checks (12 skipped), both Chromium lanes (108 and 317 passed), and all three mandatory JVM cases. It took 11m21s including queue and setup (23m36s summed across jobs), which exceeds the 10m qualification limit. The longer Chromium lane spent 2m18s installing browser dependencies and 8m12s running tests.
 
-The [exact model resolver](../../.agent-workflow/tasks/sdk-exact-model-resolution.md) merged in Core `d5b549b` after independent review. Both installed SDK paths match by digest and hook and reject ambiguity before reading a definition. The remaining Phase 2 work is shared semantics compatibility and relationship diagnostics.
+The [exact model resolver](../../.agent-workflow/tasks/sdk-exact-model-resolution.md) merged in Core `d5b549b` after independent review. Both installed SDK paths match by digest and hook and reject ambiguity before reading a definition.
+
+[Relationship diagnostics](../../.agent-workflow/tasks/sdk-relationship-diagnostics.md) merged in Core `b5bfc1c` and Daymark `49c23d8` after independent review. The SDK identifies the scoped failed relationship. Daymark keeps its existing explanations and preserves the original offer and saved state on failed retries. Shared semantics compatibility and factual host descriptions remain open in Phase 2.
