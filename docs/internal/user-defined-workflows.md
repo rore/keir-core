@@ -102,6 +102,22 @@ Daymark exposes its reviewed, target-bound action on disposable data. Schema 28 
 
 Start with one read-only review. Use the [embedding guide](../embedding.md) to bind the host's operations, then run the same approved artifact in simulation and against an authorized snapshot. Give each example an expected result before running the rule. Add settings, grouping and checked ranking only when the host can bind and verify the exact inputs. Use the [current formats](../specs/compiler-artifact.md#source-and-artifact-identity).
 
-Install the exact SDK and runtime archives together. Run `planned-tasks-collection.test.mjs` and `paper-review.test.mjs` from `examples/authoring/` against that install. The first fixture uses planned dates and authorized archives. The second supplies a separate annotation adapter and proves preview, exact selection and recovery after restart. Use `shared-loop.test.mjs` to exercise both `createAuthoring()` and the separate component entry points. Java and Node use the same compiled artifact; runtime-only hosts need neither the SDK nor React.
+### Run the independent paper examples
+
+Use Node.js 24.14.1 or later and Java 21. The current paper fixtures use the SDK 0.2.0 and Node runtime 0.6.0 archives from the same [verified Core build](../releasing.md#build-and-verify-core-assets). These are unreleased formats. Use a separate consumer directory so the released Booking example keeps its own package pins.
+
+From an empty consumer directory, set `ASSETS` to the verified archive directory and `SOURCE` to the matching Core checkout that contains the fixtures:
+
+```sh
+npm install --ignore-scripts --no-audit --no-fund "$ASSETS/keir-authoring-0.2.0.tgz" "$ASSETS/keir-runtime-node-0.6.0.tgz"
+cp "$SOURCE"/examples/authoring/paper-*.test.mjs .
+node --test paper-settings.test.mjs paper-review.test.mjs
+node paper-authored-apply.test.mjs
+node paper-authored-apply.test.mjs --non-yellow
+```
+
+`paper-settings` authors a grouped view, edits its settings, compares Draft with Live, and keeps activation separate. `paper-review` runs the precompiled annotation control. `paper-authored-apply` prepares two different requests without a live provider and runs each in a disposable store. The yellow request recovers from a lost reply by reading the original receipt in a fresh process. The non-yellow request covers cancellation. Both use the same paper host, model, native operation and recovery code.
+
+The examples use installed exports and do not depend on Daymark or React. The paper host supplies the catalog, example observations, authorization, selection, transaction and receipts. Keir supplies the authoring turn, checks, exact preview and bounded apply coordination. For further controls, `planned-tasks-collection.test.mjs` uses planned dates and authorized archives, and `shared-loop.test.mjs` exercises both `createAuthoring()` and the separate component entry points.
 
 For Daymark, follow the [saved Task view walkthrough](https://github.com/rore/keir-demo-app/blob/main/docs/ai-authoring.md#use-a-saved-task-view) and use a [separate disposable directory for Apply once](https://github.com/rore/keir-demo-app/blob/main/docs/running.md#preview-and-apply-tag-changes-on-disposable-data). Capture starting records, expected and observed results, keyboard access and reload behavior. Use scripted replies for repeatable checks and a configured provider for live authoring acceptance. Keep qualification, publication and rollout separate.
