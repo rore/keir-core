@@ -201,7 +201,7 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
   return {
     invalidOfferCode: 'SHARED_OFFER_INVALID',
     retainOfferDiagnostic: true,
-    async run(_host, args, { signal }) {
+    async run(_host, args, { signal, wording }) {
       let candidate;
       const facts = {};
       try {
@@ -217,13 +217,15 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
            : !isDeepStrictEqual(retry.args, args) && (retry.replace ? packet.replacesOnly(retry.replace, retry.args, args)
             : packet.correctsOnly(retry.path, retry.args, args))))
           throw new PreparationError('REPAIR_CHANGED_CANDIDATE', '/programs');
-        if (retry?.path === '/cases' && !retry.replace)
-          facts.appendedCaseCount = candidate.cases.length - retry.args.candidate.cases.length;
-        const { programs, agreement, cases } = candidate;
+         if (retry?.path === '/cases' && !retry.replace)
+           facts.appendedCaseCount = candidate.cases.length - retry.args.candidate.cases.length;
+         wording?.check(candidate, params, true);
+         const { programs, agreement, cases } = candidate;
         const { semantics, entries } = current ?? described(), hidden = packet.undescribedUse(programs, entries);
         if (hidden) throw new PreparationError('CAPABILITY_UNAVAILABLE', hidden);
-        const prepared = await preparePublishedMiniApp(candidate, { compiler, resolveDefinition, validatePlan, signal, check,
-           useHostRegistry: !!hostId, admit, packet, isolation, params });
+         const prepared = await preparePublishedMiniApp(candidate, { compiler, resolveDefinition, validatePlan, signal, check,
+            useHostRegistry: !!hostId, admit, packet, isolation, params });
+         wording?.check(candidate, prepared.params);
         const artifacts = Object.fromEntries(Object.entries(prepared.artifacts).map(([hook, bytes]) => [hook, Buffer.from(bytes).toString('utf8')]));
         const labels = names?.(), review = packet.reviewPrograms(programs, entries, semantics, labels, candidate.view);
          if (review.problem) throw Object.assign(new PreparationError('REVIEW_UNAVAILABLE', review.problem.path), { expected: review.problem.expected });
@@ -296,6 +298,7 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
         if (!(cause instanceof PreparationError)) throw cause;
         const slot = !retry && cause.repair, first = !retry;
         const path = cause.path;
+        if (wording && !wording.canRepair(slot)) throw refuse(cause, path, undefined, false, facts);
         let hint;
         if (slot) {
           const original = repairIdentity(candidate, slot);
@@ -328,7 +331,9 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
             path.includes('/cases/') ? 'every expected result' : 'the agreed behavior'}. Send everything else unchanged.`;
         }
         // A contradiction invalidates this turn's provisional result, even if the earlier examples passed.
-        throw refuse(cause, path, hint, cause.code === 'EXAMPLES_FAILED' || cause.priorContradiction ? false : undefined, facts);
+        const error = refuse(cause, path, hint, cause.code === 'EXAMPLES_FAILED' || cause.priorContradiction ? false : undefined, facts);
+        if (wording && hint) error.wordingRepair = true;
+        throw error;
       }
     },
   };

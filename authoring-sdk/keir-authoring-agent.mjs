@@ -1,5 +1,6 @@
 import { MAX_OUTPUT_TOKENS } from './authoring-config.mjs';
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { AuthoringError, abortable, providerDispatchFailure, PROVIDER_REPLY_CODES } from './authoring-provider.mjs';
 
 export function retainsOffer(result) {
@@ -45,11 +46,75 @@ export function normalizeSendOptions({ explainOnly, edit }) {
   if (edit === undefined) return explainOnly ? { explainOnly } : {};
   if (explainOnly || !object(edit) || !['live', 'draft', 'proposal'].includes(edit.kind)
       || typeof edit.id !== 'string' || !edit.id.isWellFormed() || !edit.id.trim() || edit.id.length > 128
-      || Object.keys(edit).some(key => !['kind', 'id', 'replaceOfferId'].includes(key))
+      || Object.keys(edit).some(key => !['kind', 'id', 'replaceOfferId', 'wording'].includes(key))
       || Object.hasOwn(edit, 'replaceOfferId') && (edit.kind === 'proposal' || typeof edit.replaceOfferId !== 'string'
         || !edit.replaceOfferId.isWellFormed() || !edit.replaceOfferId.trim() || edit.replaceOfferId.length > 128)) fail('INVALID_COMMAND');
+  const wording = Object.hasOwn(edit, 'wording') && edit.wording;
+  const fields = ['hook', 'returnField', 'expectedField'];
+  if (Object.hasOwn(edit, 'wording') && (!object(wording) || Object.keys(wording).length !== fields.length
+      || !fields.every(key => Object.hasOwn(wording, key) && typeof wording[key] === 'string'
+        && /^[A-Za-z][A-Za-z0-9_]{0,127}(?![\s\S])/.test(wording[key])))) fail('INVALID_COMMAND');
   return { edit: { kind: edit.kind, id: edit.id,
-    ...(Object.hasOwn(edit, 'replaceOfferId') && { replaceOfferId: edit.replaceOfferId }) } };
+    ...(Object.hasOwn(edit, 'replaceOfferId') && { replaceOfferId: edit.replaceOfferId }),
+    ...(wording && { wording: Object.fromEntries(fields.map(key => [key, wording[key]])) }) } };
+}
+
+function wordingGuard({ hook, returnField, expectedField }, { editSource, entries, isolation }) {
+  const { programs, cases, agreement, view, params } = structuredClone(editSource);
+  const matches = programs.flatMap((program, index) => program.entrypoint === hook ? [index] : []);
+  const [index] = matches;
+  const reject = () => fail('STALE_CONTEXT');
+  if (matches.length !== 1 || !entries?.some(entry => entry.model?.digest === programs[index].model
+      && Object.hasOwn(entry.entrypoints ?? {}, hook)) || !Array.isArray(isolation?.operations)) reject();
+  const record = JSON.parse(programs[index].source).return?.record;
+  const binding = Object.hasOwn(record ?? {}, returnField) && record[returnField];
+  if (!object(binding) || Object.keys(binding).length !== 1 || !Object.hasOwn(binding, 'literal')
+      || typeof binding.literal !== 'string') reject();
+  const operations = new Map(isolation.operations.map(operation => [operation.id, operation]));
+  if (operations.size !== isolation.operations.length) reject();
+  const selected = [];
+  for (const [i, scenario] of cases.entries()) {
+    for (const [j, action] of scenario.actions.entries()) {
+      const operation = operations.get(action.operation);
+      if (!Array.isArray(operation?.entrypoints)) reject();
+      if (!operation.entrypoints.includes(hook)) continue;
+      const row = scenario.expected?.[j];
+      const fields = operation.observation?.properties;
+      if (operation.entrypoints.length !== 1 || operation.nestedInvocation
+          || !Object.hasOwn(fields ?? {}, expectedField) || fields[expectedField]?.type !== 'string'
+          || row?.step !== action.id || !Object.hasOwn(row.facts ?? {}, expectedField)
+          || row.facts[expectedField] !== binding.literal) reject();
+      selected.push([i, j]);
+    }
+  }
+  if (!selected.length) reject();
+  const authored = source => ({ programs: source.programs.map(item => ({ ...item, source: JSON.parse(item.source) })),
+    cases: source.cases, agreement: source.agreement, view: source.view ?? null });
+  const original = authored({ programs, cases, agreement, view });
+  return {
+    check(source, resolved, provisional = false) {
+      const deny = () => fail('INVALID_TOOL_ARGUMENTS');
+      if (!isDeepStrictEqual(resolved ?? null, params)) deny();
+      const next = authored(source);
+      const record = next.programs[index]?.source.return?.record;
+      const value = record?.[returnField];
+      if (!object(value) || Object.keys(value).length !== 1) deny();
+      const [i, j] = selected[0];
+      const text = next.cases[i]?.expected?.[j]?.facts?.[expectedField];
+      if (typeof text !== 'string' || !text.isWellFormed() || text === binding.literal) deny();
+      let constant = value.literal;
+      if (typeof value.cel === 'string') {
+        try { constant = JSON.parse(value.cel); } catch { /* The compiler may diagnose this expression. */ }
+      }
+      if (constant !== text && !(provisional && typeof value.cel === 'string' && constant === undefined)) deny();
+      const expected = structuredClone(original);
+      expected.programs[index].source.return.record[returnField] = value;
+      for (const [i, j] of selected) expected.cases[i].expected[j].facts[expectedField] = text;
+      if (!isDeepStrictEqual(next, expected)) deny();
+    },
+    canRepair: slot => slot?.index === index && slot.field === 'cel'
+      && isDeepStrictEqual(slot.path, ['return', 'record', returnField]),
+  };
 }
 
 export function checkEditOffer(edit, pendingOfferId) {
@@ -272,9 +337,13 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
     const preparation = tools.some(tool => tool.name === 'prepare_candidate');
     let facts = discoverBeforeReply || preparation || mode.edit ? await discover() : null;
     const reachable = facts?.isolation?.operations && new Set(facts.isolation.operations.flatMap(operation => operation.entrypoints));
-    const allowed = tools.filter(tool => tool.name !== 'prepare_candidate'
-      || !mode.explainOnly && (!pendingOfferId || mode.edit)
-        && facts?.entries?.some(entry => Object.keys(entry.entrypoints ?? {}).some(hook => !reachable || reachable.has(hook))));
+     const wording = mode.edit?.wording && wordingGuard(mode.edit.wording, facts);
+     const allowed = tools.filter(tool => tool.name !== 'prepare_candidate'
+       ? !wording || tool.name === 'ask_clarification'
+       : !mode.explainOnly && (!pendingOfferId || mode.edit)
+         && facts?.entries?.some(entry => Object.keys(entry.entrypoints ?? {}).some(hook => !reachable || reachable.has(hook))));
+     if (wording && (typeof hostTools.prepare_candidate?.run !== 'function'
+         || !allowed.some(tool => tool.name === 'prepare_candidate' && tool.parameters.properties.change))) fail('STALE_CONTEXT');
     if (preparation) {
       maxProviderCalls = Math.min(maxProviderCalls, 2);
       maxRepairs = Math.min(maxRepairs, 1);
@@ -318,10 +387,11 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
       if (mode.edit && facts?.editSource) {
         if (allowed.some(tool => tool.name === 'prepare_candidate' && tool.parameters.properties.change))
           turnInstructions += '\n\nAnswer questions directly. Clarify an ambiguous change before preparing a replacement. Only prepare an explicit change to the displayed version: use change.kind and change.id matching editSource, an exact quote from the current request, and a separate description of the change. Keep existing example inputs and unrelated expectations. Set changeDefaults only for an explicit request to change the declared defaults. Write expectations from the request, before running the examples.';
-        if (facts.editSource.params)
+       if (facts.editSource.params)
           turnInstructions += '\n\nFor this edit, the selected programs\' params.defaults are their declared defaults. editSource.params contains the resolved settings used to run the selected revision and check its examples. These can differ. Copy the declared defaults from each selected program unless the person explicitly asks to change the defaults. Never copy resolved settings into program defaults to make them match. For a wording-only edit change only the requested wording and the corresponding expected results. Describe the resolved settings separately from any default.';
       }
-    const callsBeforeSend = state.counts.calls;
+     if (wording) turnInstructions += `\n\nThis Send permits only the specified wording edit: ${JSON.stringify(mode.edit.wording)}. Use a string literal for the selected return, update only its matching expected facts to the same text, and keep everything else unchanged. Set changeDefaults to false.`;
+     const callsBeforeSend = state.counts.calls;
     for (;;) {
       await checkNow();
       if (state.counts.calls - callsBeforeSend >= maxProviderCalls) fail('BUDGET_EXHAUSTED');
@@ -397,10 +467,22 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
           const question = boundedText(args.question, 2048);
           state.pending = { id: call.id, output: JSON.stringify({ status: 'AWAITING_USER' }) };
           event = { status: 'AWAITING_USER', message: question };
-         } else if (hostTool) {
-           if (call.name === 'prepare_candidate' && !repairOffer) originalArguments = structuredClone(args);
-           const result = await wait(() => hostTool.run(host, args, { draft: { ...state.handles }, signal: combined }));
-           await currentDraft();
+          } else if (hostTool) {
+            if (call.name === 'prepare_candidate' && !repairOffer) originalArguments = structuredClone(args);
+            if (wording && args.change?.changeDefaults !== false) fail('INVALID_TOOL_ARGUMENTS');
+            let wordingChecked = false;
+            const result = await wait(() => hostTool.run(host, args, { draft: { ...state.handles }, signal: combined,
+              ...(wording && { wording: { ...wording, check(source, params, provisional) {
+                wording.check(source, params, provisional);
+                if (!provisional) wordingChecked = true;
+              } } }),
+            }));
+            await currentDraft();
+            const proposal = result.event?.terminal?.proposal;
+            if (wording && proposal) {
+              if (!wordingChecked || proposal.base !== facts.base) fail('INVALID_TOOL_ARGUMENTS');
+              wording.check(proposal.source, proposal.source.params);
+            }
            output = result.output;
           if (result.event) {
             if (size(result.event) > 131072) fail('BYTE_LIMIT');
@@ -418,7 +500,8 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
         const offerCode = offer?.invalidOfferCode;
          const next = typeof error.repairHint === 'string' && error.repairHint.isWellFormed()
            && Buffer.byteLength(error.repairHint) <= 4096 && error.repairHint;
-         const remaining = offerCode && repairs < maxRepairs && !error.stopRepair && (!requireDiagnosedRepair || next) ? 1 : 0;
+          const remaining = offerCode && repairs < maxRepairs && !error.stopRepair && (!requireDiagnosedRepair || next)
+            && (!mode.edit?.wording || error.wordingRepair === true) ? 1 : 0;
           const issues = offerCode && diagnostics(error.diagnostics ?? [{ code: 'INVALID_TOOL_ARGUMENTS', path: '/arguments' }]);
           if (offerCode) {
            const facts = error.preparationRejection;
@@ -430,7 +513,7 @@ export async function runAuthoringTurn({ provider, host, context, state, input, 
            }
           const retained = offer.retainOfferDiagnostic ? { diagnostics: issues } : {};
           // A usable proposal stays available when the attempt to improve it comes to nothing, unless the tool withdraws it.
-          const fallback = error.fallback ?? repairOffer?.fallback;
+           const fallback = !mode.edit?.wording && (error.fallback ?? repairOffer?.fallback);
           repairOffer = { name: call.name, code: offerCode, ...retained, ...(fallback && { fallback }),
             ...(remaining && next && originalArguments && { originalArguments }) };
           if (remaining) repairs++;

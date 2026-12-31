@@ -44,4 +44,8 @@ const fixed: FixedHost = {
   isolation: host.isolation(),
   observeCase: host.observeCase,
 };
-createAuthoring({ host: fixed, provider, store });
+const authoring = createAuthoring({ host: fixed, provider, store });
+void authoring.command({ actor: 'tester', sessionId: 'fixture', authorize() {} }, {
+  action: 'send', operationId: 'edit', version: 1, text: 'Change the review reason.',
+  edit: { kind: 'draft', id: 'revision', wording: { hook: 'Review', returnField: 'reason', expectedField: 'reason' } },
+});

@@ -21,8 +21,10 @@ export type Store = {
   append(next: Snapshot, verify: () => Awaitable<void>): Awaitable<boolean>;
 };
 export function sqliteStore(db: DatabaseSync): Store;
+export type WordingEdit = { hook: string; returnField: string; expectedField: string };
 export type Command = { version: number; operationId: string; text?: string } &
-  ({ action: 'send' } & StudioSendOptions | { action: Exclude<StudioAction, 'send'> });
+  ({ action: 'send' } & Omit<StudioSendOptions, 'edit'> & { edit?: NonNullable<StudioSendOptions['edit']> & { wording?: WordingEdit } }
+    | { action: Exclude<StudioAction, 'send'> });
 export type ProviderRequest = {
   input?: string;
   instructions: string;
