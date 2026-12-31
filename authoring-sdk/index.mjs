@@ -22,6 +22,9 @@ async function packagedPacket(options) {
 }
 
 const requireState = ok => { if (!ok) throw new AuthoringError('STALE_CONTEXT'); };
+async function authorizeSession(session) {
+  requireState(await session.authorize() !== false);
+}
 const identity = value => digest(json(value));
 const initial = () => ({ version: 0, messages: [], active: null, selection: 'UNINITIALIZED' });
 const messagesFor = (messages, { actor, sessionId }) => messages.flatMap(({ role, text, owner }) =>
@@ -143,7 +146,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
     try {
       if (draft && currentDecision(draft)) { admitted(draft); draftCurrent = true; }
     } catch { /* Keep the draft readable without new decision authority. */ }
-    await session.authorize();
+    await authorizeSession(session);
     return { version, messages: messagesFor(messages, session), proposal: proposal && { id: proposal.base, source: proposal.source },
       draft: draft && { ...summary(draft), current: draftCurrent },
       active: selected.revision ? summary(selected.revision) : null,
@@ -294,9 +297,9 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
 
   return {
     async read(session) {
-      await session.authorize();
+      await authorizeSession(session);
       const state = await store.read() ?? initial();
-      await session.authorize();
+      await authorizeSession(session);
       return view(state, session);
     },
     async selected() {
@@ -311,8 +314,8 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
         ...(revision.source.view && { view: structuredClone(revision.source.view) }) };
     },
     async command(session, input) {
-      const { actor, sessionId, signal, authorize } = session;
-      await authorize();
+      const { actor, sessionId, signal } = session;
+      await authorizeSession(session);
       const { action, operationId, version } = input;
       if (action === 'send') {
         const { explainOnly: _explain, edit: _edit, ...rest } = input;
@@ -323,7 +326,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       const request = identity({ actor, sessionId, input });
       const receipt = await store.receipt(operationId);
       const state = await store.read() ?? initial();
-      await authorize();
+      await authorizeSession(session);
       if (receipt) {
         requireState(receipt.request === request);
         const phase = state.operationId === operationId && state.request === request ? state.phase : receipt.phase;
@@ -336,15 +339,15 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       delete state.reservedMicros; // Older checkpoints stay readable; new snapshots carry no SDK allowance.
       async function current() {
         const latest = await store.read();
-        await authorize();
+        await authorizeSession(session);
         return !signal?.aborted && (latest?.version ?? 0) === state.version;
       }
       async function write(phase, checkSend) {
         signal?.throwIfAborted();
-        await authorize();
+        await authorizeSession(session);
         const next = { ...state, version: state.version + 1, operationId, request, phase };
         const verify = async () => {
-          await authorize();
+          await authorizeSession(session);
           signal?.throwIfAborted();
           checkSend?.();
           if (action === 'confirm' || action === 'check' || action === 'approve' || action === 'activate') {
@@ -358,7 +361,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       }
       if (action === 'send') {
         await send(state, input, session, write, current);
-        await authorize();
+        await authorizeSession(session);
         return view(state, session);
       }
       else if (action === 'confirm' || action === 'check') {
@@ -415,7 +418,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       if (state.proposal && state.proposal.authority?.baseline !== decisionBaseline(state))
         delete state.proposal;
       await write('COMPLETE');
-      await authorize();
+      await authorizeSession(session);
       return view(state, session);
     },
   };

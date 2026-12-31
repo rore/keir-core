@@ -177,3 +177,137 @@ test('one authorized snapshot evaluates duplicates once and cannot disclose afte
     ...input, evaluate({ id }) { allowed = false; return row(id, 'unused', 0); },
   }), /Access changed/);
 });
+
+test('collection captures bounds, nested inputs, row IDs and observations before later callbacks change them', async () => {
+  const facts = { time: 2 };
+  const snapshot = { records: [{ id: 'a', facts }, { id: 'b', facts }], complete: false };
+  const projection = structuredClone({ sections, declarations, collection: { groupBy: null, order: [sort('time')], limit: 2 } });
+  const observed = row('untrusted', 'unused', 0);
+  let allowCalls = 0;
+  const result = await evaluateReviewCollection({
+    ...projection, snapshot, maxRecords: 2,
+    async authorize() {
+      await Promise.resolve();
+      if (allowCalls++ !== 0) return true;
+      facts.time = 50;
+      snapshot.records.push({ id: 'c' });
+      snapshot.complete = true;
+      projection.collection.limit = 1;
+      projection.sections[0].label = 'Changed';
+      projection.declarations.sort.time = 'text';
+    },
+    assertCurrent() {},
+    deadline: { clock: { nowMs: () => 0 }, expiresAtMs: 10 },
+    evaluate(record) {
+      assert.equal(record.facts.time, 2);
+      record.facts.time = 99;
+      observed.keys.time = record.id === 'a' ? 2 : 1;
+      observed.reason = record.id;
+      record.id = 'renamed';
+      return observed;
+    },
+  });
+  assert.equal(result.definitive, false);
+  assert.deepEqual(result.groups, [{ id: 'results', label: 'Results', matched: 2, displayed: 2, shown: ['b', 'a'] }]);
+  assert.deepEqual([...result.reasons], [['a', 'a'], ['b', 'b']]);
+});
+
+test('collection rejects denial or staleness and checks the captured clock even after the last await', async () => {
+  let now = 0;
+  const clock = { read: () => now, nowMs() { return this.read(); } };
+  const input = {
+    snapshot: { records: [{ id: 'a' }], complete: true }, maxRecords: 1,
+    sections, declarations, collection: { groupBy: null, order: [], limit: 1 },
+    authorize() {}, assertCurrent() {},
+    deadline: { clock, expiresAtMs: 10 },
+    evaluate: () => row('a', 'unused', 0),
+  };
+  await assert.rejects(evaluateReviewCollection({ ...input, async authorize() { return false; },
+    evaluate() { assert.fail('denied row evaluated'); } }), /access is unavailable/);
+  await assert.rejects(evaluateReviewCollection({ ...input, async assertCurrent() { now = 10; return false; } }), /no longer current/);
+  now = 0;
+  let current = false;
+  await assert.rejects(evaluateReviewCollection({
+    ...input, async assertCurrent() { now = 10; current = true; },
+    authorize: () => !current,
+  }), /access is unavailable/);
+  const abort = new AbortController();
+  await assert.rejects(evaluateReviewCollection({
+    ...input, signal: abort.signal, assertCurrent: () => abort.abort(),
+  }), { name: 'AbortError' });
+  for (const lateExpiry of ['freshness', 'authorization']) {
+    for (const records of [input.snapshot.records, []]) {
+      now = 0;
+      let final = false;
+      const deadline = { ...input.deadline };
+      const result = await evaluateReviewCollection({
+        ...input, snapshot: { records, complete: true }, deadline,
+        async assertCurrent() {
+          final = true;
+          deadline.expiresAtMs = 100;
+          deadline.clock = { nowMs: () => 0 };
+          if (lateExpiry === 'freshness') now = 10;
+          return true;
+        },
+        async authorize() { if (final && lateExpiry === 'authorization') now = 10; },
+      });
+      assert.equal(result.definitive, false);
+      assert.equal(result.matched, records.length);
+      assert.equal(result.unprocessed, 0);
+    }
+  }
+  for (const invalid of [-1, NaN, Infinity, 0.5]) {
+    now = invalid;
+    await assert.rejects(evaluateReviewCollection(input), /Invalid collection clock/);
+  }
+  now = 1;
+  await assert.rejects(evaluateReviewCollection({ ...input, deadline: { clock, expiresAtMs: -1 } }), /Invalid collection deadline/);
+  await assert.rejects(evaluateReviewCollection({ ...input, assertCurrent() { now = 0; } }), /Invalid collection clock/);
+  now = 1;
+  await assert.rejects(evaluateReviewCollection({
+    ...input, evaluate(_record, deadline) {
+      now = 0;
+      assert.throws(() => deadline.clock.nowMs(), /Invalid collection clock/);
+      now = 1;
+      return row('a', 'unused', 0);
+    },
+  }), /Invalid collection clock/);
+  const clockFailure = new Error('Clock is unavailable');
+  let failClock = false;
+  await assert.rejects(evaluateReviewCollection({
+    ...input, deadline: { expiresAtMs: 10, clock: { nowMs() { if (failClock) throw clockFailure; return 1; } } },
+    evaluate(_record, deadline) {
+      failClock = true;
+      assert.throws(() => deadline.clock.nowMs(), error => error === clockFailure);
+      failClock = false;
+      return row('a', 'unused', 0);
+    },
+  }), /Invalid collection clock/);
+});
+
+test('collection never admits shared memory or records appended during synchronous capture', async () => {
+  const records = [{ id: 'a', get facts() { records.push({ id: 'b' }); return {}; } }];
+  const seen = [];
+  const input = {
+    snapshot: { records, complete: true }, maxRecords: 1,
+    sections, declarations, collection: { groupBy: null, order: [], limit: 1 },
+    authorize() {}, assertCurrent() {},
+    deadline: { clock: { nowMs: () => 0 }, expiresAtMs: 10 },
+    evaluate({ id }) { seen.push(id); return row(id, 'unused', 0); },
+  };
+  await assert.rejects(evaluateReviewCollection(input), /record bound/);
+  assert.deepEqual(seen, []);
+
+  const shared = new SharedArrayBuffer(8);
+  for (const nested of [shared, new Map([[new Uint8Array(shared), 'data']]),
+    new Set([new DataView(shared)]), new Error('nested', { cause: shared })]) {
+    await assert.rejects(evaluateReviewCollection({ ...input, snapshot: { records: [{ id: 'a', nested }], complete: true } }),
+      /shared memory/);
+  }
+  assert.deepEqual(seen, []);
+  const clean = { ...input, snapshot: { records: [{ id: 'a', bytes: new Uint8Array(8) }], complete: true } };
+  assert.equal((await evaluateReviewCollection(clean)).definitive, true);
+  await assert.rejects(evaluateReviewCollection({ ...clean,
+    evaluate: () => ({ ...row('a', 'unused', 0), output: { shared } }),
+  }), /shared memory/);
+});

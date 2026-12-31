@@ -202,7 +202,9 @@ state = await studio.command(session, {
 });
 ```
 
-The SDK calls `authorize()` again before it saves, so access that was removed in the meantime counts.
+Return `true` or nothing to allow access. Return `false`, throw, or reject to deny it. Session guards may be async. The SDK checks access again before it saves or returns state. If access is lost after a save, the reply is withheld and the original receipt remains available for an authorized retry.
+
+The separate `readAuthoringCatalog` and `resolvePublishedDefinition` helpers use synchronous scope guards. Return `true` or nothing to allow access; `false`, a throw, or a promise stops the call.
 
 ## Show it in the browser
 
@@ -276,6 +278,11 @@ If `confirm` was interrupted after it saved the draft, use `check` to finish. Of
 The SDK is experimental, so its API can change between versions.
 
 Back up the complete store before upgrading from 0.1.1. Existing approvals remain usable only while their original fingerprint still matches. They are not rewritten. After upgrades, new approvals bind both the exact review and a separate execution identity. If you need to roll back, restore the matching 0.1.1 store backup with the old package; do not rely on 0.1.1 to run a new approval.
+
+## Evaluate a bounded collection
+
+Pass `evaluateReviewCollection` an authorized snapshot of structured-cloneable data records, the reviewed projection and a deadline. Records, projection and observations must not contain shared memory. The SDK checks the raw record count and captures the inputs before awaiting access, then evaluates each distinct record once. Supply a clock with nonnegative, nondecreasing safe-integer readings. If the clock throws or returns an invalid reading, the collection fails. `authorize` and `assertCurrent` may be async: explicit `false`, a throw or a rejection prevents disclosure. At or after the deadline, any returned result has `definitive: false`, even if the scan already finished.
+
 ## Preview an isolated effect
 
 Use `previewEffects` from `@keir/authoring/effect-preview` with one authorized snapshot, its exact total or declared sample total, and a bounded deadline. Supply a simulation callback that invokes the same checked artifact and compares native-equivalent before and after facts on the copy. Keep runtime effect evidence separate. Use `CHANGE`, `UNCHANGED`, `EXCLUDED`, `INVALID`, `FAILED`, or `UNPROCESSED`; changed rows also carry the exact operation and before/after facts.

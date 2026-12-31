@@ -1,5 +1,5 @@
 import { setImmediate as yieldToHost } from 'node:timers/promises';
-import { isDeepStrictEqual } from 'node:util';
+import { isDeepStrictEqual, types } from 'node:util';
 
 const exact = (value, fields) => value && typeof value === 'object' && !Array.isArray(value)
   && Object.keys(value).length === fields.length && fields.every(field => Object.hasOwn(value, field));
@@ -137,41 +137,94 @@ export function projectReviewCollection({ rows, sections, collection, declaratio
     belowCutoff: matched - displayed, groups: results, byId, reasons };
 }
 
+function copyCollectionData(value) {
+  const copy = structuredClone(value);
+  const pending = [copy], visited = new Set();
+  while (pending.length) {
+    const item = pending.pop();
+    if (item === null || typeof item !== 'object' || visited.has(item)) continue;
+    visited.add(item);
+    // Structured clone copies views, but their shared backing store remains live.
+    const view = ArrayBuffer.isView(item);
+    if (types.isSharedArrayBuffer(item) || (view && types.isSharedArrayBuffer(item.buffer))
+        || item instanceof WebAssembly.Memory)
+      throw new TypeError('Collection data cannot include shared memory.');
+    if (view) continue;
+    if (item instanceof Map) {
+      for (const [key, entry] of item) pending.push(key, entry);
+    } else if (item instanceof Set) {
+      for (const entry of item) pending.push(entry);
+    }
+    for (const key of Object.getOwnPropertyNames(item)) pending.push(item[key]);
+  }
+  return copy;
+}
+
 // The caller supplies a bounded snapshot containing only authorized records.
 // The final check must verify the same scope, native snapshot and revision pins.
 export async function evaluateReviewCollection({ snapshot, sections, collection, declarations, maxRecords,
   authorize, assertCurrent, evaluate, deadline, signal }) {
-  if (!validCollection(collection, declarations, sections)) throw new TypeError('Invalid review collection.');
-  if (!Number.isSafeInteger(maxRecords) || maxRecords < 1 || !Array.isArray(snapshot.records) || snapshot.records.length > maxRecords)
+  const { records: supplied, complete } = snapshot;
+  const count = Array.isArray(supplied) ? supplied.length : -1;
+  if (!Number.isSafeInteger(maxRecords) || maxRecords < 1 || !Number.isSafeInteger(count) || count < 0 || count > maxRecords)
     throw new TypeError('Collection snapshot exceeds its record bound.');
-  const checkAccess = async () => {
-    signal?.throwIfAborted();
-    await authorize();
-    signal?.throwIfAborted();
+  const projection = copyCollectionData({ sections, collection, declarations, complete });
+  if (!validCollection(projection.collection, projection.declarations, projection.sections) || typeof complete !== 'boolean')
+    throw new TypeError('Invalid review collection.');
+  const { clock, expiresAtMs } = deadline ?? {};
+  if (!Number.isSafeInteger(expiresAtMs) || expiresAtMs < 0 || typeof clock?.nowMs !== 'function')
+    throw new TypeError('Invalid collection deadline.');
+  const readClock = clock.nowMs.bind(clock);
+  let last = 0;
+  let invalidClock = false;
+  const nowMs = () => {
+    if (invalidClock) throw new TypeError('Invalid collection clock.');
+    try {
+      const now = readClock();
+      if (!Number.isSafeInteger(now) || now < last) throw new TypeError('Invalid collection clock.');
+      last = now;
+      return now;
+    } catch (error) {
+      invalidClock = true;
+      throw error;
+    }
   };
-  await checkAccess();
+  const capturedDeadline = Object.freeze({ clock: Object.freeze({ nowMs }), expiresAtMs });
+  const expired = () => nowMs() >= expiresAtMs;
+  signal?.throwIfAborted();
   const records = new Map();
-  for (const record of snapshot.records) {
-    const { id } = record;
+  for (let index = 0; index < count; index++) {
+    const record = copyCollectionData(supplied[index]);
+    const id = record?.id;
     if (!text(id) || records.has(id) && !isDeepStrictEqual(records.get(id), record))
       throw new TypeError('Invalid or conflicting collection record.');
     records.set(id, record);
   }
+  if (supplied.length !== count) throw new TypeError('Collection snapshot changed during record bound capture.');
+  nowMs();
+  const checkAccess = async () => {
+    signal?.throwIfAborted();
+    if (await authorize() === false) throw new Error('Collection access is unavailable.');
+    signal?.throwIfAborted();
+  };
+  await checkAccess();
   const rows = [];
-  const expired = () => deadline.clock.nowMs() >= deadline.expiresAtMs;
-  for (const record of records.values()) {
+  for (const [id, record] of records) {
     if (rows.length % 16 === 0) await yieldToHost();
     await checkAccess();
-    if (expired()) rows.push({ id: record.id, state: 'UNPROCESSED' });
+    signal?.throwIfAborted();
+    if (expired()) rows.push({ id, state: 'UNPROCESSED' });
     else {
-      const outcome = await evaluate(record, deadline, signal);
-      rows.push({ ...(expired() ? { state: 'UNPROCESSED' } : outcome), id: record.id });
+      const outcome = await evaluate(record, capturedDeadline, signal);
+      rows.push({ ...(expired() ? { state: 'UNPROCESSED' } : copyCollectionData(outcome)), id });
     }
   }
   signal?.throwIfAborted();
-  const result = projectReviewCollection({ rows, sections, collection, declarations, complete: snapshot.complete });
-  await assertCurrent();
+  const result = projectReviewCollection({ rows, ...projection });
+  if (await assertCurrent() === false) throw new Error('Collection snapshot is no longer current.');
   await checkAccess();
+  signal?.throwIfAborted();
+  if (expired()) result.definitive = false;
   return result;
 }
 

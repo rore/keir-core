@@ -5,7 +5,7 @@ import type { Collection, CollectionDeclaration } from './review-collection.mjs'
 type ReviewedView = EvaluationView & { collection?: Collection };
 
 type Awaitable<T> = T | Promise<T>;
-type Authorize = () => Awaitable<void>;
+type Authorize = () => Awaitable<boolean | void>;
 type Session = { actor: string; sessionId: string; authorize: Authorize; signal?: AbortSignal };
 export type ProviderUsage = { inputTokens: number; outputTokens: number };
 export type Checkpoint =
@@ -18,7 +18,7 @@ export type Snapshot = { version: number; operationId: string; request: string; 
 export type Store = {
   read(): Awaitable<Snapshot | null>;
   receipt(id: string): Awaitable<{ request: string; phase?: Snapshot['phase'] } | null | undefined>;
-  append(next: Snapshot, authorize: Authorize): Awaitable<boolean>;
+  append(next: Snapshot, verify: () => Awaitable<void>): Awaitable<boolean>;
 };
 export function sqliteStore(db: DatabaseSync): Store;
 export type Command = { version: number; operationId: string; text?: string } &

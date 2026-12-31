@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createAuthoring, sqliteStore } from '@keir/authoring';
 import { createCompiler } from '@keir/authoring/compiler';
 import { digest, json } from '@keir/authoring/identity';
+import { readAuthoringCatalog, resolvePublishedDefinition } from '@keir/authoring/mini-app-authoring';
 import { host, mayBook } from './host.mjs';
 import { savedReply } from './saved-reply.mjs';
 
@@ -18,6 +19,93 @@ const setup = () => ({
 });
 
 const refusalMessage = 'Choose a room that allows guests.';
+
+test('explicit session denial stops reads, SQLite appends, replay and provider dispatch', async () => {
+  using db = new DatabaseSync(':memory:');
+  const sqlite = sqliteStore(db);
+  let allowed = false, phase, admissions = 0, dispatches = 0;
+  const denied = { code: 'STALE_CONTEXT' };
+  const login = { ...session, async authorize() {
+    assert.equal(this, login);
+    return allowed;
+  } };
+  const store = {
+    ...sqlite,
+    async receipt(id) {
+      const receipt = sqlite.receipt(id);
+      if (phase === 'replay') allowed = false;
+      return receipt;
+    },
+    async append(next, verify) {
+      if (phase === 'verify') allowed = false;
+      const saved = await sqlite.append(next, verify);
+      if (phase === 'saved') allowed = false;
+      return saved;
+    },
+  };
+  const studio = createAuthoring({
+    host, store,
+    provider: { async complete() { dispatches++; assert.fail('Denied provider dispatch'); } },
+    async beforeDispatch() { admissions++; allowed = false; return true; },
+  });
+  const disable = { action: 'disable', operationId: 'disable', version: 0 };
+  await assert.rejects(studio.read(login), denied);
+  await assert.rejects(studio.command(login, disable), denied);
+  assert.equal(sqlite.read(), null);
+  allowed = true;
+  phase = 'verify';
+  await assert.rejects(studio.command(login, disable), denied);
+  assert.equal(sqlite.receipt('disable'), undefined);
+  assert.equal(sqlite.read(), null);
+  allowed = true;
+  phase = 'saved';
+  await assert.rejects(studio.command(login, disable), denied);
+  const receipt = sqlite.receipt('disable');
+  assert.equal(receipt.phase, 'COMPLETE');
+  assert.equal(sqlite.read().version, 1);
+  allowed = true;
+  phase = 'replay';
+  await assert.rejects(studio.command(login, disable), denied);
+  allowed = true;
+  phase = undefined;
+  assert.deepEqual((await studio.command(login, disable)).replay, { status: 'COMPLETE' });
+  assert.deepEqual(sqlite.receipt('disable'), receipt);
+  assert.equal(sqlite.read().version, 1);
+  await assert.rejects(studio.command(login, {
+    action: 'send', operationId: 'send', version: 1, text: request,
+  }), denied);
+  assert.equal(admissions, 1);
+  assert.equal(dispatches, 0);
+  assert.deepEqual(sqlite.receipt('send').phase, { phase: 'ADMIT' });
+});
+
+test('synchronous component guards check access before host calls and before disclosure', async () => {
+  const { entries } = host.discover();
+  const [{ model }] = entries;
+  let calls = 0;
+  const operations = [
+    scope => readAuthoringCatalog({ discover() { calls++; return host.discover(); } }, scope),
+    scope => resolvePublishedDefinition({ resolveDefinition() { calls++; return host.resolveDefinition(); } },
+      scope, entries, model.digest, 'BeforeBooking'),
+  ];
+  for (const operation of operations) {
+    for (const authorize of [() => false, async () => true, async () => { throw new Error('Async denial'); }]) {
+      assert.throws(() => operation({ authorize }), { code: 'STALE_CONTEXT' });
+    }
+    const thrown = new Error('Denied by host');
+    assert.throws(() => operation({ authorize() { throw thrown; } }), error => error === thrown);
+  }
+  assert.equal(calls, 0);
+  for (const operation of operations) {
+    let checks = 0;
+    const scope = { authorize() { assert.equal(this, scope); return ++checks === 1; } };
+    assert.throws(() => operation(scope), { code: 'STALE_CONTEXT' });
+    assert.equal(checks, 2);
+    assert.ok(operation({ authorize() {} }));
+  }
+  assert.equal(calls, 4);
+  await new Promise(resolve => setImmediate(resolve));
+});
 const bookInGuestFreeRoom = (selection, guests) => mayBook(selection, { roomId: 'room', guests },
   { user: 'admin', getRoom: () => ({ allowsGuests: false, seats: '8' }) });
 

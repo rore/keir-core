@@ -49,7 +49,7 @@ export function projectReviewCollection(input: {
   complete: boolean;
 }): ReviewCollection;
 
-type Deadline = { clock: { nowMs(): number }; expiresAtMs: number };
+type Deadline = { readonly clock: { nowMs(): number }; readonly expiresAtMs: number };
 type CollectionOutcome = Omit<Extract<Row, { state: 'SHOWN' }>, 'id'> | { state: Exclude<ReviewState, 'SHOWN'> };
 export function evaluateReviewCollection<Record extends { id: string }>(input: {
   snapshot: { records: readonly Record[]; complete: boolean };
@@ -57,8 +57,8 @@ export function evaluateReviewCollection<Record extends { id: string }>(input: {
   sections: readonly Group[];
   collection: Collection;
   declarations: Declarations;
-  authorize(): void | Promise<void>;
-  assertCurrent(): void | Promise<void>;
+  authorize(): boolean | void | Promise<boolean | void>;
+  assertCurrent(): boolean | void | Promise<boolean | void>;
   evaluate(record: Record, deadline: Deadline, signal?: AbortSignal): CollectionOutcome | Promise<CollectionOutcome>;
   deadline: Deadline;
   signal?: AbortSignal;

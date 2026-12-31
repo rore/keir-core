@@ -5,8 +5,19 @@ import { digest, json, semanticsIdentity } from './identity.mjs';
 import { PreparationError, preparePublishedMiniApp } from './mini-app-preparation.mjs';
 import { declaresSettings, isCollectionPreparationPin, supportsSettings } from './preparation-packet.mjs';
 import { linkWitness } from './verification.mjs';
+
+function authorizeScope(scope) {
+  const result = scope.authorize();
+  if (typeof result?.then === 'function') {
+    // These component helpers are synchronous; an async guard never grants access here.
+    void Promise.resolve(result).catch(() => {});
+    throw new AuthoringError('STALE_CONTEXT');
+  }
+  if (result === false) throw new AuthoringError('STALE_CONTEXT');
+}
+
 export function readAuthoringCatalog(publisher, scope) {
-  scope.authorize();
+  authorizeScope(scope);
   const catalog = publisher.discover(scope);
   if (!catalog || typeof catalog.snapshot !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(catalog.snapshot)
       || !['COMPLETE', 'PARTIAL', 'UNAVAILABLE'].includes(catalog.status) || !Array.isArray(catalog.entries)
@@ -14,23 +25,24 @@ export function readAuthoringCatalog(publisher, scope) {
     throw new AuthoringError('HOST_RESULT_INVALID');
   const encoded = json({ snapshot: catalog.snapshot, status: catalog.status, entries: catalog.entries });
   if (Buffer.byteLength(encoded) > 32768) throw new AuthoringError('CONTEXT_LIMIT');
-  scope.authorize();
+  authorizeScope(scope);
   return encoded;
 }
 
 export function resolvePublishedDefinition(adapter, scope, entries, model, entrypoint) {
+  authorizeScope(scope);
   const entry = entries.find(entry => entry.model?.digest === model && Object.hasOwn(entry.entrypoints ?? {}, entrypoint));
   if (!entry) return null;
-  scope.authorize();
   const definition = adapter.resolveDefinition({ ...scope, model, entrypoint });
   if (!(definition?.dcmBytes instanceof Uint8Array) || digest(definition.dcmBytes) !== model || definition.pins?.modelRef?.digest !== model
       || definition.pins?.hook !== entrypoint) return null;
   const decoded = JSON.parse(definition.dcmBytes);
   const { format, domain, types, entrypoints, capabilities, params } = decoded;
   const configured = declaresSettings(decoded);
-  return (format === 'keir-dcm/4' || configured)
-    && json(entry) === json({ model: definition.pins.modelRef, format, domain, types, entrypoints, capabilities, ...(configured && { params }) })
-    ? definition : null;
+  const matches = (format === 'keir-dcm/4' || configured)
+    && json(entry) === json({ model: definition.pins.modelRef, format, domain, types, entrypoints, capabilities, ...(configured && { params }) });
+  authorizeScope(scope);
+  return matches ? definition : null;
 }
 
 export function canPrepareWith(adapter) {
