@@ -1,0 +1,30 @@
+# Share relationship failure diagnosis
+
+Part of [Phase 2](../../roadmap/features/authoring-sdk-host-boundary.md). Bases: Core `ae9a4ce`, Daymark `c709001`.
+
+<!-- agent-workflow:start -->
+**Outcome:** Both SDK authoring paths identify a failed relationship from the scoped declarations, and Daymark preserves its existing explanation for a linked task save that could not be checked.
+**Target:** Core authoring SDK and Daymark scoped authoring.
+**Scope:** Shared relationship failure details, Daymark's explanation adapter, offline replay, and the installed Daymark package pin.
+**Constraints:** Keep host wording and business facts local. Preserve authorization, scope, the one-repair limit, evidence checks, no-save handling, existing proposals and revisions, and historical package assets. Do not change saved schemas, native execution, semantics compatibility, or provider budgets.
+**Completion criteria:** The same invalid declared link is diagnosed on a renamed host and Daymark. A corrected link uses the existing one-repair path. Failed correction still saves nothing and Daymark's existing fallback message remains specific to the matching relationship case. The installed package and lockfile match provenance.
+**Requirement baseline:**
+{"source":"work-record-initial","outcome":"Both SDK authoring paths identify a failed relationship from the scoped declarations, and Daymark preserves its existing explanation for a linked task save that could not be checked.","scope":"Shared relationship failure details, Daymark's explanation adapter, offline replay, and the installed Daymark package pin.","constraints":"Keep host wording and business facts local. Preserve authorization, scope, the one-repair limit, evidence checks, no-save handling, existing proposals and revisions, and historical package assets. Do not change saved schemas, native execution, semantics compatibility, or provider budgets.","completion_criteria":"The same invalid declared link is diagnosed on a renamed host and Daymark. A corrected link uses the existing one-repair path. Failed correction still saves nothing and Daymark's existing fallback message remains specific to the matching relationship case. The installed package and lockfile match provenance."}
+**Relationships:**
+{"schema_version":1,"sources":[{"provider":"minimap","scope_ref":"roadmap:v1:git:github.com/rore/keir-core#roadmap","local_ref":"item:v1:authoring-sdk-host-boundary"}],"pull_requests":[]}
+**Risk:** Elevated
+**Complexity:** Moderate
+**Reason:** Redline reports gray paths in both repos. The change crosses the SDK/host boundary and must preserve the meaning of failure and repair without changing authority.
+**Discovery:** `miniAppAuthoringHandler()` already checks links and bounds repair. Daymark re-parses a tool path and candidate, looks up scoped declarations, and recognizes one two-link pattern for its settled failure message. This uses no new native evidence and does not authorize any proposal.
+**Material assumptions:** The shared checker can expose the scoped link facts at the existing failure point without changing the provider reply, durable rejection format, or native observations. If that requires new authorization or durable state, stop and return to plan review.
+**Plan:** Resolve the failed link and its declared sibling links from the validated candidate and scoped semantics in the shared handler, reusing the path already used for repair. Expose only the minimal correlation facts to the immediate host caller. Daymark chooses its existing business wording from those facts. Keep undisclosed and unknown relationships absent. Do not change historical packet bytes or broaden the aggregate runtime evidence failure.
+**Verification plan:**
+- Name-independent diagnosis → red/green installed renamed-parcel replay; exact failed relationship index/hook pairs, unrelated and unknown declarations, and one allowed repair versus an invalid retry.
+- Daymark retains its behavior → existing linked Team correction/save case and a focused no-save failure case for the existing message; verify no extra dispatch, writes, or replacement.
+- Install and compatibility → archive/lock integrity and retained historical assets, plus affected package and compiler checks.
+**Plan review:** Pending independent architecture review.
+**Approvals:** Not required at this risk level.
+**State:** Blocked
+<!-- agent-workflow:end -->
+
+Implementation awaits independent review of the diagnostic boundary.
