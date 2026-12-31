@@ -25,7 +25,7 @@ class MiniAppSmoke {
         var artifacts = new LinkedHashMap<String, byte[]>();
         var models = new LinkedHashMap<String, KeirRuntime.BoundModel>();
         for (var entry : Map.of("BeforeOperation", "guard", "InventoryArrived", "inventory").entrySet()) {
-            var bytes = Files.readAllBytes(fixtures.resolve("keir-3/dcm-" + entry.getValue() + ".json"));
+            var bytes = Files.readAllBytes(fixtures.resolve("core/dcm-" + entry.getValue() + ".json"));
             var dcm = map(parseJson(bytes, 32_000), "");
             var implementations = new LinkedHashMap<String, KeirRuntime.BoundEffectAdapter>();
             String keyType = (String) map(dcm.get("hostKey"), "").get("type");
@@ -35,7 +35,7 @@ class MiniAppSmoke {
             var bound = KeirRuntime.bindModel(bytes, implementations);
             if (!bound.succeeded()) throw new AssertionError(bound.diagnostic());
             models.put(entry.getKey(), bound.boundModel());
-            artifacts.put(entry.getKey(), Files.readAllBytes(fixtures.resolve("keir-3/artifact-" + entry.getValue() + ".json")));
+            artifacts.put(entry.getKey(), Files.readAllBytes(fixtures.resolve("core/artifact-" + entry.getValue() + ".json")));
         }
         byte[] encoded = canonical(manifest);
         var bundle = MiniApp.prepare(encoded, artifacts, models);

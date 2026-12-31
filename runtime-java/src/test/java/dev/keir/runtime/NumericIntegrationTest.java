@@ -16,7 +16,7 @@ import static dev.keir.runtime.RuntimeData.*;
 
 class NumericIntegrationTest {
     @Test void descriptorsMatchExactCompilerBytesAndHashes() throws Exception {
-        var batch=map(parseJson(Files.readAllBytes(Path.of("..","conformance","keir-4","descriptors.json")),65_536),"");
+        var batch=map(parseJson(Files.readAllBytes(Path.of("..","conformance","numbers","descriptors.json")),65_536),"");
         var method=CheckedCel.class.getDeclaredMethod("expectedDescriptors",Map.class); method.setAccessible(true);
         for (Object raw:list(batch.get("cases"),"")) {
             var row=map(raw,"");
@@ -27,7 +27,7 @@ class NumericIntegrationTest {
         }
     }
     @Test void numericProtectedAgentAndGuardedPathsMatchIndependentCompleteOutcomes() throws Exception {
-        var fixture=map(parseJson(Files.readAllBytes(Path.of("..","conformance","keir-4","host-boundaries.json")),65_536),"");
+        var fixture=map(parseJson(Files.readAllBytes(Path.of("..","conformance","numbers","host-boundaries.json")),65_536),"");
         var dcm=map(fixture.get("dcm"),"");
         record Request(Map<String,Object> spec,Object key,List<String> calls) {}
         Request[] current={null};
@@ -49,7 +49,7 @@ class NumericIntegrationTest {
         }
         var bound=KeirRuntime.bindModel(canonical(dcm),adapters);
         assertTrue(bound.succeeded(),String.valueOf(bound.diagnostic()));
-        var prepared=KeirRuntime.prepareProgram(Files.readAllBytes(Path.of("..","conformance","keir-4","host-boundaries-artifact.json")),bound.boundModel());
+        var prepared=KeirRuntime.prepareProgram(Files.readAllBytes(Path.of("..","conformance","numbers","host-boundaries-artifact.json")),bound.boundModel());
         assertTrue(prepared.succeeded(),String.valueOf(prepared.diagnostic()));
         var scenarios=new ArrayList<>(list(fixture.get("cases"),""));
         scenarios.add(Map.of("id","handler-success","args",Map.of("integer","9007199254740993","decimal","1.25"),"calls",2L,
@@ -60,7 +60,7 @@ class NumericIntegrationTest {
             var spec=map(value,""); current[0]=new Request(spec,new Object(),new ArrayList<>());
             var selected=prepared;
             if (spec.get("id").equals("handler-success")) {
-                var batch=map(parseJson(Files.readAllBytes(Path.of("..","conformance","keir-4","acceptance-artifacts.json")),1_048_576),"");
+                var batch=map(parseJson(Files.readAllBytes(Path.of("..","conformance","numbers","acceptance-artifacts.json")),1_048_576),"");
                 selected=KeirRuntime.prepareProgram(canonical(batch.get("handlerArtifact")),bound.boundModel()); assertTrue(selected.succeeded());
             }
             var context=new KeirRuntime.BoundEffectInvocation(map(spec.getOrDefault("bindings",fixture.get("bindings")),""),
@@ -79,17 +79,6 @@ class NumericIntegrationTest {
             assertArrayEquals(canonical(expected),actual.toJson(),(String)spec.get("id"));
             assertEquals(((Number)spec.get("calls")).intValue(),current[0].calls().size(),(String)spec.get("id"));
         }
-    }
-    @Test void retainedNominalNamesStillExecuteAsStringsUnderNewProducer() throws Exception {
-        var row=map(parseJson(Files.readAllBytes(Path.of("..","conformance","keir-4","retained-names.json")),65_536),"");
-        var prepared=prepare(row); assertTrue(prepared.succeeded(),String.valueOf(prepared.diagnostic()));
-        var context=new KeirRuntime.BoundEffectInvocation(Map.of(),new KeirRuntime.Deadline(() -> 0L,10_000L),
-                "retained-key",Map.of("id","event1","source","owner1"));
-        var outcome=KeirRuntime.invokeBoundEffectProgram(prepared.prepared(),row.get("input"),context).toCompletableFuture().get();
-        var trace=new ArrayList<Object>(); event(trace,"INVOCATION_START",Map.of());
-        event(trace,"STEP_START",Map.of("step","value")); event(trace,"VALUE_BOUND",Map.of("step","value"));
-        event(trace,"RETURNED",Map.of()); event(trace,"TERMINATED",Map.of());
-        assertArrayEquals(canonical(Map.of("classification","COMPLETED","result",Map.of("value",true),"effects",List.of(),"trace",trace)),outcome.toJson());
     }
     private static void event(List<Object> trace,String event,Map<String,Object> fields) {
         var row=new LinkedHashMap<>(fields); row.put("sequence",(long)trace.size()); row.put("event",event); trace.add(row);
@@ -185,7 +174,7 @@ class NumericIntegrationTest {
         }
     }
     private static List<Object> cases() throws Exception {
-        Path path=Path.of("..","conformance","keir-4","engine-matrix.json");
+        Path path=Path.of("..","conformance","numbers","engine-matrix.json");
         return list(map(parseJson(Files.readAllBytes(path),1_048_576),"").get("cases"),"");
     }
     private static Map<String,Object> row(String id) throws Exception {
@@ -221,7 +210,7 @@ class NumericIntegrationTest {
     @Test void sameCompilerArtifactsMatchCompleteIndependentOutcomes() throws Exception {
         var cases=cases(); assertEquals(97,cases.size());
         var all=new ArrayList<>(cases);
-        all.addAll(list(map(parseJson(Files.readAllBytes(Path.of("..","conformance","keir-4","acceptance-artifacts.json")),1_048_576),"").get("cases"),""));
+        all.addAll(list(map(parseJson(Files.readAllBytes(Path.of("..","conformance","numbers","acceptance-artifacts.json")),1_048_576),"").get("cases"),""));
         for (Object raw:all) {
             var row=map(raw,""); var prepared=prepare(row);
             assertTrue(prepared.succeeded(),row.get("id")+": "+prepared.diagnostic());
@@ -260,8 +249,8 @@ class NumericIntegrationTest {
         assertEquals("ARTIFACT_INVALID",prepare(candidate).diagnostic().code());
     }
     @Test void selectedNumericHostRejectsForgedMapsConstantsAndMetadataBeforeCallbacks() throws Exception {
-        var fixture=map(parseJson(Files.readAllBytes(Path.of("..","conformance","keir-4","host-boundaries.json")),65_536),"");
-        var original=map(parseJson(Files.readAllBytes(Path.of("..","conformance","keir-4","host-boundaries-artifact.json")),65_536),"");
+        var fixture=map(parseJson(Files.readAllBytes(Path.of("..","conformance","numbers","host-boundaries.json")),65_536),"");
+        var original=map(parseJson(Files.readAllBytes(Path.of("..","conformance","numbers","host-boundaries-artifact.json")),65_536),"");
         var adapters=new HashMap<String,KeirRuntime.BoundEffectAdapter>(); int[] calls={0};
         for (String name:map(map(fixture.get("dcm"),"").get("capabilities"),"").keySet())
             adapters.put(name,new KeirRuntime.BoundEffectAdapter("1","simulation","numeric.Key",(a,p,r,c) -> {
@@ -272,7 +261,7 @@ class NumericIntegrationTest {
             var artifact=map(parseJson(canonical(original),65_536),"");
             if (mutation.equals("descriptor-extra")) artifact.put("descriptors",List.of("untrusted.proto"));
             else if (mutation.equals("environment")) map(artifact.get("environment"),"").put("celJava","0.15.0");
-            else if (mutation.equals("model-format")) map(artifact.get("modelRef"),"").put("format","keir-dcm/3");
+            else if (mutation.equals("model-format")) map(artifact.get("modelRef"),"").put("format","keir-dcm/5");
             else if (mutation.equals("recipe")) map(artifact.get("modelRef"),"").put("descriptorRecipe","keir-record-descriptors/2");
             else if (mutation.equals("producer")) artifact.put("compiler","keir-compiler-java/0.4.0");
             else {

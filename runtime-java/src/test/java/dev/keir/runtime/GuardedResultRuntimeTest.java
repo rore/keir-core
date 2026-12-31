@@ -23,7 +23,7 @@ import static dev.keir.runtime.RuntimeData.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GuardedResultRuntimeTest {
-    private static final Path CORPUS = Path.of("..", "conformance", "keir-3");
+    private static final Path CORPUS = Path.of("..", "conformance", "core");
     private static final String AT = "2026-01-01T00:00:00.000Z";
     private static byte[] read(String name) throws Exception { return Files.readAllBytes(CORPUS.resolve(name)); }
     private static Map<String,Object> input(boolean guard) {
@@ -314,24 +314,6 @@ class GuardedResultRuntimeTest {
         var output = CodedOutputStream.newInstance(bytes); output.useDeterministicSerialization(); forged.writeTo(output); output.checkNoSpaceLeft();
         expression.put("checked", Base64.getEncoder().encodeToString(bytes));
         denied(KeirRuntime.prepareProgram(canonical(artifact), host.bound));
-        for (String producer : List.of("0.3.0", "0.3.1")) {
-            artifact = map(parseCanonical(read("artifact-guarded-result.json")), ""); artifact.put("compiler", "keir-compiler-java/" + producer);
-            denied(KeirRuntime.prepareProgram(canonical(artifact), host.bound));
-        }
-        var legacyModel = map(parseCanonical(read("dcm-guarded-result.json")), "");
-        legacyModel.put("format", "keir-dcm/2");
-        var adapters = new LinkedHashMap<String,KeirRuntime.BoundEffectAdapter>();
-        for (String id : map(legacyModel.get("capabilities"), "").keySet()) adapters.put(id,
-                new KeirRuntime.BoundEffectAdapter("1", "simulation", "sample.RecordKey/1",
-                        (args, bindings, remaining, context) -> { throw new AssertionError("Unexpected dispatch"); }));
-        var legacyBinding = KeirRuntime.bindModel(canonical(legacyModel), adapters);
-        assertTrue(legacyBinding.succeeded(), () -> String.valueOf(legacyBinding.diagnostic()));
-        artifact = map(parseCanonical(read("artifact-guarded-result.json")), "");
-        artifact.put("format", "keir-artifact/2"); artifact.put("compiler", "keir-compiler-java/0.2.0");
-        artifact.put("modelRef", Artifact.modelRef(legacyModel));
-        var legacyDenied = KeirRuntime.prepareProgram(canonical(artifact), legacyBinding.boundModel());
-        denied(legacyDenied);
-        assertEquals("/artifact/steps/2/value", legacyDenied.diagnostic().path());
         assertTrue(host.calls.isEmpty());
     }
 

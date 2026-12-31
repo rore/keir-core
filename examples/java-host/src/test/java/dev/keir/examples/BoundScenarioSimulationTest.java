@@ -8,8 +8,8 @@ import static dev.keir.examples.ScenarioData.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BoundScenarioSimulationTest {
-    private final Path corpus = Files.isDirectory(Path.of("conformance/keir-3"))
-            ? Path.of("conformance/keir-3") : Path.of("../../conformance/keir-3");
+    private final Path corpus = Files.isDirectory(Path.of("conformance/core"))
+            ? Path.of("conformance/core") : Path.of("../../conformance/core");
 
     @Test void selectsEachArtifactsConsumerFromOneMixedCatalog() throws Exception {
         byte[] dcm = Files.readAllBytes(corpus.resolve("dcm-mixed.json"));

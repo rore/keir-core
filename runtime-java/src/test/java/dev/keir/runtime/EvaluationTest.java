@@ -12,7 +12,7 @@ import static dev.keir.runtime.RuntimeData.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EvaluationTest {
-    private static final Path FIXTURE = Path.of("..", "conformance", "keir-4", "evaluation");
+    private static final Path FIXTURE = Path.of("..", "conformance", "evaluation");
     private static final String KEY_TYPE = "example.ReviewKey";
 
     @Test void runsSharedReadOnlyOutcomes() throws Exception {
@@ -53,15 +53,12 @@ class EvaluationTest {
         }
     }
 
-    @Test void rejectsMixedProducerAndForgedGuardedWriteBeforeDispatch() throws Exception {
+    @Test void rejectsForgedGuardedWriteBeforeDispatch() throws Exception {
         var adapters = adapters((args, host, remaining, context) -> fail("unexpected read"));
         var model = KeirRuntime.bindModel(bytes("dcm.json"), adapters);
         assertTrue(model.succeeded(), String.valueOf(model.diagnostic()));
         for (String file : java.util.List.of("artifact.json", "sibling-artifact.json")) {
             assertTrue(KeirRuntime.prepareProgram(bytes(file), model.boundModel()).succeeded(), file);
-            var old = object(bytes(file));
-            old.put("compiler", "keir-compiler-java/0.5.0");
-            assertEquals("PIN_MISMATCH", KeirRuntime.prepareProgram(canonical(old), model.boundModel()).diagnostic().code());
         }
         var forged = object(bytes("sibling-artifact.json"));
         forged.put("entrypoint", "Review");
@@ -81,16 +78,8 @@ class EvaluationTest {
         assertEquals(Map.of("show", true), local.result());
         assertTrue(local.effects().isEmpty());
 
-        var legacy = Path.of("..", "examples", "numeric", "quote");
-        var boundLegacy = KeirRuntime.bindModel(Files.readAllBytes(legacy.resolve("dcm.json")), Map.of());
-        assertTrue(boundLegacy.succeeded(), String.valueOf(boundLegacy.diagnostic()));
-        var relabeled = object(Files.readAllBytes(legacy.resolve("artifact.json")));
-        relabeled.put("compiler", "keir-compiler-java/0.6.0");
-        assertEquals("PIN_MISMATCH", KeirRuntime.prepareProgram(canonical(relabeled), boundLegacy.boundModel()).diagnostic().code());
-
         String dcm = Files.readString(FIXTURE.resolve("dcm.json"));
         for (String invalid : java.util.List.of(dcm.replace("\"ON_READ\"", "\"BEFORE_COMMIT\""),
-                dcm.replace("\"keir-dcm/4\"", "\"keir-dcm/3\""),
                 dcm.replace("\"placement\": \"ON_READ\"", "\"placement\": \"ON_READ\", \"effectGrant\": 1"))) {
             assertEquals("ADMISSION_INVALID", KeirRuntime.bindModel(invalid.getBytes(java.nio.charset.StandardCharsets.UTF_8),
                     adapters).diagnostic().code());

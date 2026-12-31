@@ -1,6 +1,6 @@
 {
-  "language": "keir/3",
-  "domain": {"id": "example.stock", "version": "1", "fingerprint": "sha256:db7fdafa221f5f9c1e9ff9f0008f5aa2cc4636bca5ab099606b60df1a2ac2906"},
+  "language": "keir/5",
+  "domain": {"id": "example.stock", "version": "1", "fingerprint": "sha256:73fb910b8f26566277678f84df6fa8e0b768ee78ecf0cc9593f3924b8c7a482d"},
   "entrypoint": "StockChanged", "name": "replenish-below-ten",
   "steps": [
     {"id": "stock", "call": "stock.get", "args": {"itemId": {"cel": "input.itemId"}}},

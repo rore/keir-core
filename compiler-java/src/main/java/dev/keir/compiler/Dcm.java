@@ -28,8 +28,8 @@ final class Dcm {
     private static final Set<String> RESERVED = Set.of("as", "break", "const", "continue", "else",
             "false", "for", "function", "if", "import", "in", "let", "loop", "namespace",
             "null", "package", "return", "true", "var", "void", "while");
-    private static final Set<String> BUILTIN_TYPES = Set.of("Boolean", "String", "Timestamp");
-    private static final Set<String> BUILTIN_NAMES = Set.of("Boolean", "String", "Timestamp", "Duration", "bool", "bytes",
+    private static final Set<String> BUILTIN_TYPES = Set.of("Boolean", "String", "Timestamp", "Integer", "Decimal");
+    private static final Set<String> BUILTIN_NAMES = Set.of("Boolean", "String", "Timestamp", "Integer", "Decimal", "Duration", "bool", "bytes",
             "double", "dyn", "int", "list", "map", "null_type", "string", "type", "uint", "input");
     private final Map<String,Object> root;
     private final Map<String,Type> types;
@@ -57,17 +57,15 @@ final class Dcm {
             set.addFile(timestamp.toProto());
             file.addDependency(timestamp.getName());
         }
-        if (numeric()) {
-            var numeric = DescriptorProtos.FileDescriptorProto.newBuilder().setName("keir_numeric.proto")
-                    .setPackage("keir.numeric").setSyntax("proto3")
-                    .addMessageType(DescriptorProtos.DescriptorProto.newBuilder().setName("Decimal")
-                            .addField(DescriptorProtos.FieldDescriptorProto.newBuilder().setName("value").setJsonName("value")
-                                    .setNumber(1).setLabel(DescriptorProtos.FieldDescriptorProto.Label.LABEL_OPTIONAL)
-                                    .setType(DescriptorProtos.FieldDescriptorProto.Type.TYPE_STRING))).build();
-            set.addFile(numeric); file.addDependency(numeric.getName());
-            try { dependencies.add(Descriptors.FileDescriptor.buildFrom(numeric, new Descriptors.FileDescriptor[0])); }
-            catch (Descriptors.DescriptorValidationException impossible) { throw invalid("/dcm/types"); }
-        }
+        var numeric = DescriptorProtos.FileDescriptorProto.newBuilder().setName("keir_numeric.proto")
+                .setPackage("keir.numeric").setSyntax("proto3")
+                .addMessageType(DescriptorProtos.DescriptorProto.newBuilder().setName("Decimal")
+                        .addField(DescriptorProtos.FieldDescriptorProto.newBuilder().setName("value").setJsonName("value")
+                                .setNumber(1).setLabel(DescriptorProtos.FieldDescriptorProto.Label.LABEL_OPTIONAL)
+                                .setType(DescriptorProtos.FieldDescriptorProto.Type.TYPE_STRING))).build();
+        set.addFile(numeric); file.addDependency(numeric.getName());
+        try { dependencies.add(Descriptors.FileDescriptor.buildFrom(numeric, new Descriptors.FileDescriptor[0])); }
+        catch (Descriptors.DescriptorValidationException impossible) { throw invalid("/dcm/types"); }
         this.types.forEach((name, type) -> {
             if (type.record()) {
                 var message = DescriptorProtos.DescriptorProto.newBuilder().setName(name);
@@ -84,11 +82,11 @@ final class Dcm {
                     if (fieldType.equals("Timestamp")) {
                         descriptor.setType(DescriptorProtos.FieldDescriptorProto.Type.TYPE_MESSAGE)
                                 .setTypeName(".google.protobuf.Timestamp");
-                    } else if (numeric(fieldType) && fieldType.equals("Decimal")) {
+                    } else if (fieldType.equals("Decimal")) {
                         descriptor.setType(DescriptorProtos.FieldDescriptorProto.Type.TYPE_MESSAGE).setTypeName(".keir.numeric.Decimal");
                     } else {
                         String scalarType = definition.list() ? definition.element : fieldType;
-                        descriptor.setType(numeric(scalarType) && scalarType.equals("Integer")
+                        descriptor.setType(scalarType.equals("Integer")
                                      ? DescriptorProtos.FieldDescriptorProto.Type.TYPE_INT64 : scalarType.equals("Boolean")
                                     ? DescriptorProtos.FieldDescriptorProto.Type.TYPE_BOOL
                                     : DescriptorProtos.FieldDescriptorProto.Type.TYPE_STRING);
@@ -115,12 +113,10 @@ final class Dcm {
 
     static Dcm parse(Object value) {
         var root = object(value,"/dcm");
-        boolean reviewText = "keir-dcm/6".equals(root.get("format"));
-        boolean configured = "keir-dcm/5".equals(root.get("format")) || reviewText && root.containsKey("params");
+        boolean configured = root.containsKey("params");
         if (configured) shape(value,"/dcm","format","domain","types","capabilities","entrypoints","hostKey","params");
         else shape(value,"/dcm","format","domain","types","capabilities","entrypoints","hostKey");
-        boolean numeric = configured || reviewText || "keir-dcm/4".equals(root.get("format"));
-        if (!numeric) supported(root.get("format"),"keir-dcm/3","/dcm/format");
+        supported(root.get("format"),"keir-dcm/6","/dcm/format");
         var key = shape(root.get("hostKey"),"/dcm/hostKey","source","type");
         if (!"requestKey".equals(key.get("source"))) throw invalid("/dcm/hostKey/source");
         metadataText(key.get("type"),"/dcm/hostKey/type");
@@ -131,8 +127,7 @@ final class Dcm {
         for (var entry : boundedMap(root.get("types"),"/dcm/types",16).entrySet()) {
             String path = child("/dcm/types",entry.getKey());
             identifier(entry.getKey(),path,false);
-            if (BUILTIN_NAMES.contains(entry.getKey()) || numeric && Set.of("Integer", "Decimal").contains(entry.getKey())
-                    || configured && "params".equals(entry.getKey())) throw invalid(path);
+            if (BUILTIN_NAMES.contains(entry.getKey()) || configured && "params".equals(entry.getKey())) throw invalid(path);
             var def = object(entry.getValue(),path);
             String kind = text(def.get("kind"),child(path,"kind"));
             Type type;
@@ -184,13 +179,13 @@ final class Dcm {
             var definition = entry.getValue();
             if (definition.list()) {
                 String element = definition.element;
-                if (element.equals("Timestamp") || numeric && Set.of("Integer", "Decimal").contains(element)
-                        || !scalarType(types,element,numeric)) throw invalid(child(path,"element"));
+                if (Set.of("Timestamp", "Integer", "Decimal").contains(element)
+                        || !scalarType(types,element)) throw invalid(child(path,"element"));
             }
             for (var field : definition.fields.entrySet()) {
                 String fp = child(child(path,"fields"),field.getKey());
                 boolean optional = definition.optionalFields.contains(field.getKey());
-                requireValueType(types,field.getValue(),optional ? child(fp,"type") : fp,optional,numeric);
+                requireValueType(types,field.getValue(),optional ? child(fp,"type") : fp,optional);
             }
         }
         if (configured) {
@@ -220,7 +215,7 @@ final class Dcm {
                 if (optional) shape(p,pp,"type","binding","optional");
                 else shape(p,pp,"type","binding");
                 String type = reference(p.get("type"),child(pp,"type"));
-                requireValueType(types,type,child(pp,"type"),optional,numeric);
+                requireValueType(types,type,child(pp,"type"),optional);
                 String binding = text(p.get("binding"),child(pp,"binding"));
                 if (!binding.equals("agent") && !binding.equals("host")) throw invalid(child(pp,"binding"));
                 if (optional && (!Boolean.TRUE.equals(p.get("optional")) || binding.equals("host")))
@@ -245,7 +240,7 @@ final class Dcm {
             text(consumer.get("version"),child(child(path,"consumer"),"version"));
             boolean decision = "REQUEST".equals(ep.get("trigger"))
                     && "BEFORE_COMMIT".equals(ep.get("placement")) && "DECISION".equals(consumer.get("kind"));
-            boolean evaluation = numeric && "REQUEST".equals(ep.get("trigger"))
+            boolean evaluation = "REQUEST".equals(ep.get("trigger"))
                     && "ON_READ".equals(ep.get("placement")) && "EVALUATION".equals(consumer.get("kind"));
             boolean readOnly = decision || evaluation;
             if (decision) {
@@ -255,7 +250,7 @@ final class Dcm {
                 if (result.optionalFields.contains("decision") || decisionType == null
                         || !decisionType.kind.equals("enum") || decisionType.values.size() != 2
                         || !decisionType.values.containsAll(List.of("ALLOW","DENY"))) throw invalid(child(path,"output"));
-                if (result.fields.values().stream().anyMatch(type -> !scalarType(types,type,numeric)))
+                if (result.fields.values().stream().anyMatch(type -> !scalarType(types,type)))
                     throw invalid(child(path,"output"));
             } else if (!evaluation) {
                 if (!"EVENT".equals(ep.get("trigger"))) throw invalid(child(path,"trigger"));
@@ -283,17 +278,11 @@ final class Dcm {
     Map<String,Type> types() { return types; }
     Map<String,Capability> capabilities() { return capabilities; }
     Map<String,Entrypoint> entrypoints() { return entrypoints; }
-    boolean hasEvaluation() {
-        return entrypoints.values().stream().anyMatch(entry -> "EVALUATION".equals(entry.consumer().get("kind")));
-    }
     Type type(String name) {
-        return BUILTIN_TYPES.contains(name) || numeric(name) ? new Type("builtin",name,List.of()) : types.get(name);
+        return BUILTIN_TYPES.contains(name) ? new Type("builtin",name,List.of()) : types.get(name);
     }
     String params() { return (String)root.get("params"); }
-    boolean numeric() { return params() != null || reviewText() || "keir-dcm/4".equals(root.get("format")); }
-    boolean reviewText() { return "keir-dcm/6".equals(root.get("format")); }
-    boolean numeric(String name) { return numeric() && ("Integer".equals(name) || "Decimal".equals(name)); }
-    String descriptorRecipe() { return numeric() ? "keir-record-descriptors/3" : "keir-record-descriptors/2"; }
+    static boolean numeric(String name) { return "Integer".equals(name) || "Decimal".equals(name); }
     Type record(String name) { Type t = types.get(name); return t != null && t.record() ? t : null; }
     DescriptorProtos.FileDescriptorSet descriptors() { return descriptors; }
     Descriptors.FileDescriptor fileDescriptor() { return fileDescriptor; }
@@ -349,13 +338,13 @@ final class Dcm {
         Type t = types.get(name);
         if (t == null || !t.record()) throw invalid(path);
     }
-    private static boolean scalarType(Map<String,Type> types,String name,boolean numeric) {
+    private static boolean scalarType(Map<String,Type> types,String name) {
         Type t = types.get(name);
-        return BUILTIN_TYPES.contains(name) || numeric && Set.of("Integer", "Decimal").contains(name) || t != null && t.scalar();
+        return BUILTIN_TYPES.contains(name) || t != null && t.scalar();
     }
-    private static void requireValueType(Map<String,Type> types,String name,String path,boolean optional,boolean numeric) {
+    private static void requireValueType(Map<String,Type> types,String name,String path,boolean optional) {
         Type t = types.get(name);
-        if (!scalarType(types,name,numeric) && (optional || t == null || !t.list())) throw invalid(path);
+        if (!scalarType(types,name) && (optional || t == null || !t.list())) throw invalid(path);
     }
     private static String reference(Object value,String path) {
         String ref = text(value,path);

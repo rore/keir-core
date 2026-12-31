@@ -71,7 +71,7 @@
       "trigger": "EVENT"
     }
   },
-  "format": "keir-dcm/4",
+  "format": "keir-dcm/6",
   "hostKey": {
     "source": "requestKey",
     "type": "sample.InventoryRequest/1"

@@ -30,16 +30,16 @@ class ConfiguredCompilerTest {
         assertEquals("DATAFLOW_UNAVAILABLE",COMPILER.compile(StrictData.canonical(source),file("dcm"),ENV)
                 .diagnostics().getFirst().code());
 
-        var legacy=Path.of("..","conformance","keir-4","evaluation");
-        var old=object(StrictData.parse(Files.readAllBytes(legacy.resolve("local-source.json")),"/source"));
-        old.put("steps",List.of(Map.of("id","params","let",Map.of("literal",true))));
-        old.put("return",Map.of("record",Map.of("show",Map.of("cel","params"))));
-        var retained=COMPILER.compile(StrictData.canonical(old),Files.readAllBytes(legacy.resolve("dcm.json")),ENV);
-        assertTrue(retained.succeeded(),retained.diagnostics().toString());
+        var plain=Path.of("..","conformance","evaluation");
+        var free=object(StrictData.parse(Files.readAllBytes(plain.resolve("local-source.json")),"/source"));
+        free.put("steps",List.of(Map.of("id","params","let",Map.of("literal",true))));
+        free.put("return",Map.of("record",Map.of("show",Map.of("cel","params"))));
+        var named=COMPILER.compile(StrictData.canonical(free),Files.readAllBytes(plain.resolve("dcm.json")),ENV);
+        assertTrue(named.succeeded(),named.diagnostics().toString());
     }
 
     @Test void modelAloneDecidesWhetherTheCurrentFormatHasSettings() throws Exception {
-        var directory = Path.of("..", "conformance", "keir-6");
+        var directory = Path.of("..", "conformance", "text");
         byte[] plainModel = Files.readAllBytes(directory.resolve("plain-dcm.json"));
         byte[] plainSource = Files.readAllBytes(directory.resolve("plain.keir.json"));
         var compiled = COMPILER.compile(plainSource, plainModel, ENV);
@@ -56,31 +56,9 @@ class ConfiguredCompilerTest {
         assertFalse(COMPILER.compile(plainSource, withNullParams(plainModel, "\"types\":"), ENV).succeeded());
     }
 
-    @Test void aRuleWithoutSettingsKeepsItsMeaningInTheCurrentFormat() throws Exception {
-        var directory = Path.of("..", "conformance", "keir-4", "evaluation");
-        var model = object(StrictData.parse(Files.readAllBytes(directory.resolve("dcm.json")), "/dcm"));
-        byte[] earlierModel = StrictData.canonical(model);
-        model.put("format", "keir-dcm/6");
-        for (String name : List.of("source", "local-source", "sibling-source")) {
-            var source = object(StrictData.parse(Files.readAllBytes(directory.resolve(name + ".json")), "/source"));
-            var before = COMPILER.compile(StrictData.canonical(source), earlierModel, ENV);
-            source.put("language", "keir/5");
-            object(source.get("domain")).put("fingerprint", StrictData.digest(model));
-            var after = COMPILER.compile(StrictData.canonical(source), StrictData.canonical(model), ENV);
-            assertTrue(before.succeeded() && after.succeeded(), name + after.diagnostics());
-            assertEquals(plan(before), plan(after), name);
-        }
-    }
-
     private static byte[] withNullParams(byte[] document, String before) {
         return new String(document, java.nio.charset.StandardCharsets.UTF_8).replace(before, "\"params\": null, " + before)
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8);
-    }
-
-    private static Map<String,Object> plan(KeirCompiler.Compilation compiled) throws Exception {
-        var artifact = object(StrictData.parse(compiled.artifact(), "/artifact"));
-        artifact.keySet().removeAll(List.of("format", "compiler", "modelRef", "sourceDigest"));
-        return artifact;
     }
 
     private static void assertRejected(String code, String path, Map<String,Object> source, byte[] model) throws Exception {
@@ -89,7 +67,7 @@ class ConfiguredCompilerTest {
     }
 
     @Test void emitsExactTextArtifactAndChargesAllBranches() throws Exception {
-        var directory = Path.of("..", "conformance", "keir-6");
+        var directory = Path.of("..", "conformance", "text");
         byte[] dcm = Files.readAllBytes(directory.resolve("text-dcm.json"));
         byte[] sourceBytes = Files.readAllBytes(directory.resolve("text.keir.json"));
         var compiled = COMPILER.compile(sourceBytes, dcm, ENV);
@@ -109,14 +87,10 @@ class ConfiguredCompilerTest {
                 "literal", Map.of("cel", "false && " + match + " && contains(input.text, input.needle)"))));
         assertEquals("BUDGET_EXCEEDED", COMPILER.compile(StrictData.canonical(source), dcm, ENV)
                 .diagnostics().getFirst().code());
-
-        source.put("language", "keir/4");
-        assertEquals("PROFILE_UNSUPPORTED", COMPILER.compile(StrictData.canonical(source), dcm, ENV)
-                .diagnostics().getFirst().code());
     }
 
     private static byte[] file(String name) throws Exception {
-        return Files.readAllBytes(Path.of("..","conformance","keir-5","configured",name+".json"));
+        return Files.readAllBytes(Path.of("..","conformance","settings",name+".json"));
     }
 
     @SuppressWarnings("unchecked")

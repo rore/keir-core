@@ -9,10 +9,8 @@ import { bindModel, invokeProgram, prepareProgram } from '../src/index.js';
 import { validateValue } from '../src/validation.js';
 import { lexical } from './scenario-lexical.mjs';
 
-const revision = process.argv[3] ?? '2';
-assert.ok(['2', '3'].includes(revision), 'Scenario revision must be 2 or 3');
-assert.ok(process.argv.length <= 4, 'Usage: node scenario-conformance.mjs [PYTHON [2|3]]');
-const corpus = new URL('../../conformance/keir-' + revision + '/', import.meta.url);
+assert.ok(process.argv.length <= 3, 'Usage: node scenario-conformance.mjs [PYTHON]');
+const corpus = new URL('../../conformance/core/', import.meta.url);
 const read = path => readFileSync(new URL(path, corpus));
 const groups = new Map([
   ['main', ['artifact', 'dcm']],
@@ -26,23 +24,17 @@ const groups = new Map([
   ['inventory', ['artifact-inventory', 'dcm-inventory']],
   ['inventory-algebra', ['artifact-inventory-algebra', 'dcm-inventory']],
   ['inventory-enum', ['artifact-inventory-enum', 'dcm-inventory-enum']],
+  ['guard', ['artifact-guard', 'dcm-guard']],
+  ['guard-input', ['artifact-guard-input', 'dcm-guard']],
+  ['guard-handler', ['artifact-guard-handler', 'dcm-guard']],
+  ['guard-reversed', ['artifact-guard-reversed', 'dcm-guard-reversed']],
+  ['guarded-result', ['artifact-guarded-result', 'dcm-guarded-result']],
+  ['guarded-result-read', ['artifact-guarded-result-read', 'dcm-guarded-result-read']],
+  ['guarded-result-handler', ['artifact-guarded-result-handler', 'dcm-guarded-result']],
+  ['guarded-result-unused', ['artifact-guarded-result-unused', 'dcm-guarded-result']],
 ]);
-const fixtures = new Set(['normal', 'read-throws', 'lost-response', 'response-expired']);
-const withoutBindings = new Set(['no-call', 'inventory-enum']);
-if (revision === '3') {
-  groups.set('guard', ['artifact-guard', 'dcm-guard']);
-  groups.set('guard-input', ['artifact-guard-input', 'dcm-guard']);
-  groups.set('guard-handler', ['artifact-guard-handler', 'dcm-guard']);
-  groups.set('guard-reversed', ['artifact-guard-reversed', 'dcm-guard-reversed']);
-  groups.set('guarded-result', ['artifact-guarded-result', 'dcm-guarded-result']);
-  groups.set('guarded-result-read', ['artifact-guarded-result-read', 'dcm-guarded-result-read']);
-  groups.set('guarded-result-handler', ['artifact-guarded-result-handler', 'dcm-guarded-result']);
-  groups.set('guarded-result-unused', ['artifact-guarded-result-unused', 'dcm-guarded-result']);
-  fixtures.add('read-expired');
-  fixtures.add('read-malformed');
-  withoutBindings.add('guard-input');
-}
-assert.equal(groups.size, revision === '2' ? 11 : 15 + 4);
+const fixtures = new Set(['normal', 'read-throws', 'lost-response', 'response-expired', 'read-expired', 'read-malformed']);
+const withoutBindings = new Set(['no-call', 'inventory-enum', 'guard-input']);
 
 function vectorBytes(vector) {
   if (Object.hasOwn(vector, 'utf8')) return Buffer.from(vector.utf8);
@@ -74,7 +66,7 @@ function structural(entries, python) {
     decoded.push(entry);
   }
   const checker = fileURLToPath(new URL('./scenario-schema.py', import.meta.url));
-  const result = spawnSync(python, ['-B', checker, revision], {
+  const result = spawnSync(python, ['-B', checker], {
     input: JSON.stringify(decoded.map(entry => entry.document)),
     encoding: 'utf8',
     timeout: 30_000,
@@ -107,7 +99,7 @@ function pinned(name) {
 }
 
 const fixtureNames = new Set([...groups.values()].flat());
-assert.equal(fixtureNames.size, revision === '2' ? 15 : 21 + 6);
+assert.equal(fixtureNames.size, 27);
 const pinnedBytes = new Map([...fixtureNames].map(name => [name, pinned(name)]));
 
 function withFormat(bytes, format) {
@@ -300,7 +292,7 @@ const vectors = JSON.parse(read('scenario-vectors.json')).vectors.map(vector => 
   if (vector.model) assert.ok(pinnedBytes.has(vector.model), 'Missing vector model pin');
   return { vector, group, bytes: vectorBytes(vector), label: vector.id, expected: vector.expect };
 });
-assert.equal(scenarios.length, revision === '2' ? 28 : 39 + 15);
+assert.equal(scenarios.length, 54);
 assert.equal(vectors.length, 51);
 const forged = JSON.parse(read('scenarios/main/open.json'));
 const receipt = { ...target(forged.expect.calls[0]), state: 'CONFIRMED' };

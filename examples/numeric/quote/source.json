@@ -1,6 +1,6 @@
 {
-  "language": "keir/3",
-  "domain": {"id": "example.quotes", "version": "1", "fingerprint": "sha256:d9dcba833e52c54a02fec08758e3f2912fc693143f900d0b979b92af8cd17034"},
+  "language": "keir/5",
+  "domain": {"id": "example.quotes", "version": "1", "fingerprint": "sha256:b8be8dcb68346956d9ce7c9b2a0cffac923e14c74dd806310131c16b8b8ea0db"},
   "entrypoint": "QuoteBeforeAccept", "name": "quote-under-limit",
   "steps": [
     {"id": "rate", "let": {"cel": "has(input.discountRate) ? input.discountRate : decimal(\"0\")"}},

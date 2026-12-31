@@ -7,12 +7,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static dev.keir.runtime.RuntimeData.*;
 
 class ProducerCompatibilityTest {
-    private record Case(String model, String current, String old, String scenario, List<String> calls) {}
+    private record Case(String model, String artifact, String scenario, List<String> calls) {}
     private static final List<Case> CASES = List.of(
-            new Case("dcm.json", "artifact.json", "event.json", "main/normal", List.of("tasks.get", "tasks.create")),
-            new Case("dcm-guard.json", "artifact-guard-input.json", "decision.json", "guard-input/guard-input-allow", List.of()));
+            new Case("dcm.json", "artifact.json", "main/normal", List.of("tasks.get", "tasks.create")),
+            new Case("dcm-guard.json", "artifact-guard-input.json", "guard-input/guard-input-allow", List.of()));
     private static byte[] read(String name) throws Exception {
-        try (var stream = ProducerCompatibilityTest.class.getResourceAsStream("/keir-3/" + name)) {
+        try (var stream = ProducerCompatibilityTest.class.getResourceAsStream("/core/" + name)) {
             assertNotNull(stream, name); return stream.readAllBytes();
         }
     }
@@ -33,11 +33,10 @@ class ProducerCompatibilityTest {
         var binding = KeirRuntime.bindModel(bytes, implementations); assertTrue(binding.succeeded(), () -> String.valueOf(binding.diagnostic()));
         return binding.boundModel();
     }
-    @Test void originalAndCurrentProducersExecuteEventAndDecisionBytes() throws Exception {
-        for (Case row : CASES) for (String producer : List.of("0.3.0", "0.3.1", "0.4.0")) {
-            byte[] artifact = read(producer.equals("0.3.0") ? "compatibility/0.3.0/" + row.old()
-                    : producer.equals("0.4.0") ? "producers/0.4.0/" + row.current() : row.current());
-            assertEquals("keir-compiler-java/" + producer, map(parseCanonical(artifact), "").get("compiler"));
+    @Test void theExactProducerExecutesEventAndDecisionBytes() throws Exception {
+        for (Case row : CASES) {
+            byte[] artifact = read(row.artifact());
+            assertEquals("keir-compiler-java/0.9.0", map(parseCanonical(artifact), "").get("compiler"));
             Object key = new Object(); var calls = new ArrayList<String>(); var bound = bind(row, key, calls);
             var preparation = KeirRuntime.prepareProgram(artifact, bound);
             assertTrue(preparation.succeeded(), () -> String.valueOf(preparation.diagnostic()));
@@ -49,18 +48,29 @@ class ProducerCompatibilityTest {
             assertArrayEquals(canonical(map(scenario.get("expect"), "").get("outcome")), outcome.toJson()); assertEquals(row.calls(), calls);
         }
     }
-    @Test void unknownAndCrossFormatProducersFailBeforeDispatch() throws Exception {
+    @Test void everyOtherProducerAndFormatFailsBeforeDispatch() throws Exception {
         for (Case row : CASES) {
             var calls = new ArrayList<String>(); var bound = bind(row, new Object(), calls);
-            for (String version : List.of("0.3.2", "0.3.1-preview", "0.4.1", "0.4.0-preview", "0.2.0", "0.3.01", "cross-format")) {
-                var artifact = map(parseCanonical(read(row.current())), "");
-                artifact.put("compiler", "keir-compiler-java/" + (version.equals("cross-format") ? "0.3.1" : version));
-                if (version.equals("cross-format")) artifact.put("format", "keir-artifact/2");
-                var result = KeirRuntime.prepareProgram(canonical(artifact), bound);
-                assertFalse(result.succeeded()); assertNull(result.prepared());
-                assertEquals("PIN_MISMATCH", result.diagnostic().code()); assertEquals("/artifact/compiler", result.diagnostic().path());
+            for (String version : List.of("0.8.0", "0.9.1", "0.9.0-preview", "0.9.00", "0.10.0", "0.2.0"))
+                rejected(row, bound, artifact -> artifact.put("compiler", "keir-compiler-java/" + version), "PIN_MISMATCH", "/artifact/compiler");
+            for (int format : new int[]{1, 2, 3, 4, 5, 7})
+                rejected(row, bound, artifact -> artifact.put("format", "keir-artifact/" + format), "ARTIFACT_INVALID", "/artifact/format");
+            rejected(row, bound, artifact -> map(artifact.get("modelRef"), "").put("format", "keir-dcm/5"), "ARTIFACT_INVALID", "/artifact/modelRef");
+            rejected(row, bound, artifact -> map(artifact.get("modelRef"), "").put("descriptorRecipe", "keir-record-descriptors/2"),
+                    "ARTIFACT_INVALID", "/artifact/modelRef");
+            for (int format : new int[]{1, 2, 3, 4, 5, 7}) {
+                var model = map(parseCanonical(read(row.model())), ""); model.put("format", "keir-dcm/" + format);
+                var binding = KeirRuntime.bindModel(canonical(model), Map.of());
+                assertFalse(binding.succeeded()); assertEquals("ADMISSION_INVALID", binding.diagnostic().code());
             }
             assertTrue(calls.isEmpty());
         }
+    }
+    private static void rejected(Case row, KeirRuntime.BoundModel bound, java.util.function.Consumer<Map<String,Object>> change,
+                                 String code, String path) throws Exception {
+        var artifact = map(parseCanonical(read(row.artifact())), ""); change.accept(artifact);
+        var result = KeirRuntime.prepareProgram(canonical(artifact), bound);
+        assertFalse(result.succeeded()); assertNull(result.prepared());
+        assertEquals(List.of(code, path), List.of(result.diagnostic().code(), result.diagnostic().path()));
     }
 }

@@ -1,0 +1,49 @@
+{
+  "language": "keir/5",
+  "domain": {
+    "id": "sample.inventory",
+    "version": "1",
+    "fingerprint": "sha256:83c7aabd63098b50b847e65538ec0ec4a8535774f68232a04e46f21498d74c62"
+  },
+  "entrypoint": "InventoryArrived",
+  "name": "report-inventory-priority",
+  "steps": [
+    {
+      "id": "low",
+      "let": {
+        "cel": "\"LOW\" in input.priorities && false in input.flags && (has(input.note) ? input.note == \"\" : false)"
+      }
+    },
+    {
+      "id": "labels",
+      "let": {
+        "cel": "input.labels"
+      }
+    },
+    {
+      "id": "zero",
+      "let": {
+        "cel": "input.occurredAt + duration(\"0s\")"
+      }
+    },
+    {
+      "id": "due",
+      "let": {
+        "cel": "zero + duration(\"31536000s\")"
+      }
+    }
+  ],
+  "return": {
+    "record": {
+      "eligible": {
+        "cel": "low && zero == input.occurredAt"
+      },
+      "labels": {
+        "cel": "labels"
+      },
+      "dueAt": {
+        "cel": "due"
+      }
+    }
+  }
+}

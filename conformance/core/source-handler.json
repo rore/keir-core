@@ -1,0 +1,23 @@
+{
+  "language": "keir/5",
+  "domain": {
+    "id": "sample.tasks",
+    "version": "4",
+    "fingerprint": "sha256:84ef854f2775ad1bf91372319da3ff63142bf9bac7475ff30d3de069cbe77168"
+  },
+  "entrypoint": "TaskCompleted",
+  "name": "follow-up-in-selected-project",
+  "steps": [
+    {"id": "eligibleProject", "let": {"literal": "project1", "type": "ProjectId"}},
+    {"id": "source", "call": "tasks.get", "args": {"taskId": {"cel": "input.taskId"}}},
+    {"id": "eligible", "let": {"cel": "source.status == \"COMPLETED\" && source.projectId == eligibleProject"}},
+    {
+      "id": "created",
+      "call": "tasks.create",
+      "when": "eligible",
+      "args": {"projectId": {"cel": "eligibleProject"}, "title": {"literal": "Follow up"}},
+      "onError": {"CREATE_REJECTED": {"record": {"status": {"literal": "NO_OP"}}}}
+    }
+  ],
+  "return": {"record": {"status": {"cel": "eligible ? \"CREATED\" : \"NO_OP\""}}}
+}

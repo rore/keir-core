@@ -1,5 +1,5 @@
 {
-  "format": "keir-scenario/4", "id": "stock-request",
+  "format": "keir-scenario/6", "id": "stock-request",
   "given": {"input": {"itemId": "item1"}, "fixture": "normal"},
   "stubs": [
     {"step": "stock", "capability": "stock.get", "version": "1", "args": {"itemId": "item1"}, "protectedArgs": {"actorId": "user1"}, "response": {"kind": "SUCCESS", "value": {"available": "7"}}},

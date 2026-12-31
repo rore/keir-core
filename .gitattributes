@@ -15,11 +15,10 @@
 /examples/numeric/stock/artifact.json -text
 /examples/numeric/quote/dcm.json -text
 /examples/numeric/quote/artifact.json -text
-/conformance/keir-4/engine-matrix.json -text
-/conformance/keir-4/retained-names.json -text
-/conformance/keir-4/host-boundaries-artifact.json -text
-/conformance/keir-4/descriptors.json -text
-/conformance/keir-4/acceptance-artifacts.json -text
+/conformance/numbers/engine-matrix.json -text
+/conformance/numbers/host-boundaries-artifact.json -text
+/conformance/numbers/descriptors.json -text
+/conformance/numbers/acceptance-artifacts.json -text
 
 # The authoring skill manifest pins these bytes independently of checkout settings.
 /authoring/instructions/* -text
@@ -36,6 +35,6 @@
 /authoring/collection-packet.mjs -text
 /authoring/review-configured-v9.mjs -text
 /authoring/review-configured-v11.mjs -text
-/conformance/keir-6/text-artifact.json -text
+/conformance/text/text-artifact.json -text
 /runtime-node/src/unicode-15.1.json -text
 /authoring/review-text-v12.mjs -text

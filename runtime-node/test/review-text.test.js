@@ -7,7 +7,7 @@ import { bindModel, invokeProgram, prepareProgram, validTextMatchSettings } from
 import { canonicalBytes } from '../src/canonical.js';
 import { normalizeNfc } from '../src/review-text.js';
 
-const file = name => readFileSync(new URL(`../../conformance/keir-6/${name}`, import.meta.url));
+const file = name => readFileSync(new URL(`../../conformance/text/${name}`, import.meta.url));
 const artifact = file('text-artifact.json');
 const { boundModel } = bindModel(file('text-dcm.json'), {});
 const context = { bindings: {}, deadline: { clock: { nowMs: () => 0 }, expiresAtMs: 1000 },
@@ -40,7 +40,7 @@ test('text artifact admission verifies producer, overload and aggregate charge',
   const params = { terms: [], mode: 'WHOLE_WORD', ignoreCase: false };
   const document = JSON.parse(artifact);
   const admit = value => prepareProgram(canonicalBytes(value), boundModel, params).diagnostic?.code;
-  assert.equal(admit({ ...document, compiler: 'keir-compiler-java/0.7.0' }), 'PIN_MISMATCH');
+  assert.equal(admit({ ...document, compiler: 'keir-compiler-java/0.8.0' }), 'PIN_MISMATCH');
   const checked = fromBinary(CheckedExprSchema, Buffer.from(document.expressions.e0.checked, 'base64'));
   const reference = checked.referenceMap[String(checked.expr.id)];
   reference.overloadId = ['keir_text_contains'];

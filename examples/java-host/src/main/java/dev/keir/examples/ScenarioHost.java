@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static dev.keir.examples.ScenarioData.*;
 
-/** Offline verification of the packaged Java host against the frozen compiler scenarios. */
+/** Offline verification of the packaged Java host against the shared compiler scenarios. */
 public final class ScenarioHost {
     static final Set<String> GROUPS = Set.of("main", "zero", "after-write-read", "no-call",
             "handler", "title", "title-max", "title-composed");
@@ -22,25 +22,19 @@ public final class ScenarioHost {
 
     @FunctionalInterface
     interface SchemaCheck {
-        void check(byte[] bytes, String revision) throws Exception;
+        void check(byte[] bytes) throws Exception;
     }
 
     private final Path root;
-    private final Path corpus;
     private final SchemaCheck schemaCheck;
     int dispatchCount;
 
     ScenarioHost(Path root, String python) {
-        this(root, python, root.resolve("conformance/keir-2"));
+        this(root, bytes -> checkSchema(root, python, bytes));
     }
 
-    ScenarioHost(Path root, String python, Path corpus) {
-        this(root, corpus, (bytes, revision) -> checkSchema(root, python, bytes, revision));
-    }
-
-    ScenarioHost(Path root, Path corpus, SchemaCheck schemaCheck) {
+    ScenarioHost(Path root, SchemaCheck schemaCheck) {
         this.root = root;
-        this.corpus = corpus;
         this.schemaCheck = schemaCheck;
     }
 
@@ -49,13 +43,13 @@ public final class ScenarioHost {
     }
 
     static int run(String[] args, PrintStream out, PrintStream err) {
-        if ((args.length != 2 && args.length != 3) || !(GROUPS.contains(args[0]) || GUARD_GROUPS.contains(args[0]) || NUMERIC_GROUPS.contains(args[0]))) {
-            err.println("Usage: ScenarioHost <fixed-scenario-group> <python-executable> [corpus-directory]");
+        if (args.length != 2 || !(GROUPS.contains(args[0]) || GUARD_GROUPS.contains(args[0]) || NUMERIC_GROUPS.contains(args[0]))) {
+            err.println("Usage: ScenarioHost <fixed-scenario-group> <python-executable>");
             return 2;
         }
         try {
             Path root = Path.of("").toAbsolutePath();
-            var host = args.length == 3 ? new ScenarioHost(root, args[1], root.resolve(args[2])) : new ScenarioHost(root, args[1]);
+            var host = new ScenarioHost(root, args[1]);
             out.writeBytes(EffectJson.encode(host.verifyGroup(args[0])));
             out.println();
             return 0;
@@ -66,7 +60,7 @@ public final class ScenarioHost {
     }
 
     Path corpus() {
-        return corpus;
+        return root.resolve("conformance/core");
     }
 
     Selection selection(String group) throws IOException {
@@ -103,13 +97,11 @@ public final class ScenarioHost {
     List<Map<String, Object>> verify(String group, List<byte[]> documents, Selection testSelection) throws Exception {
         dispatchCount = 0;
         check(!documents.isEmpty(), "Empty scenario batch");
-        Selection selected = testSelection;
-        if (selected == null && group != null && NUMERIC_GROUPS.contains(group)) selected = selection(group);
-        boolean modern = selected != null && "keir-artifact/4".equals(object(EffectJson.parse(selected.artifact())).get("format"));
+        Selection selected = testSelection == null && group != null && NUMERIC_GROUPS.contains(group) ? selection(group) : testSelection;
         var rows = new ArrayList<Map<String, Object>>();
         var ids = new HashSet<Object>();
         for (byte[] bytes : documents) {
-            var row = modern ? decode(bytes, "4") : decode(bytes);
+            var row = decode(bytes);
             check(ids.add(row.get("id")), "Duplicate scenario ID");
             rows.add(row);
         }
@@ -117,9 +109,8 @@ public final class ScenarioHost {
         if (selected == null) selected = selection(group);
         var model = object(EffectJson.parse(selected.model()));
         var artifact = object(EffectJson.parse(selected.artifact()));
-        String revision = scenarioRevision(model, artifact);
-        check(rows.stream().allMatch(row -> ("keir-scenario/" + revision).equals(row.get("format"))),
-                "Incompatible scenario contract");
+        check("keir-dcm/6".equals(model.get("format")) && "keir-artifact/6".equals(artifact.get("format"))
+                && "keir-compiler-java/0.9.0".equals(artifact.get("compiler")), "Incompatible scenario contract");
         try (var simulation = new BoundScenarioSimulation(selected.model(),
                 Map.of(selected.group(), selected.artifact()), model)) {
             try {
@@ -133,43 +124,22 @@ public final class ScenarioHost {
         }
     }
 
-    private static String scenarioRevision(Map<String,Object> model,Map<String,Object> artifact) {
-        boolean old = "keir-dcm/2".equals(model.get("format")) && "keir-artifact/2".equals(artifact.get("format")) &&
-                "keir-compiler-java/0.2.0".equals(artifact.get("compiler"));
-        boolean current = "keir-dcm/3".equals(model.get("format")) && "keir-artifact/3".equals(artifact.get("format")) &&
-                artifact.get("compiler") instanceof String producer && Set.of("keir-compiler-java/0.3.0","keir-compiler-java/0.3.1","keir-compiler-java/0.4.0").contains(producer);
-        boolean modern = model.get("format") instanceof String format && Set.of("keir-dcm/3","keir-dcm/4").contains(format)
-                && "keir-artifact/4".equals(artifact.get("format")) && "keir-compiler-java/0.5.0".equals(artifact.get("compiler"));
-        check(old || current || modern,
-                "Incompatible scenario contract");
-        return modern ? "4" : old ? "2" : "3";
-    }
-
     Map<String, Object> decode(byte[] bytes) throws Exception {
-        String revision = switch ((String)object(EffectJson.parse(pinned("dcm", 65_536))).get("format")) {
-            case "keir-dcm/2" -> "2";
-            case "keir-dcm/3" -> "3";
-            default -> throw new IllegalArgumentException("Incompatible scenario contract");
-        };
-        return decode(bytes, revision);
-    }
-
-    private Map<String,Object> decode(byte[] bytes,String revision) throws Exception {
         Object decoded = EffectJson.parseScenario(bytes);
-        schemaCheck.check(bytes, revision);
+        schemaCheck.check(bytes);
         var row = object(decoded);
         byteFields(row);
         return row;
     }
 
-    private static void checkSchema(Path root, String python, byte[] bytes, String revision) throws Exception {
+    private static void checkSchema(Path root, String python, byte[] bytes) throws Exception {
         Path input = Files.createTempFile("keir-scenario-", ".json");
         try {
             Path output = Files.createTempFile("keir-schema-", ".json");
             try {
                 Files.write(input, bytes);
                 Process process = new ProcessBuilder(python, root.resolve("scripts/check-keir-contracts.py").toString(),
-                        "--revision", revision, "scenario", input.toString()).redirectOutput(output.toFile())
+                        "scenario", input.toString()).redirectOutput(output.toFile())
                         .redirectError(ProcessBuilder.Redirect.DISCARD).start();
                 try {
                     check(process.waitFor(30, TimeUnit.SECONDS), "Scenario schema checker timed out");
@@ -239,7 +209,7 @@ public final class ScenarioHost {
         check(stubs.size() == calls.size(), "Stub and expected call count mismatch");
         String consumer = (String)object(entry.get("consumer")).get("kind");
         if (consumer.equals("DECISION")) {
-            boolean quote="keir-dcm/4".equals(model.get("format")) && "example.quotes".equals(object(model.get("domain")).get("id"))
+            boolean quote="example.quotes".equals(object(model.get("domain")).get("id"))
                     && "QuoteDecision".equals(entry.get("output"));
             var consumed=quote ? DecisionConsumer.consumeQuote(outcome) : DecisionConsumer.consumeDecision(outcome);
             check(!"COMPLETED".equals(outcome.get("classification")) || Set.of("ALLOWED","DENIED").contains(consumed.get("status")),
@@ -247,8 +217,7 @@ public final class ScenarioHost {
             same(consumed, consumption, "Invalid expected outcome or DECISION");
         } else {
             check("EVENT_REPORT".equals(consumer) && "REPORTED".equals(consumption.get("status")), "Expected EVENT_REPORT");
-            same("keir-artifact/4".equals(artifact.get("format")) ? consumeEvent(model,(String)entry.get("output"),outcome)
-                    : EffectConsumer.consume(outcome), consumption, "Invalid expected outcome or EVENT_REPORT");
+            same(consumeEvent(model,(String)entry.get("output"),outcome), consumption, "Invalid expected outcome or EVENT_REPORT");
         }
         validateTrace(catalog, artifact, calls, outcome);
     }
@@ -286,7 +255,7 @@ public final class ScenarioHost {
             check(value instanceof Boolean, "Wrong DCM value");
         } else if ("String".equals(name)) {
             check(value instanceof String text && text.getBytes(UTF_8).length <= 256, "Wrong DCM string value");
-        } else if ("keir-dcm/4".equals(model.get("format")) && Set.of("Integer","Decimal").contains(name)) {
+        } else if (Set.of("Integer","Decimal").contains(name)) {
             check(value instanceof String, "Wrong DCM numeric value");
             check(value.equals(name.equals("Integer") ? KeirRuntime.normalizeInteger((String)value)
                     : KeirRuntime.normalizeDecimal((String)value)), "Noncanonical DCM numeric value");

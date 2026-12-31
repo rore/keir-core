@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class ReviewTextTest {
     private static byte[] file(String name) throws Exception {
-        return Files.readAllBytes(Path.of("..", "conformance", "keir-6", name));
+        return Files.readAllBytes(Path.of("..", "conformance", "text", name));
     }
 
     @Test void compiledTextArtifactMatchesSharedCases() throws Exception {
@@ -46,9 +46,9 @@ class ReviewTextTest {
         var binding = KeirRuntime.bindModel(file("text-dcm.json"), Map.of());
         var params = Map.of("terms", List.of(), "mode", "WHOLE_WORD", "ignoreCase", false);
         var document = map(parseJson(file("text-artifact.json"), 65_536), "");
-        document.put("compiler", "keir-compiler-java/0.7.0");
+        document.put("compiler", "keir-compiler-java/0.8.1");
         assertEquals("PIN_MISMATCH", KeirRuntime.prepareProgram(canonical(document), binding.boundModel(), params).diagnostic().code());
-        document.put("compiler", "keir-compiler-java/0.8.0");
+        document.put("compiler", "keir-compiler-java/0.9.0");
         var expressions = map(document.get("expressions"), "");
         var first = map(expressions.get("e0"), "");
         String base64 = (String) first.get("checked");

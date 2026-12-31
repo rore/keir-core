@@ -318,7 +318,7 @@ class KeirCompilerTest {
     private static byte[] modelBytes() { return StrictData.canonical(model()); }
     private static byte[] sourceBytes() {
         return """
-                language: keir/2
+                language: keir/5
                 domain: {id: sample.tasks, version: '1', fingerprint: '%s'}
                 entrypoint: ClassifyTask
                 name: classify-completed-task

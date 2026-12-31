@@ -320,10 +320,7 @@ public final class KeirRuntime {
                     if ("SUCCESS".equals(value.get("kind"))) {
                         shape(value,write?Set.of("kind","value","effect"):Set.of("kind","value"),path);
                         if (write) require("CONFIRMED".equals(value.get("effect")),"ADAPTER_INVALID",path);
-                        boolean retained=!step.containsKey("when") || Artifact.guardedResultDataflow(prepared.plan.document());
-                        Object result=retained ? activation.accept(id,(String)cap.get("result"),value.get("value"),path,"ADAPTER_INVALID")
-                                : Artifact.value(prepared.plan.dcm(),(String)cap.get("result"),value.get("value"),path,"ADAPTER_INVALID");
-                        if (retained) state.put(id,result);
+                        state.put(id,activation.accept(id,(String)cap.get("result"),value.get("value"),path,"ADAPTER_INVALID"));
                     } else if ("BUSINESS_REJECTION".equals(value.get("kind"))) {
                         shape(value,write?Set.of("kind","code","effect"):Set.of("kind","code"),path);
                         if (write) require("NONE".equals(value.get("effect")),"ADAPTER_INVALID",path);

@@ -3,11 +3,11 @@
     "manifest": {
       "format": "keir-mini-app/1",
       "hooks": {
-        "BeforeOperation": "sha256:d00f192623f2ed8f65c50bede83c17e9dd30eb2ef78f1dd898cc8e339ec148f0",
-        "InventoryArrived": "sha256:146b5b2af4ee9f51a47c6c3efb2d5f4c6262877ef3ae0930391e00772f4ebc44"
+        "BeforeOperation": "sha256:3ebc30c93a6df470b2a888e87126ea74f45871b6b3a0c0da1f66a2c561c5502c",
+        "InventoryArrived": "sha256:e72b9c37c620bee20736d40bdec653854f6eaf924ed1a33f73c0ca9bc45c7288"
       }
     },
-    "bundleDigest": "sha256:4eee6d38bd744bb519fcae1574ca4434238a5c2f5a05ff184b21d2bdee8270d3"
+    "bundleDigest": "sha256:aab45073e1a619fff99ab69f94a09ff83a238933f31aa7c0020ef497dd418e06"
   },
   "expected": {
     "bundleDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",

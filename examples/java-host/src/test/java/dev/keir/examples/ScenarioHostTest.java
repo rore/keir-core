@@ -17,7 +17,7 @@ class ScenarioHostTest {
             ? Path.of("").toAbsolutePath() : Path.of("../..").toAbsolutePath().normalize();
     private static final String python = System.getenv("KEIR_SCENARIO_PYTHON");
     private static TestScenarioSchemaChecker checker;
-    private final ScenarioHost host = hostFor(2);
+    private final ScenarioHost host = new ScenarioHost(root, checker::check);
 
     @BeforeAll static void startChecker() throws Exception {
         checker = new TestScenarioSchemaChecker(root, python);
@@ -25,10 +25,6 @@ class ScenarioHostTest {
 
     @AfterAll static void stopChecker() {
         if (checker != null) checker.close();
-    }
-
-    private static ScenarioHost hostFor(int revision) {
-        return new ScenarioHost(root, root.resolve("conformance/keir-" + revision), checker::check);
     }
 
     @Test void defaultCliCheckerAcceptsValidAndRejectsInvalidBeforeDispatch() throws Exception {
@@ -42,7 +38,7 @@ class ScenarioHostTest {
         assertEquals(0, cli.dispatchCount);
     }
 
-    @Test void numericScenariosUseRealConsumersAndRejectRelabeledOldScenarios() throws Exception {
+    @Test void numericScenariosUseRealConsumersAndRejectRelabeledScenarios() throws Exception {
         for (String group:List.of("stock","quote")) {
             var directory=root.resolve("examples/numeric").resolve(group);
             byte[] scenario=Files.readAllBytes(directory.resolve("scenarios/normal.json"));
@@ -52,38 +48,18 @@ class ScenarioHostTest {
             var rows=host.verifyGroup(group);
             assertEquals(1,rows.size());
             assertEquals(group.equals("stock") ? "REPORTED" : "ALLOWED",object(rows.getFirst().get("consumption")).get("status"));
-            var relabeled=object(EffectJson.parse(scenario)); relabeled.put("format","keir-scenario/3");
+            var relabeled=object(EffectJson.parse(scenario)); relabeled.put("format","keir-scenario/5");
             assertThrows(IllegalArgumentException.class,() -> host.verify(group,List.of(EffectJson.encode(relabeled)),selected));
             assertEquals(0,host.dispatchCount);
         }
     }
 
-    @Test void scenario4RetainsTheModel3NominalNameBranch() throws Exception {
-        var batch=object(EffectJson.parse(Files.readAllBytes(root.resolve("compiler-java/target/numeric-retained.json"))));
-        var outcome=Map.<String,Object>of("classification","COMPLETED","result",Map.of("value",true),"effects",List.of(),"trace",List.of(
-                Map.of("sequence",0,"event","INVOCATION_START"),Map.of("sequence",1,"event","STEP_START","step","value"),
-                Map.of("sequence",2,"event","VALUE_BOUND","step","value"),Map.of("sequence",3,"event","RETURNED"),Map.of("sequence",4,"event","TERMINATED")));
-        var row=Map.of("format","keir-scenario/4","id","retained-names","given",Map.of("input",batch.get("input"),"fixture","normal"),
-                "stubs",List.of(),"expect",Map.of("calls",List.of(),"outcome",outcome,"consumption",Map.of("status","REPORTED",
-                        "classification","COMPLETED","result",Map.of("value",true),"effects",List.of())));
-        var selected=new ScenarioHost.Selection("main",EffectJson.encode(batch.get("dcm")),EffectJson.encode(batch.get("artifact")));
-        assertEquals(1,host.verify("main",List.of(EffectJson.encode(row)),selected).size());
-        assertEquals(0,host.dispatchCount);
-    }
-
-    @Test void allFrozenGroupsUseThePackagedHost() throws Exception {
-        int count = 0;
-        for (String group : ScenarioHost.GROUPS) count += host.verifyGroup(group).size();
+    @Test void sharedScenariosUseBothEventReportsAndDecisionConsumers() throws Exception {
         assertEquals(8, ScenarioHost.GROUPS.size());
-        assertEquals(20, count);
-    }
-
-    @Test void currentCorpusUsesBothEventReportsAndDecisionConsumers() throws Exception {
-        var current = hostFor(3);
         int events = 0, decisions = 0;
-        for (String group : ScenarioHost.GROUPS) events += current.verifyGroup(group).size();
+        for (String group : ScenarioHost.GROUPS) events += host.verifyGroup(group).size();
         for (String group : ScenarioHost.GUARD_GROUPS) {
-            var rows = current.verifyGroup(group);
+            var rows = host.verifyGroup(group);
             decisions += rows.size();
             for (var row : rows) {
                 var nativeHost = new DecisionContinuationTest.Host();
@@ -125,36 +101,24 @@ class ScenarioHostTest {
         }
     }
 
-    @Test void currentScenarioHostRetainsOriginalProducerAndRejectsUnknownProducer() throws Exception {
-        var current = hostFor(3);
+    @Test void rejectsUnknownProducersAndOtherScenarioFormatsBeforeDispatch() throws Exception {
         for (String group : List.of("main", "guard-input")) {
-            var selected = current.selection(group);
-            String original = group.equals("main") ? "event.json" : "decision.json";
-            byte[] oldArtifact = Files.readAllBytes(current.corpus().resolve("compatibility/0.3.0/" + original));
-            Path scenario = current.corpus().resolve("scenarios/" + (group.equals("main") ? "main/normal" : "guard-input/guard-input-allow") + ".json");
-            var documents = List.of(Files.readAllBytes(scenario));
-            same(current.verify(group, documents, selected), current.verify(group, documents,
-                    new ScenarioHost.Selection(group, selected.model(), oldArtifact)), "Producer changed scenario behavior");
-            for (String producer : List.of("keir-compiler-java/0.3.2", "missing")) {
+            var selected = host.selection(group);
+            byte[] bytes = scenario(group.equals("main") ? "main/normal" : "guard-input/guard-input-allow");
+            for (String producer : List.of("keir-compiler-java/0.8.0", "keir-compiler-java/0.9.1", "missing")) {
                 var unknown = object(EffectJson.parse(selected.artifact()));
                 if (producer.equals("missing")) unknown.remove("compiler"); else unknown.put("compiler", producer);
-                var failure = assertThrows(IllegalArgumentException.class, () -> current.verify(group, documents,
+                var failure = assertThrows(IllegalArgumentException.class, () -> host.verify(group, List.of(bytes),
                         new ScenarioHost.Selection(group, selected.model(), EffectJson.encode(unknown))));
                 assertEquals("Incompatible scenario contract", failure.getMessage());
-                assertEquals(0, current.dispatchCount);
+                assertEquals(0, host.dispatchCount);
             }
-        }
-    }
-
-    @Test void rejectsScenarioRevisionOutsideTheTrustedCorpusBeforeDispatch() throws Exception {
-        var current = hostFor(3);
-        for (var selected : List.of(host, current)) {
-            var document = object(EffectJson.parseScenario(Files.readAllBytes(selected.corpus().resolve("scenarios/main/normal.json"))));
-            document.put("format", selected == host ? "keir-scenario/3" : "keir-scenario/2");
+            var document = object(EffectJson.parseScenario(bytes));
+            document.put("format", "keir-scenario/5");
             var failure = assertThrows(IllegalArgumentException.class,
-                    () -> selected.verify("main", List.of(EffectJson.encode(document)), null));
+                    () -> host.verify(group, List.of(EffectJson.encode(document)), null));
             assertEquals("Scenario structure rejected by shared schema", failure.getMessage());
-            assertEquals(0, selected.dispatchCount);
+            assertEquals(0, host.dispatchCount);
         }
     }
 
@@ -251,8 +215,8 @@ class ScenarioHostTest {
             assertEquals("dcm-title", name);
             model = host.selection("title").model();
         }
-        if (vector.get("modelFormat") instanceof String format) model = replace(model, "keir-dcm/2", format);
-        if (vector.get("artifactFormat") instanceof String format) artifact = replace(artifact, "keir-artifact/2", format);
+        if (vector.get("modelFormat") instanceof String format) model = replace(model, "keir-dcm/6", format);
+        if (vector.get("artifactFormat") instanceof String format) artifact = replace(artifact, "keir-artifact/6", format);
         return new ScenarioHost.Selection(group, model, artifact);
     }
 

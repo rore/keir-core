@@ -23,13 +23,27 @@ A release, and paid AI calls.
 ## Order
 
 1. Write the map of protected behavior and get it reviewed.
-2. Make settings optional in the compiler and both runtimes together. The model alone decides whether settings exist. Reject missing, `null`, stray or mixed settings. An empty list inside valid settings stays valid. If current runtimes can't accept the new output, use one new producer pin.
-3. Move the SDK and examples, and merge the instructions. Package the checker as one file. One trusted pin outside the inputs covers every text and checker byte. Verify the bytes, then import that same buffer once.
-4. Move Daymark, on exact released packages.
-5. Remove the older formats, after their replacement cases pass.
+2. Make settings optional in the compiler and both runtimes together. The model alone decides whether settings exist. Reject missing, `null`, stray or mixed settings. An empty list inside valid settings stays valid. Done.
+3. Move Core to the one format in a single cutover: compiler, runtimes, schemas, conformance, SDK, examples and specs. It is built as separate commits on a branch and lands on `main` together.
+4. Merge the SDK's instructions. Package the checker as one file. One trusted pin outside the inputs covers every text and checker byte. Verify the bytes, then import that same buffer once.
+5. Move Daymark, on exact released packages.
 6. Migrate the owner's local demo.
 
-`main` stays usable after each commit. One live AI round at the end, if it's approved for that build.
+`main` stays usable after each push. One live AI round at the end, if it's approved for that build.
+
+## Plan review
+
+The architect reviewed the plan independently at `213477b` and approved it. Conditions:
+
+- Optional settings can land first. The map is reviewed before any coverage is removed.
+- One new exact producer identity covers the wider format.
+- Results of guarded calls and number support stay protected without settings. Both runtimes test numbers, text and guarded results in models without settings.
+- An artifact that can't be verified is still rejected before anything runs.
+- The local demo migration is separate from this approval. New bytes need new evidence and the owner's explicit approval before activation.
+
+## What stays the same and what changes
+
+Configured documents keep their source, model and configuration digests. The compiler identity is part of an artifact, so artifact and bundle digests change. Documents relabelled from an older format also get new source and model digests.
 
 ## The local demo
 

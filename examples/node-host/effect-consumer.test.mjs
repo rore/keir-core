@@ -25,7 +25,7 @@ const consume = outcome => {
 const invalid = outcome => assert.deepEqual(consume(outcome), { status: 'NOT_REPORTED', code: 'OUTCOME_INVALID' });
 
 test('selected-model reports preserve the default result restriction and receipt checks', () => {
-  const model = { format: 'keir-dcm/4', types: {
+  const model = { format: 'keir-dcm/6', types: {
     Status: { kind: 'enum', values: ['REQUESTED', 'NO_OP'] },
     Report: { kind: 'record', fields: { status: 'Status', ordered: 'Integer' } },
   } };

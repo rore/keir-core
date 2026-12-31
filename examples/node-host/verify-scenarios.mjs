@@ -13,7 +13,7 @@ import { reconcileCalls } from './effect-simulation.mjs';
 import { readBoundedFixture } from './generic-capacity.mjs';
 import { callShape, nativeKey, typed } from './generic-simulation.mjs';
 
-const corpus = new URL('../../conformance/keir-2/', import.meta.url);
+const corpus = new URL('../../conformance/core/', import.meta.url);
 const checker = fileURLToPath(new URL('../../scripts/check-keir-contracts.py', import.meta.url));
 const groups = new Map([
   ['main', ['artifact', 'dcm']],
@@ -37,12 +37,12 @@ function pinned(name) {
   return bytes;
 }
 
-function checkSchema(bytes, python, revision) {
+function checkSchema(bytes, python) {
   const directory = mkdtempSync(join(tmpdir(), 'keir-scenario-'));
   const file = join(directory, 'scenario.json');
   try {
     writeFileSync(file, bytes, { flag: 'wx', mode: 0o600 });
-    const result = spawnSync(python, ['-B', checker, '--revision', revision, 'scenario', file], { encoding: 'utf8', timeout: 30_000 });
+    const result = spawnSync(python, ['-B', checker, 'scenario', file], { encoding: 'utf8', timeout: 30_000 });
     if (result.error) throw result.error;
     assert.ok(result.status === 0 || result.status === 1, result.stderr);
     const check = JSON.parse(result.stdout);
@@ -99,34 +99,26 @@ function checkExpectations(row, artifact, dcm, consume) {
   assert.deepEqual(report, expect.consumption, 'Expected consumer report');
 }
 
-export function decodeScenario(bytes, python, revision = '2') {
+export function decodeScenario(bytes, python) {
   const row = lexical(bytes);
-  checkSchema(bytes, python, revision);
+  checkSchema(bytes, python);
   checkByteFields(row);
   return row;
 }
 
 export function prepareScenario(group, bytes, python, testPair) {
-  const selectedFormat = testPair ? JSON.parse(testPair[0]).format : undefined;
-  const revision = testPair ? selectedFormat === 'keir-artifact/4' ? '4' : selectedFormat === 'keir-artifact/3' ? '3' : '2'
-    : ['stock', 'quote'].includes(group) ? '4' : '2';
-  const row = decodeScenario(bytes, python, revision);
+  const row = decodeScenario(bytes, python);
   const pair = groups.get(group);
   assert.ok(pair, 'Unknown scenario group');
   const [artifactBytes, modelBytes] = testPair ?? pair.map(pinned);
   const artifact = JSON.parse(artifactBytes);
   const dcm = JSON.parse(modelBytes);
-  const legacy = dcm.format === 'keir-dcm/2' && artifact.format === 'keir-artifact/2' && artifact.compiler === 'keir-compiler-java/0.2.0';
-  const retained = dcm.format === 'keir-dcm/3' && artifact.format === 'keir-artifact/3'
-    && ['keir-compiler-java/0.3.0', 'keir-compiler-java/0.3.1', 'keir-compiler-java/0.4.0'].includes(artifact.compiler);
-  const modern = ['keir-dcm/3', 'keir-dcm/4'].includes(dcm.format) && artifact.format === 'keir-artifact/4' && artifact.compiler === 'keir-compiler-java/0.5.0';
-  assert.ok(legacy || retained || modern, 'Scenario artifact compatibility: tuple');
-  assert.equal(row.format, 'keir-scenario/' + (modern ? '4' : legacy ? '2' : '3'), 'Scenario artifact compatibility: scenario');
+  assert.deepEqual([dcm.format, artifact.format, artifact.compiler],
+    ['keir-dcm/6', 'keir-artifact/6', 'keir-compiler-java/0.9.0'], 'Scenario artifact compatibility');
   const entry = dcm.entrypoints[artifact.entrypoint];
-  const quote = dcm.format === 'keir-dcm/4' && dcm.domain.id === 'example.quotes' && entry.output === 'QuoteDecision';
-  const consume = quote ? consumeQuote : entry.consumer.kind === 'DECISION' ? consumeDecision : modern
-    ? outcome => consumeEffect(outcome, result => { typed(result, entry.output, dcm); return true; })
-    : consumeEffect;
+  const quote = dcm.domain.id === 'example.quotes' && entry.output === 'QuoteDecision';
+  const consume = quote ? consumeQuote : entry.consumer.kind === 'DECISION' ? consumeDecision
+    : outcome => consumeEffect(outcome, result => { typed(result, entry.output, dcm); return true; });
   const actor = artifact.steps.some(step => step.op === 'CALL' && dcm.capabilities[step.capability].parameters.actorId?.binding === 'host');
   const key = nativeKey();
   const decision = entry.consumer.kind === 'DECISION';

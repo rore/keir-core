@@ -27,7 +27,7 @@ export function typed(value, type, dcm) {
     const canonical = '{' + Object.keys(value).sort().map(name => quote(name) + ':' + (typeof value[name] === 'boolean' ? String(value[name]) : quote(value[name]))).join(',') + '}';
     assert.ok(Buffer.byteLength(canonical) <= 8192, 'Bounded fixture record');
   } else if (type === 'Boolean') assert.equal(typeof value, 'boolean');
-  else if (dcm.format === 'keir-dcm/4' && ['Integer', 'Decimal'].includes(type))
+  else if (['Integer', 'Decimal'].includes(type))
     assert.equal((type === 'Integer' ? normalizeInteger : normalizeDecimal)(value), value, 'Canonical fixture number');
   else { string(value); if (definition?.kind === 'enum') assert.ok(definition.values.includes(value), 'Fixture enum'); }
 }

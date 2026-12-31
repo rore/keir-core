@@ -28,7 +28,7 @@ export function prepareProgram(artifactBytes, boundModel, params) {
       settings = prepareSettings(bound.dcm, artifact.params, params);
       path = '/artifact'; code = 'ARTIFACT_INVALID';
     }
-    const { contexts, calls, entrypoint, policy, effectGrant, guardedResultDataflow } = validatePlan(artifact, bound);
+    const { contexts, calls, entrypoint, policy, effectGrant } = validatePlan(artifact, bound);
     const cel = prepareExpressions(contexts, bound);
     ok(cel.totalNodes <= LIMITS.totalAstNodes, '/artifact/expressions', 'BUDGET_EXCEEDED');
     const hostFields = Object.create(null);
@@ -38,7 +38,7 @@ export function prepareProgram(artifactBytes, boundModel, params) {
     }
     const prepared = Object.freeze(Object.create(null));
     handles.set(prepared, { artifact: freeze(artifact), dcm: bound.dcm, entrypoint, grants: freeze(policy), cel,
-       adapters: bound.adapters, hostFields, effectGrant, guardedResultDataflow, settings });
+       adapters: bound.adapters, hostFields, effectGrant, settings });
     return Object.freeze({ prepared, diagnostic: null, ...(settings && { configDigest: settings.configDigest }) });
   } catch (error) {
     const fault = error instanceof Fault;
@@ -230,10 +230,7 @@ export async function invokeProgram(prepared, businessInput, trustedInvocation) 
         if (response?.kind === 'SUCCESS') {
           shape(response, ['kind', 'value', ...(write ? ['effect'] : [])], path);
           if (write) ok(response.effect === 'CONFIRMED', path, 'ADAPTER_INVALID');
-          const retained = !Object.hasOwn(step, 'when') || plan.guardedResultDataflow;
-          const value = retained ? activation.accept(step.id, cap.result, response.value, path, 'ADAPTER_INVALID')
-            : validateValue(dcm, cap.result, response.value, path, 'ADAPTER_INVALID');
-          if (retained) state[step.id] = value;
+          state[step.id] = activation.accept(step.id, cap.result, response.value, path, 'ADAPTER_INVALID');
         } else if (response?.kind === 'BUSINESS_REJECTION') {
           shape(response, ['kind', 'code', ...(write ? ['effect'] : [])], path);
           if (write) ok(response.effect === 'NONE', path, 'ADAPTER_INVALID');
