@@ -311,13 +311,13 @@ The [planned tasks test](https://github.com/rore/keir-core/blob/main/examples/au
 | `snapshot` | `{ records, total, complete, sampled }`. `total` is how many records the full set has. Set `sampled` to `true` if you left some out on purpose |
 | `kind` | `'MANUAL'` for records that exist. `'HYPOTHETICAL_IMPORT'` for made-up ones, which can never be confirmed |
 | `maxRecords` | At most 1,000 |
-| `simulate(record)` | Runs the extension on a copy. Returns a `state`, and the values `before` and `after` |
+| `simulate(record)` | Runs the extension on a copy. Returns a `state`, and the values `before` and `after`. For a change, it also returns the exact `operation` |
 
 Each record ends in one of these states:
 
 | State | Meaning |
 | --- | --- |
-| `CHANGE` | The record would change. Also return the exact `operation` |
+| `CHANGE` | The record would change. `before` and `after` must differ, and without an `operation` the record counts as `FAILED` |
 | `UNCHANGED` | It already has the result |
 | `EXCLUDED` | The extension doesn't apply to it |
 | `INVALID` | Your application would reject the change |

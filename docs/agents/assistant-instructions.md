@@ -36,7 +36,9 @@ Choose `options` for your [model](../specs/compiler-artifact.md#source-and-artif
 
 These options aren't released yet. With SDK 0.1.2, call both functions without options.
 
-`packet.instructions` is the text for the assistant, and the functions below are on `packet`. Save `packet.manifestDigest` with each proposal, so you know which instructions and checks it was made with.
+`packet.instructions` is the text for the assistant, and the functions below are on `packet`. `packet.manifestDigest` identifies the instructions that you loaded.
+
+With each proposal, save the `preparation` value that `preparePublishedMiniApp` from `@keir/authoring/mini-app-preparation` returns. It names the instructions and checks that this proposal was made with, and can differ from `packet.manifestDigest`.
 
 ### Build the proposal tool
 
