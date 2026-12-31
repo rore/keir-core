@@ -21,13 +21,13 @@
 - Exact execution → reject substituted artifact, changed settings, changed authority and duplicate confirmation. A changed target stays stale and a newly matching target stays untouched. Assert exact edits and receipts against independent expected data.
 - Recovery and portability → interrupt after a real fixture commit with its acknowledgement lost. Close and reopen SQLite, reconcile the original key with zero dispatches, explicitly Resume, and check one receipt per intended change. Submit a second request with different independently specified examples on the same frozen host contract.
 **Plan review:** Agent technical review: independent GO on `816d08d4e25c2e8054c286b15b43245176cccd26`, using existing installed exports and a fixed disposable host. See the exact checks below.
-**Approvals:** Awaiting explicit human plan approval. Independent exact-result review and separate human result review remain required.
+**Approvals:** Approved by user 2026-12-31: "i already approved all that is needed here, no need to ask"
 **State:** Blocked
 <!-- agent-workflow:end -->
 
 This is the [authored-action increment](../../docs/internal/authoring-sdk-host-boundary.md#4-connect-authored-manual-actions-to-apply-once). It does not change the [accepted M6 baseline](recoverable-apply-once.md) or adopt packages in Daymark. Paper settings merged in Core `026f296`.
 
-The manager owns this proof. Implementation waits for explicit human plan approval and the [current-format SDK and examples cutover](one-current-version.md). The cutover owns `authoring/`, `authoring-sdk/` and `examples/` until integration. It preserves the installed paper settings and precompiled six-addition recovery controls. After integration, verify the installed exports and pins, then implement the fixture-only proof in `examples/authoring/`. Reopen plan review if the cutover changes an authority, confirmation or recovery assumption.
+The manager owns this proof. Human plan approval is recorded. The remaining dependency is the [current-format SDK and examples cutover](one-current-version.md), which owns `authoring/`, `authoring-sdk/` and `examples/` until integration. The optional-settings compiler/runtime change is on Core `11a68a1`; the SDK and paper fixtures there are unchanged. The cutover must preserve the installed paper settings and precompiled six-addition recovery controls. After integration, verify the installed exports and pins, then implement the fixture-only proof in `examples/authoring/`. Reopen plan review only if the cutover changes an authority, confirmation or recovery assumption. The completed result still needs independent and human review.
 
 ## Independent plan review
 
