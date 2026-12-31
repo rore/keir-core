@@ -42,3 +42,11 @@ The fixed host looks up definitions by canonical digest and hook and keeps a sep
 An offline install of the SDK candidate (`sha256:0d3d7fb49bd10d7452765c4ee85b6c039a000bb8f9e46b4ac5b056ad82fcc1d2`) passed all nine `fixed-model.test.mjs` cases in 17.7 seconds. The two-version test prepares each version through both the fixed API and the component turn, compares exact compiled bytes and checks the native result. It refuses withdrawn and wrong-hook choices and ambiguous pairs before adapter reads, rejects wrong bytes and pins, and refuses two versions of one hook in a single offer before observing examples. Reversing fixed model order preserves the selected revision. Extending the catalog hides the old pending offer, blocks the old selection, and leaves saved state intact. The existing Booking threshold holdout and cross-family and duplicate-domain-version checks passed.
 
 The installed stock smoke compiled, admitted, and ran a native artifact before loading the authoring packet. It asserted `NO_OP`, zero ordered units, and no effects. The SDK candidate retains all 62 bundled assets byte-for-byte.
+
+## Result review
+
+Agent technical review: Independent architecture GO on the exact resolver slice. The reviewer traced both paths through preparation, compilation, admission and selection. Family restrictions, one program per hook, authority checks, catalog invalidation and saved history are preserved. No semantics or relationship diagnostics change is needed for this slice.
+
+Reviewed revision: Core `2ba3cd0cc3f985d84e41fe66b1e24d6873afe8b7` (tree `5b46179fa1df29d0ed774d5a9ba14f23194b13a2`).
+
+Verification adequacy: The reviewer accepted the installed 9/9 Booking checks, exact artifact and native results, rejection controls, packet-free stock invocation, and verification of the 62 retained assets. `git diff --check` passed. This approval covers the Core SDK; Daymark's archive pin and native runtime contracts are unchanged.
