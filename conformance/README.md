@@ -6,20 +6,22 @@ The compiler and both runtimes use shared fixtures to verify that the same rule 
 
 | Folder | Covers |
 | --- | --- |
-| [`keir-4/`](keir-4/) | Extensions without settings: numbers, descriptors, host boundaries and [read-only evaluation](keir-4/evaluation/). The [stock and quote examples](../examples/numeric/README.md) run complete programs |
-| [`keir-5/`](keir-5/) | Settings |
-| [`keir-6/`](keir-6/) | Text matching, with and without settings |
+| [`core/`](core/) | Event extensions and pre-operation decisions: calls, guards, guarded results, handlers, effects and raw parsing limits |
+| [`numbers/`](numbers/) | `Integer` and `Decimal`: every operation, stored descriptors and host boundaries. The [stock and quote examples](../examples/numeric/README.md) run complete programs |
+| [`evaluation/`](evaluation/) | Read-only evaluation |
+| [`settings/`](settings/) | Extension settings |
+| [`text/`](text/) | Text matching, with and without settings |
 | [`mini-app/`](mini-app/) | Mini-apps |
 | [`model-binding/`](model-binding/) | Connecting a model to host code |
 
 - [Contract workflow](../.github/workflows/keir-contract.yml) runs the structural checker, compiler and runtime tests, and the packaged host comparison.
 
-## Other fixtures
+## Measurements
 
-[`cel-profile/`](cel-profile/README.md) and [`resource-qualification/`](resource-qualification/README.md) measure the expression engines and resource use. The remaining folders hold older formats. Tests still read them. Don't use them as examples.
+[`cel-profile/`](cel-profile/README.md) and [`resource-qualification/`](resource-qualification/README.md) measure the expression engines and resource use.
+
+## Changing fixtures
 
 Compare typed values, exact call order and arguments, guard decisions, effects and termination classes. Keep compiler rejection tests, expression interoperability, runner conformance and real host adapter guarantees distinct.
 
-Update fixtures and independent expectations together when the contract changes.
-
-Fixtures here require explicit provenance and acceptance checks.
+Update fixtures and independent expectations together when the contract changes. Write the expected result yourself. Don't copy it from a runtime.

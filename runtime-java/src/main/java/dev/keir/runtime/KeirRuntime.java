@@ -5,7 +5,7 @@ import java.util.concurrent.*;
 import java.util.function.LongSupplier;
 import static dev.keir.runtime.RuntimeData.*;
 
-/** Execution of admitted read and single-effect artifacts with fresh invocation authority. */
+/** Execution of admitted artifacts with fresh invocation authority. */
 public final class KeirRuntime {
     public static final Map<String,String> ENVIRONMENT = Profile.ENVIRONMENT;
     private KeirRuntime() {}

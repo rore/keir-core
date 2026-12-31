@@ -9,9 +9,7 @@ import { bindModel, invokeProgram, prepareProgram } from '@keir/runtime-node';
 import { lexical } from '../../runtime-node/test/scenario-lexical.mjs';
 import { consumeEffect } from './effect-consumer.mjs';
 import { consumeDecision, consumeQuote } from './decision-consumer.mjs';
-import { reconcileCalls } from './effect-simulation.mjs';
-import { readBoundedFixture } from './generic-capacity.mjs';
-import { callShape, nativeKey, typed } from './generic-simulation.mjs';
+import { callShape, nativeKey, readBoundedFixture, reconcileCalls, typed } from './scenario-values.mjs';
 
 const corpus = new URL('../../conformance/core/', import.meta.url);
 const checker = fileURLToPath(new URL('../../scripts/check-keir-contracts.py', import.meta.url));

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { decodeScenario, prepareScenario, verifyBatch, verifyGroup } from './verify-scenarios.mjs';
-import { typed } from './generic-simulation.mjs';
+import { typed } from './scenario-values.mjs';
 
 const python = process.env.KEIR_SCENARIO_PYTHON ?? 'python';
 const corpus = new URL('../../conformance/core/', import.meta.url);

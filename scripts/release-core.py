@@ -13,7 +13,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from release_maven import maven_command
-from release_profile import authoring_asset, compiler_version, evaluation_compiler_version
+from release_profile import AUTHORING_ASSET, COMPILER
 
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -49,13 +49,8 @@ def stage_source(revision, version, scratch):
 
     compiler = source / "compiler-java/src/main/java/dev/keir/compiler/KeirCompiler.java"
     compiler_source = compiler.read_text(encoding="utf-8")
-    producer = f"keir-compiler-java/{compiler_version(version)}"
-    if f'public static final String IDENTITY = "{producer}";' not in compiler_source:
-        raise ValueError(f"Core {version} requires compiler producer {producer}")
-    if evaluation := evaluation_compiler_version(version):
-        producer = f"keir-compiler-java/{evaluation}"
-        if f'static final String EVALUATION_PRODUCER = "{producer}";' not in compiler_source:
-            raise ValueError(f"Core {version} requires evaluation compiler producer {producer}")
+    if f'public static final String IDENTITY = "{COMPILER}";' not in compiler_source:
+        raise ValueError(f"Core {version} requires compiler producer {COMPILER}")
     target = f"<version>{version}</version>".encode()
     snapshot = b"<version>0.1.0-SNAPSHOT</version>"
     for name in MAVEN_POMS:
@@ -185,7 +180,7 @@ def npm_command(npm_cache, offline):
     return command
 
 
-def pack_npm(package, output, name, npm_cache, offline, required):
+def pack_npm(package, output, AUTHORING_ASSET, npm_cache, offline, required):
     run([*npm_command(npm_cache, offline), "pack", "--json", "--pack-destination", str(output)],
         package, stdout=subprocess.PIPE)
     tgz = output / name
@@ -206,9 +201,8 @@ def pack_npm(package, output, name, npm_cache, offline, required):
 
 def package_authoring(source, output, args, cli, license_bytes):
     package = source / "authoring-sdk"
-    name = authoring_asset(args.version)
     manifest = json.loads((package / "package.json").read_bytes())
-    if (manifest["name"] != "@keir/authoring" or name != f"keir-authoring-{manifest['version']}.tgz"
+    if (manifest["name"] != "@keir/authoring" or AUTHORING_ASSET != f"keir-authoring-{manifest['version']}.tgz"
             or manifest["peerDependencies"]["@keir/runtime-node"] != args.version):
         raise ValueError("SDK packaging inputs do not match the release profile")
     run([*npm_command(args.npm_cache, args.offline), "ci", "--legacy-peer-deps", "--no-audit", "--no-fund"], package)
@@ -229,7 +223,7 @@ def package_authoring(source, output, args, cli, license_bytes):
     for label, path, file in (("compiler", compiler, "compiler-provenance.json"),
                               ("batch", batch, "compiler-batch-provenance.json")):
         artifact = {"file": path.name, "bytes": path.stat().st_size, "sha256": "sha256:" + digest(path)}
-        provenance = {"compiler": f"keir-compiler-java/{compiler_version(args.version)}", "artifact": artifact,
+        provenance = {"compiler": COMPILER, "artifact": artifact,
                       "core": args.version, "revision": args.revision}
         (dist / file).write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8", newline="\n")
         pins.append(f"export const {label} = {json.dumps(artifact)};\n")
@@ -260,9 +254,7 @@ def build(args, scratch, output):
     node = package_node(source, output, args.version, args.npm_cache, args.offline, license_bytes)
     license_path = output / "LICENSE"
     license_path.write_bytes(license_bytes)
-    assets = (cli, maven, node, license_path)
-    if authoring_asset(args.version):
-        assets += (package_authoring(source, output, args, cli, license_bytes),)
+    assets = (cli, maven, node, license_path, package_authoring(source, output, args, cli, license_bytes))
     if set(output.iterdir()) != set(assets):
         raise ValueError("Unexpected file in staged release")
     (output / "SHA256SUMS").write_bytes("".join(f"{digest(asset)}  {asset.name}\n" for asset in assets).encode())
