@@ -53,4 +53,10 @@ The fixture applies the same version check to the separate confirmation transact
 
 The cutover's source checker accepted both unchanged scripted replies through `readHostSemantics`, `readCandidate` and `reviewPrograms`. Each produced one declared tag action with the expected condition, `yellow` or `not yellow`, and three independent expected rows. This checks the fixture's wire format and review wording before packaging.
 
-The full run still uses pre-cutover packages. Core main points to `11a68a1`. The in-progress SDK checker does not yet match its trusted preparation pin, and the loader rejects it. Reuse the probe on the exact installed cutover packages, then verify the reproducible example through result review.
+## Installed cutover candidate
+
+Core cutover candidate `d464e975ac9107d23cd0662c337c44d90c623ebe` matches its trusted packet pin (`cd21acd3…c11f`); all eight packet checks passed, including refusal before executing changed checker bytes. The isolated consumer installed SDK `0.2.0` and runtime `0.6.0` packed locally from that exact Git archive, with a fresh Maven compiler build (`keir-compiler-java/0.9.0`) and batch launcher. The SDK archive SHA-256 is `88b42577b14327348931c563a687ab8212c426ad305f0ccf185f46df8b590f0d`; runtime SHA-256 is `805eb9b4622adc08ef2ca9bdf28041beefdde47d52ea171a20135b409c39684f`.
+
+Both authored journeys passed on the installed candidate: three checked outcomes each, zero preview and late-disable writes, two exact writes and receipts per request, and fresh-process recovery of `reviewed-yellow` under its original key. The precompiled paper review and six-addition recovery controls passed unchanged (2/2). The grouped settings fixture still declares `keir-dcm/5`, which the new runtime rejects. Changing only that declaration to `keir-dcm/6` in the isolated copy passed the full settings control. The cutover owner has that finding and the undefined archive-name variables in the normal release packer.
+
+This evidence is for the locally packed, unmerged candidate. Verify the successor's normal packages and preserved fixtures before requesting formal result review of the reproducible authored paper example.
