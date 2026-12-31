@@ -115,6 +115,17 @@ Leave time for this. If the operation must end by `D` and you need `R` for your 
 
 One request can need extensions at several moments, such as "create a check" and later "block until the check is done". [Mini-apps](mini-apps.md#look-inside) shows how to load, test and turn on such a set together.
 
+## Preview and apply a reviewed change
+
+Suppose someone wants to tag a selection of records. Show the exact additions before asking them to confirm. With the reviewed-effects SDK candidate:
+
+1. Use `previewEffects` from `@keir/authoring/effect-preview`. Run the same artifact against a fresh authorized snapshot, binding writes to the simulation. Compare observed before and after values. Only a complete, current manual preview can become a plan.
+2. Save the confirmed plan before dispatch. Pin what will run, who approved it, the exact targets and versions, and the intended changes. An incomplete or changed plan needs a new preview.
+3. Use `runReviewedEffects` from `@keir/authoring/reviewed-effects`. Your `claim` callback records an original operation key before dispatch. In the native transaction, check the claim, current authority and record version. Save the change and its receipt together.
+4. On interruption, read the original receipt or close its claim under the same transaction lock so a late write cannot commit. Pause while the result is uncertain. Resume only after an explicit decision, for targets the run has not started.
+
+The SDK does not provide storage or grant permission. If your host cannot enforce those native guarantees, offer preview only. The installed [paper fixture](../examples/authoring/paper-review.test.mjs) demonstrates the callbacks, including lost-reply recovery. The [planned-task fixture](../examples/authoring/planned-tasks-collection.test.mjs) shows a separate read-only collection adapter. See [candidate compatibility and fixture checks](internal/user-defined-workflows.md#integrate-and-verify-a-host).
+
 <a id="example-node-host"></a>
 <a id="use-the-same-artifact-in-java"></a>
 ## Example hosts

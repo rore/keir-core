@@ -92,10 +92,21 @@ Pin scope, versions, time, expiry and caps. Show sampling, coverage, cancellatio
 
 Hosts without conditional writes and safe recovery stay preview-only. No general runtime loop, unattended jobs, cross-record rollback, automatic undo or deployment to real user data is part of this plan.
 
-## Integration readiness
+**Host integration:** `@keir/authoring/effect-preview` takes a bounded snapshot, fresh authorization and a simulation callback. Report observed differences and retain runtime effect evidence separately. `@keir/authoring/reviewed-effects` takes the host's authorization, durable claim, dispatch and settlement callbacks. It stops new dispatch on cancellation, expiry or unresolved settlement. Persist the immutable confirmation, recheck authority and freshness in the native transaction, and reconcile or fence the original claim before a separate resume.
 
-For each milestone, capture the starting records, actions, expected results and observed outcomes. Exercise desktop and mobile, keyboard navigation and recovery after reload where applicable. Use scripted replies for deterministic coverage and separately verify both authored reviews with an authorized configured provider. Keep release, paid calls and changes to running installations within their approvals.
+`claim` commits the exact intent before returning it, or returns `null` when it cannot claim another target. `settle` returns `SETTLED` only with authoritative evidence or after closing the exact key. A cancellation or deadline after claim can call `settle` with no dispatch; an exception from dispatch is uncertain and needs original-key reconciliation. Keep this separate from the runtime's own `CONFIRMED`, `NONE` and `UNKNOWN` evidence.
 
-Finish with a clean installation of the packaged compiler, runtimes and SDK. Run the same conformance fixtures through both SDK entry paths. Demonstrate the collection contract with the project fixture and settings, matching, preview, exact selection and interrupted-run recovery with the paper and annotation fixture. Verify runtime-only consumers still need neither authoring nor React.
+Daymark exposes its reviewed, target-bound action on disposable data. Schema 28 extends the previous database with task versions, plans, claims and receipts. Its recovery mode permits authorized receipt reconciliation with dispatch disabled. Keep the schema-28 database and its journal; a schema-27 backup cannot account for newer writes.
 
-Ship the supported format matrix, migration and rollback instructions, sample adapters, reproducible demo and reusable host checks. Update [host semantics](../specs/host-semantics.md), [binding](../specs/host-model-binding.md), [language](../specs/language.md), [runtime](../specs/runtime.md), [assistant guides](../agents/README.md) and Daymark instructions as their behavior changes. Document which capabilities a new host can enable and which native guarantees it must prove. Real plugins and claims of adoption remain outside this feature.
+## Integrate and verify a host
+
+Start with one read-only review. Use the [embedding guide](../embedding.md) to bind the host's operations, then run the same approved artifact in simulation and against an authorized snapshot. Give each example an expected result before running the rule. Add settings, grouping and checked ranking only when the host can bind and verify the exact inputs. Use the [format matrix](../specs/compiler-artifact.md#source-and-artifact-identity) to keep model, source, artifact, scenario and producer together.
+
+| Package | Supported path |
+| --- | --- |
+| Released Core `0.5.2` and Authoring SDK `0.1.2` | `keir/3`, `keir-dcm/4` without evaluation, artifact and scenario `/4`, `keir-mini-app/1`. Retain original approvals and pins. |
+| Combined qualification candidates | `@keir/runtime-node` `0.6.0-review-text` and `@keir/authoring` `0.1.3-reviewed-effects`. Use the matrix and the matching packaged packet. `/5` artifacts use configured settings; `/6` adds portable bounded text. The Node SDK adds effect previews and reviewed-run coordination; the host supplies transactions and receipts. |
+
+Install the exact SDK and runtime archives together. Run `planned-tasks-collection.test.mjs` and `paper-review.test.mjs` from `examples/authoring/` against that install. The first fixture uses planned dates and authorized archives. The second supplies a separate annotation adapter and proves preview, exact selection and recovery after restart. Use `shared-loop.test.mjs` to exercise both `createAuthoring()` and the separate component entry points. Java and Node use the same compiled artifact; runtime-only hosts need neither the SDK nor React.
+
+For Daymark, use the separate disposable directory in [Run Daymark](https://github.com/rore/keir-demo-app/blob/main/docs/running.md). Capture starting records, expected and observed results, keyboard access and reload behavior. Use scripted replies for repeatable checks and a configured provider for live authoring acceptance. Keep qualification, publication and rollout separate.
