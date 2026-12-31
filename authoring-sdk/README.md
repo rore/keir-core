@@ -78,6 +78,7 @@ node run.mjs "Refuse a booking with more guests than seats"
 | `send` | Sends the message, the recent conversation and what your application offers to the AI provider. The assistant answers, asks a question or makes a proposal. The SDK shows a proposal only if it compiles, can be described completely and passes its own examples |
 | `confirm` | Saves the proposal as a draft, then runs its examples again |
 | `check` | Runs the draft's examples again. This removes the draft's approval. The rule in use keeps its own approval and evidence |
+| `revise-settings` | Saves and checks a new settings draft through the headless SDK. The executable bundle and rule in use stay the same |
 | `approve` | Records that this person approved this exact version with these results. It works only if the examples passed and ran every extension in the draft |
 | `activate` | Puts the approved draft in use |
 | `disable` | Turns off the extension in use |
@@ -266,6 +267,8 @@ Errors have a `code`:
 You can also send the same command again, from the same person and session, with exactly the same input, including `operationId` and `version`. If the SDK saved a checkpoint for it, it returns the current state and a `replay` receipt. `COMPLETE` confirms the command finished. `SAVED_UNCHECKED` identifies the exact revision saved by Confirm. `INTERRUPTED` means the operation did not record completion. None of these receipts repeat provider or compiler work. If there is no checkpoint, the command runs only if its expected version is still current.
 
 If `confirm` was interrupted after it saved the draft, use `check` to finish. Offer `approve` only when `draft.evidence.eligible` is true.
+
+For `revise-settings`, pass the current command `version`, an `operationId`, the exact `source: { kind: 'live' | 'draft', id }`, and the complete typed `params`. Supply `expectations` for every source case in order: `{ caseId, expected }`, plus `collectionExpected` for a collection. Each expected row supplies the original `step` and independently chosen `facts`. The SDK keeps case inputs, program defaults, and executable bytes and checks the new configuration. A pending offer or stale source blocks the command. If interrupted after saving, replay the exact request to read its status and use `check` on the unchecked draft. Approval and activation remain separate.
 
 ## Show a saved view
 

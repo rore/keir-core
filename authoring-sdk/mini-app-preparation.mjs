@@ -157,14 +157,8 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
   // their complete values explicitly, including when they match the defaults.
   const params = configured ? priorParams ?? JSON.parse(Buffer.from(artifacts[candidate.programs[0].entrypoint]).toString('utf8')).params?.defaults : undefined;
   const bundle = admitPublishedMiniApp(candidate.programs, artifacts, resolveDefinition, useHostRegistry, admit, params);
-  for (const [index, { digest: caseDigest, frozen }] of cases.entries()) {
-    const { expected } = JSON.parse(frozen);
-    const identity = { bundleDigest: bundle.bundleDigest, caseDigest };
-    const result = compareMiniApp({ ...identity, rows: expected }, {
-      ...identity, rows: expected.map(({ step }) => ({ step, state: 'UNKNOWN' })),
-    });
-    if (result.status !== 'INCONCLUSIVE') throw new PreparationError('CASE_EXPECTATIONS_INVALID', `/cases/${index}/expected`);
-  }
+  for (const [index, { digest: caseDigest, frozen }] of cases.entries())
+    validateExpectedRows(JSON.parse(frozen).expected, bundle.bundleDigest, caseDigest, index);
   check(candidate);
   const evaluationPin = isCurrentPreparation(packet) ? CURRENT_EVALUATION_PACKET_PIN : EVALUATION_PACKET_PIN;
   const preparation = packet?.reviewDependencies ? preparationPinForView(packet, candidate.view, configured, reviewText)
@@ -173,7 +167,15 @@ export async function preparePublishedMiniApp(candidate, { compiler, resolveDefi
     ...(configured && { params: bundle.params, configDigest: bundle.configDigest }) };
 }
 
-function validateEvaluationCases(programs, cases, models, view, isolation) {
+export function validateExpectedRows(expected, bundleDigest, caseDigest, index) {
+  const identity = { bundleDigest, caseDigest };
+  const result = compareMiniApp({ ...identity, rows: expected }, {
+    ...identity, rows: expected.map(({ step }) => ({ step, state: 'UNKNOWN' })),
+  });
+  if (result.status !== 'INCONCLUSIVE') throw new PreparationError('CASE_EXPECTATIONS_INVALID', `/cases/${index}/expected`);
+}
+
+export function validateEvaluationCases(programs, cases, models, view, isolation) {
   const evaluated = programs.flatMap(({ entrypoint }, index) => {
     const model = models[index], hook = model.entrypoints[entrypoint];
     return hook?.consumer?.kind === 'EVALUATION' ? [{ entrypoint, fields: model.types[hook.output].fields, model }] : [];

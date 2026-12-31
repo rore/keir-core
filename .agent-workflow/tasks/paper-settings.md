@@ -22,12 +22,12 @@ First [Phase 3](../../roadmap/features/authoring-sdk-host-boundary.md) increment
 - Authored collection → clean installed `createAuthoring()` Send/Confirm/Approve/Activate with real compiler/runtime, two groups, exact order, cutoff and hidden rows.
 - Typed settings revision → same bundle and bytes, new configuration and checked evidence, no provider calls or paper writes, exact source and stale decision controls, wrong expectations ineligible, Live untouched until separate approval and activation.
 - Compatibility → reuse installed Booking and configured lifecycle controls on affected SDK code; check historic packet asset equality.
-**Plan review:** Pending independent architecture review.
+**Plan review:** Agent technical review: independent GO on `074387a`, reaffirmed after installed baseline `6f9489f`. Keep exact current Live or Draft source, independent expected rows, typed admission, existing coverage, pending-offer fence, and separate approval and activation. Capture bounded nested data before authorization and use the existing unchecked save and retry contract.
 **Approvals:** Not required at this risk level.
-**State:** Blocked
+**State:** Ready to implement
 <!-- agent-workflow:end -->
 
-The grouped authoring baseline is independently testable using the current installed packages. The settings command awaits independent review.
+The settings command will refuse a pending offer, stale source or review snapshot, and no-op settings before saving. It changes only resolved settings and expected outcomes on the fixed case inputs. It inherits no approval, execution, or evidence. The authenticated draft request grants no approval or native authority.
 
 ## Installed baseline
 

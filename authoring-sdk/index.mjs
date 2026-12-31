@@ -6,12 +6,13 @@ import { captureAuthoringInput, checkEditOffer, clarificationTool, createAuthori
 import { AuthoringError } from './authoring-provider.mjs';
 import { authoringTranscript, withCorrectionExplanation } from './authoring-transcript.mjs';
 import { displayedCandidateEdit, miniAppAuthoringHandler, readAuthoringCatalog, resolvePublishedDefinition } from './mini-app-authoring.mjs';
-import { validateScopedOperations } from './mini-app-preparation.mjs';
+import { validateEvaluationCases, validateExpectedRows, validateScopedOperations } from './mini-app-preparation.mjs';
 import { CURRENT_EVALUATION_PACKET_PIN, SETTINGS_PACKET_PIN, isCollectionPreparationPin, isSharedPreparationPin, declaresEvaluation, declaresReviewText, declaresSettings, isCurrentPreparation,
   isSettingsPreparationPin, loadPreparationPacket, readPackagedPreparationPacket, supportsEvaluation, supportsReviewText, supportsSettings } from './preparation-packet.mjs';
 import { checkReceipt, linkWitness, observe, readBundle, savedReceipt, validInvocations, verifyProposal, witnessesLink } from './verification.mjs';
 import { fixedHost } from './fixed-host.mjs';
 import { checkCollectionRows } from './review-collection.mjs';
+import { captureSettingsRevision, reviseSettingsSource, validateSettingsRevision } from './settings-revision.mjs';
 
 export { sqliteStore } from './sqlite.mjs';
 
@@ -320,6 +321,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
     },
     async command(session, input) {
       input = captureAuthoringInput(input);
+      if (input?.action === 'revise-settings') input = captureSettingsRevision(input);
       const { actor, sessionId, signal } = session;
       await authorizeSession(session);
       if (!input || typeof input !== 'object' || Array.isArray(input)) throw new AuthoringError('INVALID_COMMAND');
@@ -327,7 +329,8 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       if (action === 'send') {
         const { explainOnly: _explain, edit: _edit, ...rest } = input;
         input = { ...rest, ...normalizeSendOptions(input) };
-      } else if (Object.hasOwn(input, 'explainOnly') || Object.hasOwn(input, 'edit')) throw new AuthoringError('INVALID_COMMAND');
+      } else if (action === 'revise-settings') validateSettingsRevision(input);
+      else if (Object.hasOwn(input, 'explainOnly') || Object.hasOwn(input, 'edit')) throw new AuthoringError('INVALID_COMMAND');
       requireState([actor, sessionId, operationId].every(value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value))
         && Number.isSafeInteger(version) && version >= 0);
       const request = identity({ actor, sessionId, input });
@@ -344,6 +347,7 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
       }
       requireState(state.version === version);
       delete state.reservedMicros; // Older checkpoints stay readable; new snapshots carry no SDK allowance.
+      let validateSettingsPlan;
       async function current() {
         const latest = await store.read();
         await authorizeSession(session);
@@ -357,9 +361,14 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
           await authorizeSession(session);
           signal?.throwIfAborted();
           checkSend?.();
-          if (action === 'confirm' || action === 'check' || action === 'approve' || action === 'activate') {
+          if (validateSettingsPlan) {
+            validateSettingsPlan();
+            await authorizeSession(session);
+            signal?.throwIfAborted();
+          }
+          if (action === 'confirm' || action === 'check' || action === 'revise-settings' || action === 'approve' || action === 'activate') {
             requireState(currentDecision(state.draft));
-            if (action === 'confirm' || action === 'check') admitted(state.draft);
+            if (action === 'confirm' || action === 'check' || action === 'revise-settings') admitted(state.draft);
             else approved(state.draft);
           }
         };
@@ -371,12 +380,38 @@ export function createAuthoring({ host: suppliedHost, store, provider, beforeDis
         await authorizeSession(session);
         return view(state, session);
       }
-      else if (action === 'confirm' || action === 'check') {
-        if (action === 'confirm') {
-          const proposal = pendingOffer(state, session);
-          requireState(proposal);
-          const { authority: _authority, ...source } = proposal;
-          state.draft = { ...source, revisionId: randomUUID(), draftVersion: state.version + 1 };
+      else if (action === 'confirm' || action === 'check' || action === 'revise-settings') {
+        if (action !== 'check') {
+          let next;
+          if (action === 'confirm') {
+            const proposal = pendingOffer(state, session);
+            requireState(proposal);
+            const { authority: _authority, ...revision } = proposal;
+            next = revision;
+          } else {
+            requireState(!state.proposal);
+            const selected = input.source.kind === 'live' ? (await selection(state)).revision : state.draft;
+            requireState(selected?.revisionId === input.source.id && currentDecision(selected));
+            const context = inputs();
+            const original = admitted(selected, context);
+            requireState(original.configDigest !== undefined);
+            const source = reviseSettingsSource(selected.source, input);
+            const { evidence: _evidence, approval: _approval, execution: _execution, ...revision } = selected;
+            next = { ...revision, source, sourceDigest: identity(source) };
+            const bundle = admitted(next, context);
+            requireState(bundle.configDigest !== original.configDigest);
+            const models = source.programs.map(({ entrypoint }) => JSON.parse(bundle.bindings[entrypoint].host.dcmBytes));
+            if (models.some(declaresEvaluation))
+              validateEvaluationCases(source.programs, source.cases, models, source.view, context.isolation);
+            else validateScopedOperations(source.cases, context.isolation, context.catalog.entries);
+            for (const [index, scenario] of source.cases.entries())
+              validateExpectedRows(scenario.expected, bundle.bundleDigest, identity(scenario), index);
+            if (host.validatePlan) validateSettingsPlan = () => host.validatePlan(structuredClone({
+              programs: source.programs, cases: source.cases, ...(source.view && { view: source.view }),
+            }));
+            requireState(await current());
+          }
+          state.draft = { ...next, revisionId: randomUUID(), draftVersion: state.version + 1 };
           delete state.proposal;
           const { revisionId, draftVersion } = state.draft;
           await write(savedReceipt({ revisionId, draftVersion }));
