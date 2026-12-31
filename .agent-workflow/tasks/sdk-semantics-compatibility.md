@@ -1,0 +1,30 @@
+# Share host semantics compatibility
+
+Part of [Phase 2](../../roadmap/features/authoring-sdk-host-boundary.md). Bases: Core `2bf770f`, Daymark `49c23d8`.
+
+<!-- agent-workflow:start -->
+**Outcome:** Core and Daymark use the same saved-semantics comparison, and Daymark can verify and use saved rules without the authoring packet.
+**Target:** Core authoring SDK and Daymark semantics adapter.
+**Scope:** The shared comparison export, its Core and Daymark callers, offline saved-rule checks, and the Daymark SDK pin.
+**Constraints:** Preserve existing compatibility outcomes, legacy version-zero behavior, host ownership of declarations and decisions, and all existing model, evidence and selection guards. Keep saved state and historical packet bytes intact. No semantics wording rewrite, new authorization, native effects, rollout, or provider spending.
+**Completion criteria:** The installed comparison agrees with the retained packet for supported declarations. Daymark reads, activates and runs eligible saved Personal and Team rules without loading the authoring packet, rejects a new decision on incompatible or unknown semantics, and preserves saved history.
+**Requirement baseline:**
+{"source":"work-record-initial","outcome":"Core and Daymark use the same saved-semantics comparison, and Daymark can verify and use saved rules without the authoring packet.","scope":"The shared comparison export, its Core and Daymark callers, offline saved-rule checks, and the Daymark SDK pin.","constraints":"Preserve existing compatibility outcomes, legacy version-zero behavior, host ownership of declarations and decisions, and all existing model, evidence and selection guards. Keep saved state and historical packet bytes intact. No semantics wording rewrite, new authorization, native effects, rollout, or provider spending.","completion_criteria":"The installed comparison agrees with the retained packet for supported declarations. Daymark reads, activates and runs eligible saved Personal and Team rules without loading the authoring packet, rejects a new decision on incompatible or unknown semantics, and preserves saved history."}
+**Relationships:**
+{"schema_version":1,"sources":[{"provider":"minimap","scope_ref":"roadmap:v1:git:github.com/rore/keir-core#roadmap","local_ref":"item:v1:authoring-sdk-host-boundary"}],"pull_requests":[]}
+**Risk:** Elevated
+**Complexity:** Moderate
+**Reason:** Both repositories have gray paths. The comparison informs saved-rule eligibility, but the scope retains the existing trust and decision rules.
+**Discovery:** Daymark duplicates `compareSemantics` from the retained packet in `semanticsStatus`; activation, native admission and the report of rules in use call it. Core validates scoped declarations and other saved pins before comparing in `selection`. Existing Daymark tests cover both scopes and outstanding work.
+**Material assumptions:** The live decision can share a synchronous comparison without changing packet validation or historical execution. If a consumer requires a compatibility change or a new runtime trust rule, stop and review it separately.
+**Plan:** Export the existing comparison from the SDK's existing `identity` entry point beside `semanticsIdentity`, and have both current callers use it. Keep Core's declaration validation and final context check, Daymark's decision wrapper and historical report, and the frozen packet implementation intact. Use the existing package and fixture machinery.
+**Verification plan:**
+- Version outcomes preserved → compare the installed export against retained packet output for same, compatible, incompatible, unknown and historical version zero.
+- Daymark saved rules work without an authoring packet → reuse Personal and Team saved-rule fixtures after preparation; check readback, decision fences, real native outcomes and unchanged saved evidence; make the packet absence and zero new Sends observable.
+- Offline adoption → exact archive and lock integrity, installed files, and preserved historical assets.
+**Plan review:** Pending independent architecture review.
+**Approvals:** Not required at this risk level.
+**State:** Blocked
+<!-- agent-workflow:end -->
+
+Implementation awaits independent review of the packet-independent comparison boundary.
