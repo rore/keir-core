@@ -80,22 +80,20 @@ final class Expressions {
                             Map<String, String> guardedResults, Dcm dcm, String path) {
         var builder = CelCompilerFactory.standardCelCompilerBuilder().setOptions(OPTIONS)
                 .setStandardMacros(Set.of(CelStandardMacro.HAS)).addFileTypes(dcm.fileDescriptor());
-        if (dcm.numeric()) {
-            builder.addFileTypes(dcm.fileDescriptor().getDependencies());
-            CelType decimal = StructTypeReference.create("keir.numeric.Decimal");
-            builder.addFunctionDeclarations(
-                    declaration("decimal","keir_decimal_from_string",decimal,SimpleType.STRING),
-                    declaration("toDecimal","keir_decimal_from_integer",decimal,SimpleType.INT),
-                    declaration("toInteger","keir_integer_from_decimal",SimpleType.INT,decimal),
-                    declaration("round","keir_decimal_round",decimal,decimal,SimpleType.INT,SimpleType.STRING),
-                    declaration("multiplyRounded","keir_decimal_multiply_rounded",decimal,decimal,decimal,SimpleType.INT,SimpleType.STRING),
-                    declaration("divideRounded","keir_decimal_divide_rounded",decimal,decimal,decimal,SimpleType.INT,SimpleType.STRING));
-            NUMERIC_OPERATORS.forEach((function, operation) -> builder.addFunctionDeclarations(declaration(function,
-                    "keir_decimal_" + operation.replace("_equals","_equal"),
-                    Set.of("less","less_equals","greater","greater_equals").contains(operation) ? SimpleType.BOOL : decimal,
-                    function.equals("-_") ? List.of(decimal) : List.of(decimal,decimal))));
-        }
-        if (dcm.reviewText()) builder.addFunctionDeclarations(
+        builder.addFileTypes(dcm.fileDescriptor().getDependencies());
+        CelType decimal = StructTypeReference.create("keir.numeric.Decimal");
+        builder.addFunctionDeclarations(
+                declaration("decimal","keir_decimal_from_string",decimal,SimpleType.STRING),
+                declaration("toDecimal","keir_decimal_from_integer",decimal,SimpleType.INT),
+                declaration("toInteger","keir_integer_from_decimal",SimpleType.INT,decimal),
+                declaration("round","keir_decimal_round",decimal,decimal,SimpleType.INT,SimpleType.STRING),
+                declaration("multiplyRounded","keir_decimal_multiply_rounded",decimal,decimal,decimal,SimpleType.INT,SimpleType.STRING),
+                declaration("divideRounded","keir_decimal_divide_rounded",decimal,decimal,decimal,SimpleType.INT,SimpleType.STRING));
+        NUMERIC_OPERATORS.forEach((function, operation) -> builder.addFunctionDeclarations(declaration(function,
+                "keir_decimal_" + operation.replace("_equals","_equal"),
+                Set.of("less","less_equals","greater","greater_equals").contains(operation) ? SimpleType.BOOL : decimal,
+                function.equals("-_") ? List.of(decimal) : List.of(decimal,decimal))));
+        builder.addFunctionDeclarations(
                 declaration("contains", "keir_text_contains", SimpleType.BOOL, SimpleType.STRING, SimpleType.STRING),
                 declaration("matchesAny", "keir_text_matches_any", SimpleType.BOOL, SimpleType.STRING,
                         ListType.create(SimpleType.STRING), SimpleType.STRING, SimpleType.BOOL));
@@ -131,7 +129,7 @@ final class Expressions {
     }
 
     static String nominalLiteral(Object value, Object annotation, String expected, Dcm dcm, String path) {
-        if (annotation instanceof String numeric && dcm.numeric(numeric)) {
+        if (annotation instanceof String numeric && Dcm.numeric(numeric)) {
             canonicalNumber(value,numeric,path + "/literal");
             return expected == null ? numeric : assign(new Value(numeric),expected,dcm,path + "/literal");
         }
@@ -143,7 +141,7 @@ final class Expressions {
     }
 
     private static CelType celType(String type, Dcm dcm) {
-        if (dcm.numeric(type)) return type.equals("Integer") ? SimpleType.INT : StructTypeReference.create("keir.numeric.Decimal");
+        if (Dcm.numeric(type)) return type.equals("Integer") ? SimpleType.INT : StructTypeReference.create("keir.numeric.Decimal");
         return switch (dcm.type(type).kind()) {
             case "record" -> StructTypeReference.create("keir.read." + type);
             case "list" -> ListType.create(celType(dcm.type(type).element(), dcm));
@@ -256,7 +254,7 @@ final class Expressions {
             if (++nodes > 64 || depth > 16) fail("BUDGET_EXCEEDED", path);
             Type wireType = checked.getTypeMapMap().get(expr.getId());
             if (wireType == null || !(wireType.getPrimitive() == Type.PrimitiveType.BOOL
-                    || dcm.numeric() && (wireType.getPrimitive() == Type.PrimitiveType.INT64
+                    || (wireType.getPrimitive() == Type.PrimitiveType.INT64
                     || wireType.hasMessageType() && wireType.getMessageType().equals("keir.numeric.Decimal"))
                     || wireType.getPrimitive() == Type.PrimitiveType.STRING
                     || wireType.hasMessageType() && wireType.getMessageType().startsWith("keir.read.")
@@ -265,7 +263,7 @@ final class Expressions {
                 fail("CEL_POLICY_DENIED", path);
             if (expr.hasConstExpr()) {
                 var constant = expr.getConstExpr();
-                if (dcm.numeric() && constant.hasInt64Value()) return new Value("Integer");
+                if (constant.hasInt64Value()) return new Value("Integer");
                 if (constant.hasBoolValue()) return new Value("Boolean");
                 if (constant.hasStringValue()) {
                     bounded(constant.getStringValue(), path);
@@ -310,12 +308,12 @@ final class Expressions {
             String function = call.getFunction();
             boolean addition = function.equals("_+_");
             boolean constructor = function.equals("timestamp") || function.equals("duration");
-            boolean textCall = dcm.reviewText() && (function.equals("contains") || function.equals("matchesAny"));
+            boolean textCall = (function.equals("contains") || function.equals("matchesAny"));
             int arity = textCall && function.equals("matchesAny") ? 4
-                    : dcm.numeric() && NUMERIC_ARITIES.containsKey(function) ? NUMERIC_ARITIES.get(function)
+                    : NUMERIC_ARITIES.containsKey(function) ? NUMERIC_ARITIES.get(function)
                     : function.equals("!_") || constructor ? 1 : function.equals("_?_:_") ? 3 : 2;
             var reference = checked.getReferenceMapMap().get(expr.getId());
-            if ((!textCall && !addition && !OVERLOADS.containsKey(function) && !(dcm.numeric() && NUMERIC_ARITIES.containsKey(function))) || call.hasTarget() || call.getArgsCount() != arity
+            if ((!textCall && !addition && !OVERLOADS.containsKey(function) && !NUMERIC_ARITIES.containsKey(function)) || call.hasTarget() || call.getArgsCount() != arity
                     || reference == null)
                 fail("CEL_POLICY_DENIED", path);
             var args = new ArrayList<Value>();
@@ -339,7 +337,7 @@ final class Expressions {
                 }
                 return new Value("Boolean");
             }
-            Operation numeric = dcm.numeric() ? numericCall(call,args) : null;
+            Operation numeric = numericCall(call,args);
             if (numeric != null) {
                 if (!reference.getOverloadIdList().equals(List.of(numeric.overload))) fail("CEL_POLICY_DENIED",path);
                 return new Value(numeric.type);
@@ -417,9 +415,9 @@ final class Expressions {
                 return new Operation("Decimal",Map.of("round","keir_decimal_round","multiplyRounded","keir_decimal_multiply_rounded",
                         "divideRounded","keir_decimal_divide_rounded").get(f));
             }
-            if (!NUMERIC_OPERATORS.containsKey(f) || !args.stream().anyMatch(a -> dcm.numeric(a.type))) return null;
+            if (!NUMERIC_OPERATORS.containsKey(f) || !args.stream().anyMatch(a -> Dcm.numeric(a.type))) return null;
             String type=args.get(0).type;
-            if (!dcm.numeric(type) || !args.stream().allMatch(a -> a.type.equals(type))) fail("TYPE_MISMATCH",path);
+            if (!Dcm.numeric(type) || !args.stream().allMatch(a -> a.type.equals(type))) fail("TYPE_MISMATCH",path);
             String operation=NUMERIC_OPERATORS.get(f);
             return new Operation(Set.of("less","less_equals","greater","greater_equals").contains(operation) ? "Boolean" : type,
                     type.equals("Integer") ? operation+"_int64" : "keir_decimal_"+operation.replace("_equals","_equal"));

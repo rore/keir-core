@@ -21,7 +21,7 @@ const model = { dcm, types: prepareModelTypes(dcm) };
 const tasks = Object.fromEntries(fixtures.inputs.map(input => [input.name, input.task]));
 
 function prepare(selected = contexts) {
-  return prepareExpressions(selected, model);
+  return prepareExpressions(new Map([...selected].map(([id, context]) => [id, { guardedResults: {}, ...context }])), model);
 }
 
 test('accepts Java qualification checked expressions and matches their fixture results', () => {

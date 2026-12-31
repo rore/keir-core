@@ -9,7 +9,7 @@ import { prepareExpressions, evaluateBinding } from '../src/cel.js';
 import { modelFor } from '../src/model.js';
 import { validatePlan } from '../src/validation.js';
 
-const read = name => readFileSync(new URL('../../conformance/keir-3/' + name, import.meta.url));
+const read = name => readFileSync(new URL('../../conformance/core/' + name, import.meta.url));
 const at = '2026-01-01T00:00:00.000Z';
 const input = createNew => ({ createNew, existingReference: 'existing', label: 'label', enabled: true, state: 'EXISTING', at });
 const value = reference => ({ reference, flag: false, note: '', enabled: false, state: 'CREATED', at, labels: ['kept'] });
@@ -269,17 +269,4 @@ test('independent preparation rejects forged provenance and a valid checked tree
     assert.equal(prepared.prepared, null); assert.equal(prepared.diagnostic.code, 'ARTIFACT_INVALID');
     assert.deepEqual(f.calls, []);
   }
-  for (const producer of ['0.3.0', '0.3.1']) {
-    const prepared = prepareProgram(canonicalBytes({ ...original, compiler: 'keir-compiler-java/' + producer }), f.bound);
-    assert.equal(prepared.prepared, null); assert.equal(prepared.diagnostic.code, 'ARTIFACT_INVALID');
-  }
-  const legacyModel = JSON.parse(read('dcm-guarded-result.json')); legacyModel.format = 'keir-dcm/2';
-  const legacyBinding = bindModel(canonicalBytes(legacyModel), Object.fromEntries(Object.keys(legacyModel.capabilities).map(id => [id, {
-    version: '1', mode: 'simulation', keyType: 'sample.RecordKey/1', invoke() { assert.fail('Unexpected dispatch'); },
-  }])));
-  assert.equal(legacyBinding.diagnostic, null);
-  const legacyDenied = prepareProgram(canonicalBytes({ ...original, format: 'keir-artifact/2',
-    compiler: 'keir-compiler-java/0.2.0', modelRef: modelFor(legacyBinding.boundModel).modelRef }), legacyBinding.boundModel);
-  assert.equal(legacyDenied.prepared, null); assert.equal(legacyDenied.diagnostic.code, 'ARTIFACT_INVALID');
-  assert.equal(legacyDenied.diagnostic.path, '/artifact/steps/2/value');
 });

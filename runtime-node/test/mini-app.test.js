@@ -13,14 +13,14 @@ const manifestBytes = manifest => Buffer.from(JSON.stringify(manifest));
 test('mini-app admits a complete exact bundle', () => {
   const artifacts = {}, models = {};
   for (const [hook, name] of [['BeforeOperation', 'guard'], ['InventoryArrived', 'inventory']]) {
-    const bytes = readFileSync(new URL(`../../conformance/keir-3/dcm-${name}.json`, import.meta.url));
+    const bytes = readFileSync(new URL(`../../conformance/core/dcm-${name}.json`, import.meta.url));
     const { capabilities, hostKey } = JSON.parse(bytes);
     const implementations = Object.fromEntries(Object.entries(capabilities).map(([id, capability]) => [id, {
       version: capability.version, mode: 'simulation', keyType: hostKey.type,
       invoke() { assert.fail('Admission must not dispatch'); },
     }]));
     models[hook] = bindModel(bytes, implementations).boundModel;
-    artifacts[hook] = readFileSync(new URL(`../../conformance/keir-3/artifact-${name}.json`, import.meta.url));
+    artifacts[hook] = readFileSync(new URL(`../../conformance/core/artifact-${name}.json`, import.meta.url));
   }
   const manifest = manifestBytes(admission.manifest);
   const bundle = prepareMiniApp(manifest, artifacts, models);

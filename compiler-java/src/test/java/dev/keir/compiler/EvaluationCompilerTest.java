@@ -9,16 +9,15 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EvaluationCompilerTest {
-    private static final Path FIXTURE = Path.of("..", "conformance", "keir-4", "evaluation");
+    private static final Path FIXTURE = Path.of("..", "conformance", "evaluation");
     private final KeirCompiler compiler = new KeirCompiler();
 
-    @Test void compilesEvaluationAndItsSiblingWithTheNewProducer() throws Exception {
+    @Test void compilesEvaluationAndItsSibling() throws Exception {
         byte[] model = bytes("dcm.json");
         for (String prefix : List.of("", "local-", "sibling-")) {
             var result = compile(bytes(prefix + "source.json"), model);
             assertTrue(result.succeeded(), result.diagnostics().toString());
             assertArrayEquals(bytes(prefix + "artifact.json"), result.artifact());
-            assertEquals("keir-compiler-java/0.6.0", object(result.artifact()).get("compiler"));
         }
         var stock = Path.of("..", "examples", "numeric", "stock");
         assertArrayEquals(Files.readAllBytes(stock.resolve("artifact.json")),
@@ -30,7 +29,6 @@ class EvaluationCompilerTest {
         for (String invalid : List.of(model.replace("\"ON_READ\"", "\"BEFORE_COMMIT\""),
                 model.replace("\"EVALUATION\"", "\"EVENT_REPORT\""),
                 model.replace("\"REQUEST\"", "\"EVENT\""),
-                model.replace("\"keir-dcm/4\"", "\"keir-dcm/3\""),
                 model.replace("\"placement\": \"ON_READ\"", "\"placement\": \"ON_READ\", \"effectGrant\": 1"))) {
             assertCode("DCM_INVALID", compile(bytes("sibling-source.json"),
                     invalid.getBytes(java.nio.charset.StandardCharsets.UTF_8)));

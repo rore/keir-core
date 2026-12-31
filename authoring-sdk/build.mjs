@@ -1,16 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { REVIEW_TEXT_PACKET_PIN, loadPreparationPacket, readPreparationPacket } from './preparation-packet.mjs';
+import { packetFiles } from '../authoring/bundle.mjs';
+import { loadPreparationPacket, packetDigest } from './preparation-packet.mjs';
 
 const sdk = new URL('./', import.meta.url);
-const options = { settings: true, shared: true, collection: 'v12' };
-const packet = await readPreparationPacket(fileURLToPath(new URL('../', sdk)), options);
-if ((await loadPreparationPacket(packet ?? {}, options))?.manifestDigest !== REVIEW_TEXT_PACKET_PIN)
-  throw new Error('Invalid pinned Core preparation packet');
-for (const [key, bytes] of Object.entries(packet)) {
-  if (bytes instanceof Uint8Array) await writeFile(new URL(`dist/${key}`, sdk), bytes);
-}
+const files = packetFiles();
+if (!await loadPreparationPacket(files))
+  throw new Error(`The files in authoring/ changed. Review the change, then set PREPARATION_PIN to ${packetDigest(files)}`);
+await mkdir(new URL('dist/packet/', sdk), { recursive: true });
+for (const [name, bytes] of Object.entries(files)) await writeFile(new URL(`dist/packet/${name}`, sdk), bytes);
 execFileSync(process.execPath, [fileURLToPath(new URL('node_modules/typescript/bin/tsc', sdk)),
   '--ignoreConfig', '--declaration', '--strict', '--skipLibCheck', '--target', 'es2022', '--module', 'commonjs',
   '--jsx', 'react-jsx', '--outDir', 'dist/studio', 'studio/index.tsx'], { cwd: sdk, stdio: 'inherit' });

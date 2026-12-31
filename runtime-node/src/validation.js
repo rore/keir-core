@@ -8,12 +8,10 @@ export const ARTIFACT_FIELDS = Object.freeze(['format', 'compiler', 'environment
 const namePattern = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
 const idPattern = /^[A-Za-z][A-Za-z0-9.]{0,99}$/;
 const reserved = new Set(['true', 'false', 'null', 'in', 'as', 'break', 'const', 'continue', 'else', 'for', 'function', 'if', 'import', 'let', 'loop', 'package', 'namespace', 'return', 'var', 'void', 'while']);
-const builtinTypes = new Set(['Boolean', 'String', 'Timestamp', 'Duration', 'bool', 'bytes', 'double', 'dyn', 'int', 'list', 'map', 'null_type', 'string', 'type', 'uint', 'input']);
+const builtinTypes = new Set(['Boolean', 'String', 'Timestamp', 'Integer', 'Decimal', 'Duration', 'bool', 'bytes', 'double', 'dyn', 'int', 'list', 'map', 'null_type', 'string', 'type', 'uint', 'input']);
 const timestampPattern = /^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/;
-export const textModel = dcm => dcm.format === 'keir-dcm/6';
-export const configuredModel = dcm => textModel(dcm) || dcm.format === 'keir-dcm/5';
-export const numericModel = dcm => dcm.format === 'keir-dcm/4' || configuredModel(dcm);
-export const numericType = (dcm, type) => numericModel(dcm) && (type === 'Integer' || type === 'Decimal');
+export const configuredModel = dcm => Object.hasOwn(dcm, 'params');
+export const numericType = type => type === 'Integer' || type === 'Decimal';
 
 export class Fault extends Error {
   constructor(code, path) { super(code); this.code = code; this.path = path; }
@@ -78,14 +76,14 @@ export function narrowPolicy(dcm, policy, previous, path) {
 export function validateModel(dcm, p) {
   const configured = configuredModel(dcm);
   shape(dcm, ['format', 'domain', 'types', 'capabilities', 'entrypoints', 'hostKey', ...(configured ? ['params'] : [])], p);
-  requireThat(configured || ['keir-dcm/2', 'keir-dcm/3', 'keir-dcm/4'].includes(dcm.format), p);
+  requireThat(dcm.format === 'keir-dcm/6', p);
   requireThat(canonicalBytes(dcm).length <= LIMITS.dcmBytes, p, 'BUDGET_EXCEEDED');
   shape(dcm.domain, ['id', 'version'], p + '/domain');
   text(dcm.domain.id, p, true); text(dcm.domain.version, p, true);
   const types = keys(dcm.types, p + '/types', 16);
   requireThat(types.length > 0, p);
   for (const name of types) {
-    named(name, p); requireThat(!builtinTypes.has(name) && !numericType(dcm, name) && !(configured && name === 'params'), p);
+    named(name, p); requireThat(!builtinTypes.has(name) && !(configured && name === 'params'), p);
     const type = dcm.types[name];
     if (type?.kind === 'nominal') { shape(type, ['kind', 'base'], p); requireThat(type.base === 'String', p); }
     else if (type?.kind === 'enum') {
@@ -102,7 +100,7 @@ export function validateModel(dcm, p) {
     } else throw new Fault('DCM_INVALID', p);
   }
   const listElement = type => typeof type === 'string' && (type === 'Boolean' || type === 'String' || ['nominal', 'enum'].includes(dcm.types[type]?.kind));
-  const scalar = type => type === 'Timestamp' || numericType(dcm, type) || listElement(type);
+  const scalar = type => type === 'Timestamp' || numericType(type) || listElement(type);
   const valueType = type => scalar(type) || typeof type === 'string' && dcm.types[type]?.kind === 'list';
   const record = type => typeof type === 'string' && dcm.types[type]?.kind === 'record';
   shape(dcm.hostKey, ['source', 'type'], p + '/hostKey');
@@ -141,7 +139,6 @@ export function validateModel(dcm, p) {
   }
   const entries = keys(dcm.entrypoints, p + '/entrypoints', 4); requireThat(entries.length > 0, p);
   const policies = Object.create(null), effectGrants = Object.create(null);
-  let hasEvaluation = false;
   for (const id of entries) {
     named(id, p, true);
     const entry = dcm.entrypoints[id];
@@ -157,7 +154,7 @@ export function validateModel(dcm, p) {
     const evaluation = entry.consumer.kind === 'EVALUATION';
     const readOnly = decision || evaluation;
     if (decision) {
-      requireThat(dcm.format !== 'keir-dcm/2' && entry.trigger === 'REQUEST' && entry.placement === 'BEFORE_COMMIT', p);
+      requireThat(entry.trigger === 'REQUEST' && entry.placement === 'BEFORE_COMMIT', p);
       const field = dcm.types[entry.output].fields.decision;
       const type = typeof field === 'string' ? dcm.types[field] : undefined;
       requireThat(type?.kind === 'enum' && type.values.length === 2 &&
@@ -165,8 +162,7 @@ export function validateModel(dcm, p) {
       requireThat(Object.values(dcm.types[entry.output].fields)
         .every(declaration => scalar(fieldType(declaration))), p);
     } else if (evaluation) {
-      requireThat(numericModel(dcm) && entry.trigger === 'REQUEST' && entry.placement === 'ON_READ', p);
-      hasEvaluation = true;
+      requireThat(entry.trigger === 'REQUEST' && entry.placement === 'ON_READ', p);
     } else {
       requireThat(entry.trigger === 'EVENT' && entry.placement === 'AFTER_COMMIT' && entry.consumer.kind === 'EVENT_REPORT', p);
     }
@@ -174,13 +170,13 @@ export function validateModel(dcm, p) {
     effectGrants[id] = entry.effectGrant ?? (readOnly ? 0 : 1);
     policies[id] = narrowPolicy(dcm, entry.capabilityPolicy, Object.fromEntries(Object.keys(dcm.capabilities).map(cap => [cap, LIMITS.calls])), p);
   }
-  return { scalar, valueType, policies, effectGrants, hasEvaluation };
+  return { scalar, valueType, policies, effectGrants };
 }
 
 function checkValue(dcm, typeName, value, path, numbers) {
   const type = dcm.types[typeName];
   if (typeName === 'Boolean') requireThat(typeof value === 'boolean', path);
-  else if (numericType(dcm, typeName)) {
+  else if (numericType(typeName)) {
     const parsed = typeName === 'Integer' ? numeric.integer(value) : numeric.decimal(value);
     numbers?.set(path, parsed);
   }
@@ -223,21 +219,15 @@ export function validateValue(dcm, typeName, value, path, code, numbers) {
 }
 
 export function validateEnvelope(artifact, bound) {
-  const textProfile = artifact.format === 'keir-artifact/6';
-  const configured = textProfile || artifact.format === 'keir-artifact/5';
+  const configured = configuredModel(bound.dcm);
   shape(artifact, configured ? [...ARTIFACT_FIELDS, 'params'] : ARTIFACT_FIELDS, '/artifact');
   shape(artifact.environment, Object.keys(ENVIRONMENT), '/artifact/environment');
   shape(artifact.modelRef, ['domainId', 'domainVersion', 'format', 'digest', 'descriptorRecipe'], '/artifact/modelRef');
   text(artifact.compiler, '/artifact/compiler', true);
   requireThat(typeof artifact.entrypoint === 'string' && Object.hasOwn(bound.dcm.entrypoints, artifact.entrypoint), '/artifact/entrypoint');
   requireThat(Object.keys(ENVIRONMENT).every(k => artifact.environment[k] === ENVIRONMENT[k]), '/artifact/environment', 'PIN_MISMATCH');
-  requireThat(configured || ['keir-artifact/2', 'keir-artifact/3', 'keir-artifact/4'].includes(artifact.format), '/artifact/format');
-  const legacy = artifact.format === 'keir-artifact/2';
-  const modern = artifact.format === 'keir-artifact/4';
-  const modernProducer = bound.model.hasEvaluation ? 'keir-compiler-java/0.6.0' : 'keir-compiler-java/0.5.0';
-  requireThat(configured ? artifact.compiler === (textProfile ? 'keir-compiler-java/0.8.0' : 'keir-compiler-java/0.7.0') : modern ? artifact.compiler === modernProducer : legacy ? artifact.compiler === 'keir-compiler-java/0.2.0' : ['keir-compiler-java/0.3.0', 'keir-compiler-java/0.3.1', 'keir-compiler-java/0.4.0'].includes(artifact.compiler), '/artifact/compiler', 'PIN_MISMATCH');
-  requireThat(configured ? bound.dcm.format === (textProfile ? 'keir-dcm/6' : 'keir-dcm/5') : modern ? ['keir-dcm/3', 'keir-dcm/4'].includes(bound.dcm.format) : bound.dcm.format === (legacy ? 'keir-dcm/2' : 'keir-dcm/3'), '/artifact/modelRef', 'PIN_MISMATCH');
-  if (modern || configured) requireThat(artifact.modelRef.descriptorRecipe === bound.modelRef.descriptorRecipe, '/artifact/modelRef', 'PIN_MISMATCH');
+  requireThat(artifact.format === 'keir-artifact/6', '/artifact/format');
+  requireThat(artifact.compiler === 'keir-compiler-java/0.9.0', '/artifact/compiler', 'PIN_MISMATCH');
   requireThat(canonicalBytes(artifact.modelRef).equals(canonicalBytes(bound.modelRef)), '/artifact/modelRef');
   requireThat(typeof artifact.sourceDigest === 'string' && /^sha256:[0-9a-f]{64}$/.test(artifact.sourceDigest), '/artifact/sourceDigest');
   if (configured) {
@@ -269,13 +259,11 @@ export function validatePlan(artifact, { dcm, model }) {
   const expressionNames = keys(artifact.expressions, '/artifact/expressions', LIMITS.totalAstNodes);
   const variables = Object.fromEntries([['input', entrypoint.input]]);
   if (configuredModel(dcm)) variables.params = dcm.params;
-  const guardedResultDataflow = ['keir-compiler-java/0.4.0', 'keir-compiler-java/0.5.0', 'keir-compiler-java/0.6.0', 'keir-compiler-java/0.7.0', 'keir-compiler-java/0.8.0'].includes(artifact.compiler);
   const guardedResults = Object.create(null);
   const contexts = new Map();
   let nextExpression = 0, callCount = 0, writeCount = 0;
   const calls = Object.create(null);
-  const names = new Set(['input', 'Boolean', 'String', 'Timestamp', 'Duration', ...Object.keys(dcm.types)]);
-  if (numericModel(dcm)) { names.add('Integer'); names.add('Decimal'); }
+  const names = new Set(['input', 'Boolean', 'String', 'Timestamp', 'Integer', 'Decimal', 'Duration', ...Object.keys(dcm.types)]);
   if (configuredModel(dcm)) names.add('params');
   const booleanBinds = new Set();
   function binding(value, type, path) {
@@ -289,8 +277,7 @@ export function validatePlan(artifact, { dcm, model }) {
       const expr = artifact.expressions[value.expr]; shape(expr, ['checked', 'variables', 'resultType'], path);
       shape(expr.variables, Object.keys(variables), path);
       requireThat(Object.keys(variables).every(k => expr.variables[k] === variables[k]) && expr.resultType === type, path);
-      contexts.set(value.expr, { ...expr, variables: { ...variables },
-        ...(guardedResultDataflow ? { guardedResults: { ...guardedResults } } : {}) });
+      contexts.set(value.expr, { ...expr, variables: { ...variables }, guardedResults: { ...guardedResults } });
     }
   }
   function returned(value, path) {
@@ -337,10 +324,10 @@ export function validatePlan(artifact, { dcm, model }) {
       binding(step.value, step.resultType, p + '/value');
       if (step.resultType === 'Boolean') booleanBinds.add(step.id);
     } else throw new Fault('ARTIFACT_INVALID', p);
-    if (!Object.hasOwn(step, 'when') || guardedResultDataflow) variables[step.id] = step.resultType;
-    if (guardedResultDataflow && Object.hasOwn(step, 'when')) guardedResults[step.id] = step.when;
+    variables[step.id] = step.resultType;
+    if (Object.hasOwn(step, 'when')) guardedResults[step.id] = step.when;
   });
   returned(artifact.return, '/artifact/return');
   requireThat(nextExpression === expressionNames.length, '/artifact/expressions');
-  return { entrypoint, contexts, calls, policy, effectGrant, guardedResultDataflow };
+  return { entrypoint, contexts, calls, policy, effectGrant };
 }

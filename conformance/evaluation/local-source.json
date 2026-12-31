@@ -1,0 +1,8 @@
+{
+  "language": "keir/5",
+  "domain": {"id": "example.review", "version": "1", "fingerprint": "sha256:e39934091644181f6452ca781880442679cb464df49059da4afe3b992ab3907a"},
+  "entrypoint": "Review",
+  "name": "review-without-capabilities",
+  "steps": [{"id": "visible", "let": {"literal": true}}],
+  "return": {"record": {"show": {"cel": "visible"}}}
+}

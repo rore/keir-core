@@ -45,7 +45,7 @@
       "trigger": "REQUEST"
     }
   },
-  "format": "keir-dcm/4",
+  "format": "keir-dcm/6",
   "hostKey": {
     "source": "requestKey",
     "type": "sample.OperationKey/1"

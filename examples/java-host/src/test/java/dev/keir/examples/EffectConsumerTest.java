@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class EffectConsumerTest {
     @Test void selectedModelResultsDoNotWidenTheDefaultResultOrReceiptContract() {
-        var model=Map.<String,Object>of("format","keir-dcm/4","types",Map.of(
+        var model=Map.<String,Object>of("format","keir-dcm/6","types",Map.of(
                 "Status",Map.of("kind","enum","values",List.of("REQUESTED","NO_OP")),
                 "Report",Map.of("kind","record","fields",Map.of("status","Status","ordered","Integer"))));
         var value=completed(); value.put("result",Map.of("status","REQUESTED","ordered","3"));

@@ -12,14 +12,14 @@ import { modelFor } from '../src/model.js';
 import { validatePlan } from '../src/validation.js';
 import { createActivation, prepareExpressions, evaluateBinding, prepareModelTypes } from '../src/cel.js';
 
-const { cases } = JSON.parse(readFileSync(new URL('../../conformance/keir-4/engine-matrix.json', import.meta.url), 'utf8'));
+const { cases } = JSON.parse(readFileSync(new URL('../../conformance/numbers/engine-matrix.json', import.meta.url), 'utf8'));
 const programs = ['stock', 'quote'].map(name => ({ name,
   dcm: JSON.parse(readFileSync(new URL('../../examples/numeric/' + name + '/dcm.json', import.meta.url))),
   artifact: JSON.parse(readFileSync(new URL('../../examples/numeric/' + name + '/artifact.json', import.meta.url))),
 }));
 assert.equal(cases.length, 97);
 test('independent Node descriptors match exact compiler bytes and hashes', () => {
-  const batch = JSON.parse(readFileSync(new URL('../../conformance/keir-4/descriptors.json', import.meta.url)));
+  const batch = JSON.parse(readFileSync(new URL('../../conformance/numbers/descriptors.json', import.meta.url)));
   for (const row of batch.cases) {
     const { registry } = prepareModelTypes(row.dcm);
     const actual = Buffer.from(toBinary(FileDescriptorSetSchema, create(FileDescriptorSetSchema, {
@@ -28,17 +28,6 @@ test('independent Node descriptors match exact compiler bytes and hashes', () =>
     assert.deepEqual(actual, Buffer.from(row.base64, 'base64'), row.id);
     assert.equal(createHash('sha256').update(actual).digest('hex'), row.sha256, row.id);
   }
-});
-test('retained nominal Integer and Decimal names keep String meaning in new artifacts', async () => {
-  const row = JSON.parse(readFileSync(new URL('../../conformance/keir-4/retained-names.json', import.meta.url), 'utf8'));
-  const prepared = prepare(row);
-  assert.equal(prepared.diagnostic, null);
-  const outcome = await invokeProgram(prepared.prepared, row.input, { bindings: {}, requestKey: 'retained-key',
-    event: { id: 'event1', source: 'owner1' }, deadline: { clock: { nowMs: () => 0 }, expiresAtMs: 10_000 } });
-  assert.deepEqual(outcome, { classification: 'COMPLETED', result: { value: true }, effects: [], trace: [
-    { sequence: 0, event: 'INVOCATION_START' }, { sequence: 1, event: 'STEP_START', step: 'value' },
-    { sequence: 2, event: 'VALUE_BOUND', step: 'value' }, { sequence: 3, event: 'RETURNED' }, { sequence: 4, event: 'TERMINATED' },
-  ] });
 });
 function prepare(row) {
   const bound = bindModel(canonicalBytes(row.dcm), {});
@@ -62,7 +51,7 @@ function expected(row) {
   trace.push({ sequence: trace.length, event: 'TERMINATED' });
   return { classification: 'COMPLETED', result: { value: row.expected }, effects: [], trace };
 }
-const acceptanceBatch = JSON.parse(readFileSync(new URL('../../conformance/keir-4/acceptance-artifacts.json', import.meta.url)));
+const acceptanceBatch = JSON.parse(readFileSync(new URL('../../conformance/numbers/acceptance-artifacts.json', import.meta.url)));
 const acceptance = acceptanceBatch.cases;
 for (const row of [...cases, ...acceptance]) test('numeric full outcome/' + row.id, async () => {
   const prepared = prepare(row);
@@ -84,18 +73,18 @@ test('numeric host rejects native Number and bigint values without coercion', as
   }
 });
 
-test('relabeled historical producer and crossed descriptor recipe fail admission', () => {
+test('wrong producer and crossed descriptor recipe fail admission', () => {
   const row = structuredClone(cases.find(row => row.id === 'decimal-add'));
-  row.artifact.compiler = 'keir-compiler-java/0.4.0';
+  row.artifact.compiler = 'keir-compiler-java/0.8.0';
   assert.equal(prepare(row).diagnostic.code, 'PIN_MISMATCH');
-  row.artifact.compiler = 'keir-compiler-java/0.5.0';
+  row.artifact.compiler = 'keir-compiler-java/0.9.0';
   row.artifact.modelRef.descriptorRecipe = 'keir-record-descriptors/2';
-  assert.equal(prepare(row).diagnostic.code, 'PIN_MISMATCH');
+  assert.equal(prepare(row).diagnostic.code, 'ARTIFACT_INVALID');
 });
 
 test('selected numeric host rejects forged maps/constants/metadata before callbacks', () => {
-  const fixture = JSON.parse(readFileSync(new URL('../../conformance/keir-4/host-boundaries.json', import.meta.url)));
-  const original = JSON.parse(readFileSync(new URL('../../conformance/keir-4/host-boundaries-artifact.json', import.meta.url)));
+  const fixture = JSON.parse(readFileSync(new URL('../../conformance/numbers/host-boundaries.json', import.meta.url)));
+  const original = JSON.parse(readFileSync(new URL('../../conformance/numbers/host-boundaries-artifact.json', import.meta.url)));
   let calls = 0;
   const adapters = Object.fromEntries(Object.keys(fixture.dcm.capabilities).map(name => [name, {
     version: '1', mode: 'simulation', keyType: 'numeric.Key', invoke() { calls++; assert.fail('Forged admission dispatched a callback'); },
@@ -106,7 +95,7 @@ test('selected numeric host rejects forged maps/constants/metadata before callba
     const artifact = structuredClone(original);
     if (mutation === 'descriptor-extra') artifact.descriptors = ['untrusted.proto'];
     else if (mutation === 'environment') artifact.environment.celJava = '0.15.0';
-    else if (mutation === 'model-format') artifact.modelRef.format = 'keir-dcm/3';
+    else if (mutation === 'model-format') artifact.modelRef.format = 'keir-dcm/5';
     else if (mutation === 'recipe') artifact.modelRef.descriptorRecipe = 'keir-record-descriptors/2';
     else if (mutation === 'producer') artifact.compiler = 'keir-compiler-java/0.4.0';
     else {
@@ -236,8 +225,8 @@ for (const program of programs) test('complete numeric program/' + program.name,
 });
 
 test('numeric protected/agent/guarded boundaries preserve complete independent outcomes', async () => {
-  const fixture = JSON.parse(readFileSync(new URL('../../conformance/keir-4/host-boundaries.json', import.meta.url), 'utf8'));
-  const artifact = readFileSync(new URL('../../conformance/keir-4/host-boundaries-artifact.json', import.meta.url));
+  const fixture = JSON.parse(readFileSync(new URL('../../conformance/numbers/host-boundaries.json', import.meta.url), 'utf8'));
+  const artifact = readFileSync(new URL('../../conformance/numbers/host-boundaries-artifact.json', import.meta.url));
   let current;
   const adapters = Object.fromEntries(Object.entries(fixture.dcm.capabilities).map(([capability, cap]) => [capability, {
     version: cap.version, mode: 'simulation', keyType: fixture.dcm.hostKey.type,

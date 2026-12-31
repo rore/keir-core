@@ -19,9 +19,8 @@ final class TestScenarioSchemaChecker implements AutoCloseable {
         requests = new DataOutputStream(process.getOutputStream());
     }
 
-    synchronized void check(byte[] bytes, String revision) {
+    synchronized void check(byte[] bytes) {
         var exchange = new FutureTask<>(() -> {
-            requests.writeInt(Integer.parseInt(revision));
             requests.writeInt(bytes.length);
             requests.write(bytes);
             requests.flush();

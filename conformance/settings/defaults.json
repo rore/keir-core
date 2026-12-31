@@ -1,0 +1,19 @@
+{
+  "format": "keir-scenario/6",
+  "id": "defaults",
+  "given": {"input": {"project": "someday"}, "fixture": "review", "params": {"excluded": ["someday"], "enabled": true, "mode": "exclude", "note": ""}},
+  "stubs": [],
+  "expect": {
+    "calls": [],
+    "consumption": {"status": "REPORTED", "classification": "COMPLETED", "effects": [], "result": {"shown": false}},
+    "outcome": {
+      "classification": "COMPLETED", "effects": [], "result": {"shown": false},
+      "configDigest": "sha256:379b463ebf03459092e4cedd91e285ca4143dd2c52af04c3b1e89533832e22aa",
+      "trace": [
+        {"sequence": 0, "event": "INVOCATION_START"}, {"sequence": 1, "event": "STEP_START", "step": "shown"},
+        {"sequence": 2, "event": "VALUE_BOUND", "step": "shown"}, {"sequence": 3, "event": "RETURNED"},
+        {"sequence": 4, "event": "TERMINATED"}
+      ]
+    }
+  }
+}

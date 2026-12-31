@@ -15,8 +15,7 @@ class GenericHookCompilerTest {
     private static final KeirCompiler COMPILER = new KeirCompiler();
     private static final KeirCompiler.Environment ENV = KeirCompiler.Environment.supported();
     private static Path fixture(String name) {
-        Path root = Path.of("..","conformance","keir-3");
-        return (name.startsWith("artifact") ? root.resolve("producers/0.4.0") : root).resolve(name);
+        return Path.of("..","conformance","core",name);
     }
     private static byte[] bytes(String name) throws IOException { return Files.readAllBytes(fixture(name)); }
     private static Map<String,Object> map(Object value) { return (Map<String,Object>)value; }
@@ -48,7 +47,7 @@ class GenericHookCompilerTest {
         for(String variant:List.of("title","title-max")) {
             var compiled=COMPILER.compile(bytes("source-"+variant+".yaml"),dcmBytes,ENV);
             var document=artifact(compiled);
-            assertArrayEquals(NumericCompilerTest.retainedAuthoringArtifact(bytes("artifact-"+variant+".json")),compiled.artifact());
+            assertArrayEquals(bytes("artifact-"+variant+".json"),compiled.artifact());
             var call=steps(document).getLast();
             var title=map(map(call.get("args")).get("title"));
             var expression=map(map(document.get("expressions")).get(title.get("expr")));
@@ -57,7 +56,7 @@ class GenericHookCompilerTest {
             assertEquals(List.of("add_string"),checked.getReferenceMapMap().get(checked.getExpr().getId()).getOverloadIdList());
             assertEquals("String",expression.get("resultType"));
         }
-        for(String invalid:List.of("1 + 2","[1] + [2]","source.id + \"!\"","source.status + \"!\"")) {
+        for(String invalid:List.of("[1] + [2]","source.id + \"!\"","source.status + \"!\"")) {
             var rule=map(StrictData.parse(bytes("source-title.yaml"),"/source"));
             map(steps(rule).getLast().get("args")).put("title",Map.of("cel",invalid));
             var rejected=compile(rule,model);
@@ -90,11 +89,11 @@ class GenericHookCompilerTest {
             var first=COMPILER.compile(source,dcm,ENV);
             var artifact=artifact(first);
             assertArrayEquals(first.artifact(),COMPILER.compile(source,dcm,ENV).artifact(),suffix);
-            assertArrayEquals(NumericCompilerTest.retainedAuthoringArtifact(bytes("artifact"+suffix+".json")),first.artifact(),suffix);
-            assertEquals(NumericCompilerTest.retainedAuthoringDigest(bytes("artifact"+suffix+".json")),first.artifactDigest(),suffix);
+            assertArrayEquals(bytes("artifact"+suffix+".json"),first.artifact(),suffix);
+            assertEquals(StrictData.digest(StrictData.parse(bytes("artifact"+suffix+".json"),"/artifact")),first.artifactDigest(),suffix);
             assertEquals(Set.of("format","compiler","environment","sourceDigest","modelRef","entrypoint",
                     "expressions","steps","return"),artifact.keySet());
-            assertEquals("keir-artifact/4",artifact.get("format"));
+            assertEquals("keir-artifact/6",artifact.get("format"));
             assertEquals(ENV.compiler(),artifact.get("compiler"));
             assertEquals(StrictData.digest(StrictData.parse(source,"/source")),artifact.get("sourceDigest"));
             assertEquals(Map.of("celJava","0.14.0","celNode","0.6.1","protobufJava","4.35.1",
@@ -104,7 +103,7 @@ class GenericHookCompilerTest {
             var digest=Files.readString(fixture(modelStem+".sha256")).trim();
             assertEquals(digest,StrictData.digest(model));
             assertEquals(Map.of("domainId",domain.get("id"),"domainVersion",domain.get("version"),
-                    "format","keir-dcm/3","digest",digest,"descriptorRecipe","keir-record-descriptors/2"),
+                    "format","keir-dcm/6","digest",digest,"descriptorRecipe","keir-record-descriptors/3"),
                     artifact.get("modelRef"));
             for (Object expression : map(artifact.get("expressions")).values()) {
                 var checked=CheckedExpr.parseFrom(Base64.getDecoder().decode((String)map(expression).get("checked")));
@@ -117,18 +116,14 @@ class GenericHookCompilerTest {
     @Test void jsonAndYamlSourceRepresentationsCompileToTheSameBytes() throws Exception {
         var result=COMPILER.compile(StrictData.canonical(source()),bytes("dcm.json"),ENV);
         artifact(result);
-        assertArrayEquals(NumericCompilerTest.retainedAuthoringArtifact(bytes("artifact.json")),result.artifact());
+        assertArrayEquals(bytes("artifact.json"),result.artifact());
     }
 
     @Test void artifactSchemaPinsMatchTheCompiler() throws Exception {
-        var schema=map(StrictData.parse(Files.readAllBytes(Path.of("..","schemas","artifact-3",
-                "artifact.schema.json")),"/schema"));
-        assertEquals("urn:keir:schema:artifact:3",schema.get("$id"));
+        var schema=map(StrictData.parse(Files.readAllBytes(Path.of("..","schemas","artifact.schema.json")),"/schema"));
+        assertEquals("urn:keir:schema:artifact:6",schema.get("$id"));
         var properties=map(schema.get("properties"));
-        assertEquals(List.of("keir-compiler-java/0.3.0", "keir-compiler-java/0.3.1", "keir-compiler-java/0.4.0"),map(properties.get("compiler")).get("enum"));
-        var numericSchema=map(StrictData.parse(Files.readAllBytes(Path.of("..","schemas","artifact-4","artifact.schema.json")),"/schema"));
-        assertEquals(List.of(ENV.compiler(), "keir-compiler-java/0.6.0"),
-                map(map(numericSchema.get("properties")).get("compiler")).get("enum"));
+        assertEquals(ENV.compiler(),map(properties.get("compiler")).get("const"));
         var environment=map(map(properties.get("environment")).get("properties"));
         var packages=new TreeMap<String,Object>();
         environment.forEach((key,value) -> packages.put(key,map(value).get("const")));
@@ -154,14 +149,14 @@ class GenericHookCompilerTest {
 
     @Test void onlyCurrentSourceAndModelIdentitiesAreAdmitted() throws Exception {
         var source=source();
-        source.put("language","keir/v0");
-        denied(compile(source,model()),"PROFILE_UNSUPPORTED","/source/language");
-        source.put("language","keir/1");
-        denied(compile(source,model()),"PROFILE_UNSUPPORTED","/source/language");
+        for (String language : List.of("keir/v0","keir/1","keir/2","keir/3","keir/4","keir/6")) {
+            source.put("language",language);
+            denied(compile(source,model()),"PROFILE_UNSUPPORTED","/source/language");
+        }
         source=source(); source.put("profile","keir-effect/4");
         denied(compile(source,model()),"FIELD_UNKNOWN","/source/profile");
         for (String format : List.of("keir-dcm/read-1","keir-dcm/read-2","keir-dcm/effect-1",
-                "keir-dcm/effect-2","keir-dcm/effect-3","keir-dcm/effect-4","keir-dcm/1","keir-dcm/2")) {
+                "keir-dcm/effect-2","keir-dcm/effect-3","keir-dcm/effect-4","keir-dcm/1","keir-dcm/2","keir-dcm/3","keir-dcm/4","keir-dcm/5","keir-dcm/7")) {
             var model=model(); model.put("format",format);
             denied(compile(source(),model),"PROFILE_UNSUPPORTED","/dcm/format");
         }

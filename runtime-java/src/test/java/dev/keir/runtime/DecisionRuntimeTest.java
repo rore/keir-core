@@ -9,7 +9,7 @@ import static dev.keir.runtime.RuntimeData.*;
 
 class DecisionRuntimeTest {
     private static byte[] file(String name) throws Exception {
-        try(var stream=DecisionRuntimeTest.class.getResourceAsStream("/keir-3/"+name+".json")) {
+        try(var stream=DecisionRuntimeTest.class.getResourceAsStream("/core/"+name+".json")) {
             assertNotNull(stream,name); return stream.readAllBytes();
         }
     }
@@ -104,22 +104,13 @@ class DecisionRuntimeTest {
         assertTrue(KeirRuntime.bindModel(canonical(model),adapters((a,h,m,c)->null,new AtomicInteger())).succeeded());
     }
 
-    @Test void forgedFalseGuardWriteAndMixedIdentityPairsFailPreparation() throws Exception {
+    @Test void forgedFalseGuardWriteFailsPreparation() throws Exception {
         var binding=KeirRuntime.bindModel(file("dcm-guard"),adapters((a,h,m,c)->null,new AtomicInteger()));
         assertTrue(binding.succeeded());
         var artifact=document("artifact-guard-input");
         list(artifact.get("steps"),"").add(Map.of("op","CALL","id","written","capability","native.write","version","1","args",Map.of(),"resultType","Policy","when","restricted"));
         var rejected=KeirRuntime.prepareProgram(canonical(artifact),binding.boundModel());
         assertFalse(rejected.succeeded()); assertEquals("ENTRY_GRANT_DENIED",rejected.diagnostic().code());
-        for(String field:List.of("format","compiler","modelRef")) {
-            artifact=document("artifact-guard");
-            if(field.equals("modelRef")) map(artifact.get(field),"").put("format","keir-dcm/2");
-            else artifact.put(field,field.equals("format")?"keir-artifact/2":"keir-compiler-java/0.2.0");
-            var mixed=KeirRuntime.prepareProgram(canonical(artifact),binding.boundModel());
-            assertFalse(mixed.succeeded(),field);
-            assertEquals(field.equals("modelRef")?"ARTIFACT_INVALID":"PIN_MISMATCH",mixed.diagnostic().code(),field);
-            assertEquals(field.equals("modelRef")?"/artifact/modelRef":"/artifact/compiler",mixed.diagnostic().path(),field);
-        }
     }
 
     @Test void expiredReadAndLateResultCannotReviseTerminalOutcome() throws Exception {

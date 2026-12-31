@@ -88,11 +88,18 @@ class ReleaseBuildTest(unittest.TestCase):
         path.write_bytes(b"unit Node packaging boundary")
         return path
 
+    def authoring_package(self, source, output, args, cli, license_bytes):
+        self.packaged.append("authoring")
+        path = output / "keir-authoring-unit.tgz"
+        path.write_bytes(b"unit SDK packaging boundary")
+        return path
+
     def build(self):
         # Keep real build orchestration, Maven-input checks and dependency digests.
         with patch("subprocess.run", side_effect=AssertionError("Unexpected real external process")), patch.dict(build.__globals__, {
                 "stage_source": lambda *args: self.source, "NOTICES": self.notices,
-                "run": self.maven, "package_java": self.java_package, "package_node": self.node_package}):
+                "run": self.maven, "package_java": self.java_package, "package_node": self.node_package,
+                "package_authoring": self.authoring_package}):
             build(self.args, self.root, self.output)
 
     def test_cold_repository_resolves_artifacts_before_hashing(self):
@@ -102,13 +109,13 @@ class ReleaseBuildTest(unittest.TestCase):
         except FileNotFoundError as error:
             self.fail(f"Cold tree-only build hashed an unresolved dependency: {error}")
         self.assertIn("dependency:resolve", self.goals)
-        self.assertEqual(self.packaged, ["java", "node"])
+        self.assertEqual(self.packaged, ["java", "node", "authoring"])
         sums = (self.output / "SHA256SUMS").read_text(encoding="ascii").splitlines()
-        self.assertEqual(len(sums), 4)
+        self.assertEqual(len(sums), 5)
         for line in sums:
             digest, name = line.split("  ")
             self.assertEqual(digest, hashlib.sha256((self.output / name).read_bytes()).hexdigest())
-        self.assertEqual(len(list(self.output.iterdir())), 5)
+        self.assertEqual(len(list(self.output.iterdir())), 6)
 
     def test_rejects_unlocked_coordinates_before_packaging(self):
         self.tree_entry = "dev.cel:other:jar:0.14.0:compile"

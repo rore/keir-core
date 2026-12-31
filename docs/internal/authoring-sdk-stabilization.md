@@ -27,9 +27,9 @@ Keep the public execution contract. Never translate an error into Off. Preserve 
 
 **Use the [existing semantics contract](../specs/host-semantics.md#when-the-meaning-changes).** The current fingerprint includes all descriptive text. Keep that exact fingerprint for in-flight work and new confirmation, approval and activation. For continued execution, separately bind the host, catalog and isolation to the approved revision. Keep the existing source, artifact, model, evidence and approval checks. Preserve the exact reviewed text digest and semantics version. Bind the new execution identity into approval integrity checks.
 
-Reuse `compareSemantics` from the verified semantics module. `preparation-packet.mjs` currently loads that module without exposing the function. Keep the pinned packet unchanged. A validated same version or explicitly compatible successor can keep running if every other check passes. Unknown, incompatible or malformed declarations block execution. The host must change the version when guarantees change. Never infer compatibility by comparing strings or stripping punctuation.
+Reuse `compareSemantics` from `@keir/authoring/identity`. A validated same version or explicitly compatible successor can keep running if every other check passes. Unknown, incompatible or malformed declarations block execution. The host must change the version when guarantees change. Never infer compatibility by comparing strings or stripping punctuation.
 
-**Upgrade test:** Load real 0.1.1 snapshots. Keep exact matches working unchanged. An old combined hash alone cannot prove which input changed. Before changing host wording, verify the original inputs and retain the proof needed for compatibility, or require fresh review and approval. Never silently re-sign old records. Test an unchanged upgrade, wording-only edit, compatible version, unknown/incompatible version, changed catalog or isolation, and altered evidence. For each, assert both the execution result and visible status. Document the upgrade and rollback path before publishing.
+**Upgrade:** There are no users to migrate, so the SDK reads only its current stored state.
 
 ## 3. Share conversation behavior
 

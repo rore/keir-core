@@ -12,7 +12,7 @@ import static dev.keir.runtime.RuntimeData.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Runs the compiler-owned frozen corpus through the public host-bound API. */
+/** Runs the compiler-owned corpus through the public host-bound API. */
 public final class PublicScenarioDriver {
     private static final Map<String,List<String>> GROUPS = Map.ofEntries(
             Map.entry("main", List.of("lost-response", "normal", "open", "other-project", "read-throws",
@@ -37,38 +37,25 @@ public final class PublicScenarioDriver {
     private static final Map<String,Object> EVENT = Map.of("id", "event1", "source", "task1");
     private final Map<String,byte[]> pins = new HashMap<>();
     private final Map<String,List<String>> groups = new LinkedHashMap<>(GROUPS);
-    private final Path corpus;
-    private final String scenarioFormat;
+    private static final Path CORPUS = Files.isDirectory(Path.of("conformance/core"))
+            ? Path.of("conformance/core") : Path.of("../conformance/core");
 
     PublicScenarioDriver() throws IOException {
-        this(null);
-    }
-
-    PublicScenarioDriver(Path corpus) throws IOException {
-        this.corpus = corpus;
-        if (corpus != null) {
-            for (String group : List.of("guard", "guard-input", "guard-handler", "guard-reversed",
-                    "guarded-result", "guarded-result-read", "guarded-result-handler", "guarded-result-unused")) {
-                try (var entries = Files.list(corpus.resolve("scenarios").resolve(group))) {
-                    groups.put(group, entries.filter(file -> file.getFileName().toString().endsWith(".json"))
-                            .sorted().map(file -> file.getFileName().toString().replaceFirst("\\.json$", "")).toList());
-                }
+        for (String group : List.of("guard", "guard-input", "guard-handler", "guard-reversed",
+                "guarded-result", "guarded-result-read", "guarded-result-handler", "guarded-result-unused")) {
+            try (var entries = Files.list(CORPUS.resolve("scenarios").resolve(group))) {
+                groups.put(group, entries.filter(file -> file.getFileName().toString().endsWith(".json"))
+                        .sorted().map(file -> file.getFileName().toString().replaceFirst("\\.json$", "")).toList());
             }
         }
         for (String group : groups.keySet()) {
             verifyPin(artifactName(group));
             verifyPin(modelName(group));
         }
-        scenarioFormat = switch ((String)object(parseCanonical(pins.get("dcm"))).get("format")) {
-            case "keir-dcm/2" -> "keir-scenario/2";
-            case "keir-dcm/3" -> "keir-scenario/3";
-            default -> throw new AssertionError("Incompatible scenario contract");
-        };
     }
 
     public static void main(String[] args) throws Exception {
-        assertTrue(args.length <= 1, "Public scenario driver takes an optional corpus directory");
-        System.out.writeBytes(canonical(new PublicScenarioDriver(args.length == 0 ? null : Path.of(args[0])).runCorpus()));
+        System.out.writeBytes(canonical(new PublicScenarioDriver().runCorpus()));
         System.out.println();
     }
 
@@ -107,7 +94,7 @@ public final class PublicScenarioDriver {
     }
 
     static Map<String,Object> scenario(String label) throws IOException {
-        return object(parseScenario(resource("scenarios/" + label + ".json")));
+        return object(parseScenario(readResource("scenarios/" + label + ".json")));
     }
 
     static void checkUniqueIds(Collection<Map<String,Object>> documents) {
@@ -367,7 +354,7 @@ public final class PublicScenarioDriver {
 
     private void structure(Map<String,Object> scenario) {
         fields(scenario, "format id given stubs expect");
-        assertEquals(scenarioFormat, scenario.get("format"), "Scenario format");
+        assertEquals("keir-scenario/6", scenario.get("format"), "Scenario format");
         matches(scenario.get("id"), ID);
         var given = object(scenario.get("given"));
         fields(given, "input fixture");
@@ -388,13 +375,11 @@ public final class PublicScenarioDriver {
                 matches(consumption.get("code"), CODE);
             }
             case "ALLOWED", "DENIED" -> {
-                assertEquals("keir-scenario/3", scenario.get("format"), "Decision scenario format");
                 fields(consumption, "status result");
                 var result = object(consumption.get("result"));
                 assertEquals(consumption.get("status").equals("ALLOWED") ? "ALLOW" : "DENY", result.get("decision"));
             }
             case "BLOCKED" -> {
-                assertEquals("keir-scenario/3", scenario.get("format"), "Decision scenario format");
                 fields(consumption, "status");
             }
             default -> fail("Unknown consumption status");
@@ -513,15 +498,8 @@ public final class PublicScenarioDriver {
         pins.put(name, bytes);
     }
 
-    private static byte[] resource(String name) throws IOException {
-        try (var stream = PublicScenarioDriver.class.getResourceAsStream("/keir-2/" + name)) {
-            if (stream == null) throw new IOException("Missing public conformance resource " + name);
-            return stream.readAllBytes();
-        }
-    }
-
-    private byte[] readResource(String name) throws IOException {
-        return corpus == null ? resource(name) : Files.readAllBytes(corpus.resolve(name));
+    private static byte[] readResource(String name) throws IOException {
+        return Files.readAllBytes(CORPUS.resolve(name));
     }
 
     private byte[] vectorBytes(Map<String,Object> vector) throws IOException {

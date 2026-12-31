@@ -4,10 +4,10 @@ import test from 'node:test';
 import { bindModel, invokeProgram, prepareProgram } from '../src/index.js';
 import { canonicalBytes } from '../src/canonical.js';
 
-const read = name => readFileSync(new URL('../../conformance/keir-3/' + name, import.meta.url));
+const read = name => readFileSync(new URL('../../conformance/core/' + name, import.meta.url));
 const cases = [
-  { model: 'dcm.json', current: 'artifact.json', old: 'event.json', scenario: 'main/normal', calls: ['tasks.get', 'tasks.create'] },
-  { model: 'dcm-guard.json', current: 'artifact-guard-input.json', old: 'decision.json', scenario: 'guard-input/guard-input-allow', calls: [] },
+  { model: 'dcm.json', artifact: 'artifact.json', scenario: 'main/normal', calls: ['tasks.get', 'tasks.create'] },
+  { model: 'dcm-guard.json', artifact: 'artifact-guard-input.json', scenario: 'guard-input/guard-input-allow', calls: [] },
 ];
 function binding(row, key, calls) {
   const bytes = read(row.model), model = JSON.parse(bytes);
@@ -22,12 +22,9 @@ function binding(row, key, calls) {
   }])));
 }
 
-test('retained 0.3.0/0.3.1 and separately compiled 0.4.0 event and decision artifacts preserve outcomes', async () => {
-  for (const row of cases) for (const [producer, path] of [
-    ['0.3.0', 'compatibility/0.3.0/' + row.old], ['0.3.1', row.current],
-    ['0.4.0', 'producers/0.4.0/' + row.current],
-  ]) {
-    const bytes = read(path); assert.equal(JSON.parse(bytes).compiler, 'keir-compiler-java/' + producer);
+test('the exact producer executes event and decision artifacts', async () => {
+  for (const row of cases) {
+    const bytes = read(row.artifact); assert.equal(JSON.parse(bytes).compiler, 'keir-compiler-java/0.9.0');
     const key = Object.freeze({}), calls = [], bound = binding(row, key, calls);
     assert.equal(bound.diagnostic, null);
     const prepared = prepareProgram(bytes, bound.boundModel); assert.equal(prepared.diagnostic, null);
@@ -40,16 +37,22 @@ test('retained 0.3.0/0.3.1 and separately compiled 0.4.0 event and decision arti
   }
 });
 
-test('unknown and cross-format producers fail before any dispatch', () => {
+test('every other producer and format fails before any dispatch', () => {
   for (const row of cases) {
-    const calls = [], bound = binding(row, Object.freeze({}), calls), original = JSON.parse(read(row.current));
-    for (const compiler of ['0.3.2', '0.3.1-preview', '0.4.1', '0.4.0-preview', '0.2.0', '0.3.01']) {
-      const result = prepareProgram(canonicalBytes({ ...original, compiler: 'keir-compiler-java/' + compiler }), bound.boundModel);
-      assert.equal(result.prepared, null); assert.equal(result.diagnostic.code, 'PIN_MISMATCH');
-      assert.equal(result.diagnostic.path, '/artifact/compiler');
+    const calls = [], bound = binding(row, Object.freeze({}), calls), original = JSON.parse(read(row.artifact));
+    const rejected = (change, code, path) => {
+      const { prepared, diagnostic } = prepareProgram(canonicalBytes({ ...original, ...change }), bound.boundModel);
+      assert.equal(prepared, null); assert.deepEqual([diagnostic.code, diagnostic.path], [code, path]);
+    };
+    for (const version of ['0.8.0', '0.9.1', '0.9.0-preview', '0.9.00', '0.10.0', '0.2.0'])
+      rejected({ compiler: 'keir-compiler-java/' + version }, 'PIN_MISMATCH', '/artifact/compiler');
+    for (const format of [1, 2, 3, 4, 5, 7]) {
+      rejected({ format: 'keir-artifact/' + format }, 'ARTIFACT_INVALID', '/artifact/format');
+      const model = { ...JSON.parse(read(row.model)), format: 'keir-dcm/' + format };
+      assert.equal(bindModel(canonicalBytes(model), {}).diagnostic.code, 'ADMISSION_INVALID');
     }
-    const result = prepareProgram(canonicalBytes({ ...original, compiler: 'keir-compiler-java/0.3.1', format: 'keir-artifact/2' }), bound.boundModel);
-    assert.equal(result.prepared, null); assert.equal(result.diagnostic.code, 'PIN_MISMATCH');
-    assert.equal(result.diagnostic.path, '/artifact/compiler'); assert.deepEqual(calls, []);
+    for (const change of [{ format: 'keir-dcm/5' }, { descriptorRecipe: 'keir-record-descriptors/2' }])
+      rejected({ modelRef: { ...original.modelRef, ...change } }, 'ARTIFACT_INVALID', '/artifact/modelRef');
+    assert.deepEqual(calls, []);
   }
 });

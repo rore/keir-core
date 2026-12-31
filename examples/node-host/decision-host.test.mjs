@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as api from '../../runtime-node/src/index.js';
 import { createDecisionHost } from './decision-host.mjs';
 
-const fixtures = new URL('../../conformance/keir-3/', import.meta.url);
+const fixtures = new URL('../../conformance/core/', import.meta.url);
 function host(artifact = 'guard', model = 'guard', runtime = api) {
   const h = createDecisionHost(runtime, readFileSync(new URL(`dcm-${model}.json`, fixtures)),
     readFileSync(new URL(`artifact-${artifact}.json`, fixtures)));

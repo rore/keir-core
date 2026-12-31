@@ -69,7 +69,7 @@ final class CheckedCel {
             this.descriptor = descriptor; this.descriptorBytes = descriptorBytes;
             var standard = CelStandardFunctions.newBuilder().filterFunctions((function, overload) ->
                     overload != AddOperator.AddOverload.ADD_TIMESTAMP_DURATION
-                            && (!Artifact.numeric(dcm) || overload != DivideOperator.DivideOverload.DIVIDE_INT64)).build();
+                            && overload != DivideOperator.DivideOverload.DIVIDE_INT64).build();
             var checkedAdd = CelFunctionBinding.from("add_timestamp_duration", Instant.class, Duration.class,
                     (instant, duration) -> {
                         Instant result = instant.plus(duration);
@@ -80,9 +80,9 @@ final class CheckedCel {
                     .setOptions(CelOptions.current().enableHeterogeneousNumericComparisons(true)
                             .comprehensionMaxIterations(0).build()).addFileTypes(descriptor)
                     .setStandardFunctions(standard).addFunctionBindings(checkedAdd);
-            if (Artifact.numeric(dcm)) builder.addFileTypes(descriptor.getDependencies())
+            builder.addFileTypes(descriptor.getDependencies())
                     .addFunctionBindings(numericBindings(decimalDescriptor(descriptor)));
-            if (Artifact.reviewText(dcm)) builder.addFunctionBindings(
+            builder.addFunctionBindings(
                     CelFunctionBinding.from("keir_text_contains", String.class, String.class, ReviewText::contains),
                     CelFunctionBinding.from("keir_text_matches_any",
                             List.of(String.class, List.class, String.class, Boolean.class), args ->
@@ -135,15 +135,13 @@ final class CheckedCel {
             if (expression == null) throw new RuntimeFault("EXPRESSION_FAILED", path);
             Map<String,Object> variables = new HashMap<>();
             for (var variable : expression.variables().entrySet()) {
-                if (expression.guardedResults() != null) {
-                    Object guardId = expression.guardedResults().get(variable.getKey());
-                    if (guardId != null) {
-                        Object guard = state.get(guardId);
-                        if (!(guard instanceof Boolean)) throw new RuntimeFault("EXPRESSION_FAILED", path);
-                        if (Boolean.FALSE.equals(guard)) continue;
-                    }
-                    if (!state.containsKey(variable.getKey())) throw new RuntimeFault("EXPRESSION_FAILED", path);
+                Object guardId = expression.guardedResults().get(variable.getKey());
+                if (guardId != null) {
+                    Object guard = state.get(guardId);
+                    if (!(guard instanceof Boolean)) throw new RuntimeFault("EXPRESSION_FAILED", path);
+                    if (Boolean.FALSE.equals(guard)) continue;
                 }
+                if (!state.containsKey(variable.getKey())) throw new RuntimeFault("EXPRESSION_FAILED", path);
                 String type = (String)variable.getValue();
                 variables.put(variable.getKey(),activation.get(variable.getKey(),type,state.get(variable.getKey()),path));
             }
@@ -156,7 +154,7 @@ final class CheckedCel {
             }
             Object engine=result;
             String type=expression.resultType();
-            if (Artifact.numeric(dcm,type)) {
+            if (Artifact.numeric(type)) {
                 try {
                     if (type.equals("Integer")) {
                         if (!(result instanceof Long)) throw new IllegalArgumentException();
@@ -206,9 +204,8 @@ final class CheckedCel {
                 require(source.getLineOffsetsList().stream().allMatch(n -> n >= 0 && n <= 513)
                         && source.getPositionsMap().values().stream().allMatch(n -> n >= 0 && n <= 512), EXPRESSIONS);
                 Map<String,Object> variables = map(context.get("variables"), EXPRESSIONS);
-                Map<String,Object> guardedResults = context.containsKey("guardedResults")
-                        ? map(context.get("guardedResults"), EXPRESSIONS) : null;
-                var gate = new Gate(dcm, checked, variables, guardedResults == null ? Map.of() : guardedResults);
+                Map<String,Object> guardedResults = map(context.get("guardedResults"), EXPRESSIONS);
+                var gate = new Gate(dcm, checked, variables, guardedResults);
                 Value result = gate.visit(checked.getExpr(), 1, Set.of(), Set.of(), false);
                 String resultType = (String)context.get("resultType");
                 require((Artifact.scalar(dcm, resultType) || Artifact.listType(dcm, resultType))
@@ -220,8 +217,7 @@ final class CheckedCel {
                 budget(totalNodes <= 512 && textCharge <= 34_816);
                 var program = model.runtime.createProgram(CelProtoAbstractSyntaxTree.fromCheckedExpr(checked).getAst());
                 prepared.put(item.getKey(), new Prepared(program,
-                        Map.copyOf(guardedResults == null ? gate.usedVariables : variables), resultType,
-                        guardedResults == null ? null : Map.copyOf(guardedResults)));
+                        Map.copyOf(variables), resultType, Map.copyOf(guardedResults)));
             }
             return new Bundle(dcm, model.descriptor, prepared, totalNodes);
         } catch (RuntimeFault failure) { throw failure; }
@@ -248,11 +244,11 @@ final class CheckedCel {
                     usesTimestamp = true;
                     descriptor.setType(DescriptorProtos.FieldDescriptorProto.Type.TYPE_MESSAGE)
                             .setTypeName(".google.protobuf.Timestamp");
-                } else if (Artifact.numeric(dcm,type) && type.equals("Decimal")) {
+                } else if (Artifact.numeric(type) && type.equals("Decimal")) {
                     descriptor.setType(DescriptorProtos.FieldDescriptorProto.Type.TYPE_MESSAGE).setTypeName(".keir.numeric.Decimal");
                 } else {
                     String scalar = repeated ? (String)Artifact.definition(dcm, type).get("element") : type;
-                    descriptor.setType(Artifact.numeric(dcm,scalar) && scalar.equals("Integer") ? DescriptorProtos.FieldDescriptorProto.Type.TYPE_INT64
+                    descriptor.setType(Artifact.numeric(scalar) && scalar.equals("Integer") ? DescriptorProtos.FieldDescriptorProto.Type.TYPE_INT64
                             : scalar.equals("Boolean") ? DescriptorProtos.FieldDescriptorProto.Type.TYPE_BOOL
                             : DescriptorProtos.FieldDescriptorProto.Type.TYPE_STRING);
                     if (Artifact.optionalField(fields.get(field))) {
@@ -274,15 +270,13 @@ final class CheckedCel {
             file.addDependency(timestamp.getName());
             set.addFile(timestamp.toProto());
         }
-        if (Artifact.numeric(dcm)) {
-            var numeric=DescriptorProtos.FileDescriptorProto.newBuilder().setName("keir_numeric.proto")
-                    .setPackage("keir.numeric").setSyntax("proto3")
-                    .addMessageType(DescriptorProtos.DescriptorProto.newBuilder().setName("Decimal")
-                            .addField(DescriptorProtos.FieldDescriptorProto.newBuilder().setName("value").setJsonName("value")
-                                    .setNumber(1).setLabel(DescriptorProtos.FieldDescriptorProto.Label.LABEL_OPTIONAL)
-                                    .setType(DescriptorProtos.FieldDescriptorProto.Type.TYPE_STRING)));
-            set.addFile(numeric); file.addDependency("keir_numeric.proto");
-        }
+        var numeric=DescriptorProtos.FileDescriptorProto.newBuilder().setName("keir_numeric.proto")
+                .setPackage("keir.numeric").setSyntax("proto3")
+                .addMessageType(DescriptorProtos.DescriptorProto.newBuilder().setName("Decimal")
+                        .addField(DescriptorProtos.FieldDescriptorProto.newBuilder().setName("value").setJsonName("value")
+                                .setNumber(1).setLabel(DescriptorProtos.FieldDescriptorProto.Label.LABEL_OPTIONAL)
+                                .setType(DescriptorProtos.FieldDescriptorProto.Type.TYPE_STRING)));
+        set.addFile(numeric); file.addDependency("keir_numeric.proto");
         return set.addFile(file).build();
     }
 
@@ -322,7 +316,7 @@ final class CheckedCel {
         int projections() { return projections; }
         int boundaryParses() { return boundaryParses; }
         private Object project(String type,Object canonical,String path,Map<String,Object> numbers) {
-            if (Artifact.numeric(dcm,type)) return type.equals("Integer") ? numbers.get(path)
+            if (Artifact.numeric(type)) return type.equals("Integer") ? numbers.get(path)
                     : decimalMessage((Numeric.Decimal)numbers.get(path),decimalDescriptor(descriptor));
             if (type.equals("Timestamp")) return Artifact.timestamp((String)canonical);
             if (!Artifact.record(dcm,type)) return canonical;
@@ -395,7 +389,6 @@ final class CheckedCel {
     private static final class Gate {
         private record Presence(String variable, String field) {}
         private final Map<String,Object> dcm, variables, guardedResults;
-        private final Map<String,Object> usedVariables = new HashMap<>();
         private final CheckedExpr checked;
         private final Set<Long> ids = new HashSet<>(), references = new HashSet<>();
         private int textCharge;
@@ -412,7 +405,7 @@ final class CheckedCel {
             if (expression.hasConstExpr()) {
                 var constant = expression.getConstExpr();
                 if (constant.hasBoolValue()) value = new Value("Boolean");
-                else if (Artifact.numeric(dcm) && constant.hasInt64Value()) value = new Value("Integer");
+                else if (constant.hasInt64Value()) value = new Value("Integer");
                 else {
                     require(constant.hasStringValue(), EXPRESSIONS);
                     String literal = (String)Artifact.value(dcm, "String", constant.getStringValue(), EXPRESSIONS, "ARTIFACT_INVALID");
@@ -427,7 +420,6 @@ final class CheckedCel {
                 references.add(id);
                 if (guardedResults.containsKey(name))
                     require(selectionOperand && guards.contains(guardedResults.get(name)), EXPRESSIONS);
-                usedVariables.put(name, variables.get(name));
                 value = new Value((String)variables.get(name));
             } else if (expression.hasSelectExpr()) {
                 var select = expression.getSelectExpr();
@@ -453,17 +445,17 @@ final class CheckedCel {
                 String function = call.getFunction();
                 boolean addition = function.equals("_+_");
                 boolean constructor = function.equals("timestamp") || function.equals("duration");
-                boolean text = Artifact.reviewText(dcm) && (function.equals("contains") || function.equals("matchesAny"));
+                boolean text = (function.equals("contains") || function.equals("matchesAny"));
                 int arity = text && function.equals("matchesAny") ? 4
-                        : Artifact.numeric(dcm) && NUMERIC_ARITIES.containsKey(function) ? NUMERIC_ARITIES.get(function)
+                        : NUMERIC_ARITIES.containsKey(function) ? NUMERIC_ARITIES.get(function)
                         : constructor || function.equals("!_") ? 1 : function.equals("_?_:_") ? 3 : 2;
-                require((text || addition || OVERLOADS.containsKey(function) || Artifact.numeric(dcm) && NUMERIC_ARITIES.containsKey(function)) && !call.hasTarget()
+                require((text || addition || OVERLOADS.containsKey(function) || NUMERIC_ARITIES.containsKey(function)) && !call.hasTarget()
                         && call.getArgsCount() == arity, EXPRESSIONS);
                 List<Value> args = new ArrayList<>();
                 for (int i = 0; i < arity; i++) args.add(visit(call.getArgs(i), depth + 1,
                         branchProofs(call, i, proofs), branchGuards(call, i, guards), false));
                 boolean temporalAdd = addition && pair(args, "Timestamp", "Duration");
-                Operation numeric=Artifact.numeric(dcm) ? numericCall(call,args) : null;
+                Operation numeric=numericCall(call,args);
                 String overload = text ? (function.equals("contains") ? "keir_text_contains" : "keir_text_matches_any")
                         : numeric != null ? numeric.overload : addition ? (temporalAdd ? "add_timestamp_duration" : "add_string") : OVERLOADS.get(function);
                 var reference = checked.getReferenceMapMap().get(id);
@@ -531,7 +523,7 @@ final class CheckedCel {
 
         private Type wireType(String name) {
             var type = Type.newBuilder();
-            if (Artifact.numeric(dcm,name)) return name.equals("Integer") ? type.setPrimitive(Type.PrimitiveType.INT64).build()
+            if (Artifact.numeric(name)) return name.equals("Integer") ? type.setPrimitive(Type.PrimitiveType.INT64).build()
                     : type.setMessageType(DECIMAL).build();
             if (name.equals("Timestamp")) return type.setWellKnown(Type.WellKnownType.TIMESTAMP).build();
             if (name.equals("Duration")) return type.setWellKnown(Type.WellKnownType.DURATION).build();
@@ -567,9 +559,9 @@ final class CheckedCel {
                 return new Operation("Decimal",Map.of("round","keir_decimal_round","multiplyRounded","keir_decimal_multiply_rounded",
                         "divideRounded","keir_decimal_divide_rounded").get(f));
             }
-            if (!NUMERIC_OPERATORS.containsKey(f) || !args.stream().anyMatch(a -> Artifact.numeric(dcm,a.type))) return null;
+            if (!NUMERIC_OPERATORS.containsKey(f) || !args.stream().anyMatch(a -> Artifact.numeric(a.type))) return null;
             String type=args.get(0).type;
-            require(Artifact.numeric(dcm,type) && args.stream().allMatch(a -> a.type.equals(type)),EXPRESSIONS);
+            require(Artifact.numeric(type) && args.stream().allMatch(a -> a.type.equals(type)),EXPRESSIONS);
             String operation=NUMERIC_OPERATORS.get(f);
             return new Operation(Set.of("less","less_equals","greater","greater_equals").contains(operation) ? "Boolean" : type,
                     type.equals("Integer") ? operation+"_int64" : "keir_decimal_"+operation.replace("_equals","_equal"));

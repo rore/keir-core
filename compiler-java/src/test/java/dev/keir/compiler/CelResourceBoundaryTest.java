@@ -22,7 +22,7 @@ class CelResourceBoundaryTest {
     @TempDir Path directory;
 
     private static byte[] source(String expression) {
-        return StrictData.canonical(Map.of("language", "keir/2", "domain",
+        return StrictData.canonical(Map.of("language", "keir/5", "domain",
                 Map.of("id", "sample.tasks", "version", "1", "fingerprint", StrictData.digest(DcmTest.sample())),
                 "entrypoint", "ClassifyTask", "name", "parser-resource-check",
                 "steps", List.of(Map.of("id", "probe", "let", Map.of("cel", expression))),

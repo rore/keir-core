@@ -17,7 +17,7 @@ final class DcmTest {
         assertTrue(dcm.type("String").scalar());
         assertFalse(dcm.type("Task").scalar());
         assertNull(dcm.record("TaskId"));
-        var file = dcm.descriptors().getFile(0);
+        var file = dcm.descriptors().getFileList().getLast();
         assertEquals("keir_read.proto",file.getName());
         assertEquals("keir.read",file.getPackage());
         assertEquals("proto3",file.getSyntax());
@@ -315,7 +315,7 @@ final class DcmTest {
     }
     @SuppressWarnings("unchecked") private static Map<String,?> stringMap(Map<?,?> value) { return (Map<String,?>)value; }
     static Map<String,Object> sample() {
-        return mutable(Map.of("format","keir-dcm/3","hostKey",Map.of("source","requestKey","type","sample.RequestUuid/1"),
+        return mutable(Map.of("format","keir-dcm/6","hostKey",Map.of("source","requestKey","type","sample.RequestUuid/1"),
             "domain",Map.of("id","sample.tasks","version","1"),
             "types",Map.of(
                 "EventId",Map.of("kind","nominal","base","String"),

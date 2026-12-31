@@ -1,0 +1,18 @@
+{
+  "format": "keir-dcm/6",
+  "domain": {"id": "example.text-search", "version": "1"},
+  "hostKey": {"source": "requestKey", "type": "example.Request"},
+  "types": {
+    "ItemId": {"kind": "nominal", "base": "String"},
+    "Input": {"kind": "record", "fields": {"text": "String", "needle": "String", "count": "Integer"}},
+    "Output": {"kind": "record", "fields": {"match": "Boolean", "next": "Integer"}}
+  },
+  "capabilities": {},
+  "entrypoints": {
+    "Review": {
+      "trigger": "REQUEST", "placement": "ON_READ", "input": "Input", "output": "Output", "effectGrant": 0,
+      "consumer": {"id": "example.review", "version": "1", "kind": "EVALUATION"},
+      "event": {"idType": "ItemId", "sourceType": "ItemId"}
+    }
+  }
+}

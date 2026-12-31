@@ -7,7 +7,7 @@ import { ExprSchema } from '@bufbuild/cel-spec/cel/expr/syntax_pb.js';
 import { canonicalBytes, digest } from '../src/canonical.js';
 import { bindModel, invokeProgram, prepareProgram } from '../src/index.js';
 
-const read = path => readFileSync(new URL('../../conformance/keir-2/' + path, import.meta.url));
+const read = path => readFileSync(new URL('../../conformance/core/' + path, import.meta.url));
 function pinned(name) {
   const bytes = read(name + '.json');
   assert.equal(digest(bytes), read(name + '.sha256').toString('ascii').trim());

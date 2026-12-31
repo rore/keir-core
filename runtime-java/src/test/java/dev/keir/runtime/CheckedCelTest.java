@@ -34,8 +34,8 @@ class CheckedCelTest {
         }
     }
     private static Artifact.Plan sample() throws IOException {
-        var model=fixture("/keir-2/dcm.json");
-        return Artifact.validateProgram(fixture("/keir-2/artifact.json"),model,CapabilityPolicy.catalog(model),1);
+        var model=fixture("/core/dcm.json");
+        return Artifact.validateProgram(fixture("/core/artifact.json"),model,CapabilityPolicy.catalog(model),1);
     }
     private static CheckedCel.Bundle prepare(Artifact.Plan plan) {
         return CheckedCel.prepare(plan,CheckedCel.bindModel(plan.dcm()));
@@ -53,15 +53,17 @@ class CheckedCelTest {
         return new Artifact.Plan(base.document(), base.dcm(), base.entrypoint(), contexts, base.calls());
     }
     private static Artifact.Plan one(Artifact.Plan base, CheckedExpr checked, Map<String,Object> variables, String type) throws IOException {
-        return contexts(base, new LinkedHashMap<>(Map.of("e0", Map.of("checked", encoded(checked), "variables", variables, "resultType", type))));
+        return contexts(base, new LinkedHashMap<>(Map.of("e0", Map.of("checked", encoded(checked), "variables", variables, "resultType", type, "guardedResults", Map.of()))));
     }
     private static RuntimeFault denied(Artifact.Plan plan, String code) {
         RuntimeFault fault = assertThrows(RuntimeFault.class, () -> prepare(plan));
         assertEquals(code, fault.code); assertNull(fault.getCause()); return fault;
     }
     private static Map<String,Object> state(boolean completed) {
-        return Map.of("input",Map.of("taskId","task1"),"eligibleProject","project1",
-                "source",Map.of("id","task1","projectId","project1","status",completed?"COMPLETED":"OPEN"),"eligible",completed);
+        var state = new HashMap<String,Object>(Map.of("input",Map.of("taskId","task1"),"eligibleProject","project1",
+                "source",Map.of("id","task1","projectId","project1","status",completed?"COMPLETED":"OPEN"),"eligible",completed));
+        if (completed) state.put("created",Map.of("id","task2"));
+        return state;
     }
 
     @Test void evaluatesTheSameRealCompilerArtifactWithFreshValues() throws Exception {
@@ -110,7 +112,7 @@ class CheckedCelTest {
 
     @Test void projectionPreservesFalseEmptyUnicodeControlsAndReservedFieldNames() throws Exception {
         var base=sample();
-        var model=fixture("/keir-2/dcm.json");
+        var model=fixture("/core/dcm.json");
         var message=Type.newBuilder().setMessageType("keir.read.TaskCompletedInput").build();
         Map<String,Object> values=Map.of("constructor",false,"input","","toJSON","é😀","toString","\0\t\n\u001f",
                 "valueOf","é".repeat(128),"text","e\u0301");
@@ -227,7 +229,7 @@ class CheckedCelTest {
 
     @Test void derivedModelMustMatchThePlanModel() throws Exception {
         var plan=sample();
-        var other=fixture("/keir-2/dcm-title.json");
+        var other=fixture("/core/dcm-title.json");
         var fault=assertThrows(RuntimeFault.class,()->CheckedCel.prepare(plan,CheckedCel.bindModel(other)));
         assertEquals("/artifact/modelRef",fault.path);
     }

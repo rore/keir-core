@@ -7,7 +7,7 @@ Use `contains(input.title, "renewal")` for a case-sensitive literal substring. U
   let: {cel: "matchesAny(input.title, params.terms, params.mode, params.ignoreCase)"}
 ```
 
-Both functions need `keir/5` source and a `keir-dcm/6` model. See [which formats go together](compiler-artifact.md#source-and-artifact-identity) and a [complete source](../../conformance/keir-6/text.keir.json). Both take plain `String` text. `contains` takes one plain `String` needle. `matchesAny` takes a model-declared list of plain `String` values with at most 16 entries, a model enum containing exactly `WHOLE_WORD` and `SUBSTRING`, and a Boolean `ignoreCase`. Substring metacharacters have no special meaning.
+Here is a [complete source](../../conformance/text/text.keir.json). Both functions take plain `String` text. `contains` takes one plain `String` needle. `matchesAny` takes a model-declared list of plain `String` values with at most 16 entries, a model enum containing exactly `WHOLE_WORD` and `SUBSTRING`, and a Boolean `ignoreCase`. Substring metacharacters have no special meaning.
 
 - Normalize both text and terms to NFC using Unicode 15.1.0. If `ignoreCase` is true, apply the Unicode 15.1.0 full default fold (C and F mappings), then normalize to NFC again. Match transformed Unicode scalar sequences. There is no locale, compatibility normalization, or mark removal.
 - In `WHOLE_WORD`, a word is a maximal run of Unicode letters, marks, numbers, or ASCII underscore with at least one letter or number. A term must be one such word after transformation. In `SUBSTRING` and `contains`, punctuation and surrounding whitespace are literal.

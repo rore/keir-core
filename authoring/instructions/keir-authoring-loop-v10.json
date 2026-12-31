@@ -1,6 +1,0 @@
-{
-  "edition": 10,
-  "protocol": "keir-authoring-preparation/1",
-  "retained": "sha256:ab35f8471058993f48457862100b2bc73130334f89a44cdf61ff96b2cde7f5b6",
-  "tools": { "bytes": 5851, "sha256": "cb019e85caa48b5e960b7dcb52b71758c49b9ccab3f21b49614e1b664695a4ed" }
-}

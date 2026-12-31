@@ -5,7 +5,7 @@ import java.util.concurrent.*;
 import java.util.function.LongSupplier;
 import static dev.keir.runtime.RuntimeData.*;
 
-/** Execution of admitted read and single-effect artifacts with fresh invocation authority. */
+/** Execution of admitted artifacts with fresh invocation authority. */
 public final class KeirRuntime {
     public static final Map<String,String> ENVIRONMENT = Profile.ENVIRONMENT;
     private KeirRuntime() {}
@@ -320,10 +320,7 @@ public final class KeirRuntime {
                     if ("SUCCESS".equals(value.get("kind"))) {
                         shape(value,write?Set.of("kind","value","effect"):Set.of("kind","value"),path);
                         if (write) require("CONFIRMED".equals(value.get("effect")),"ADAPTER_INVALID",path);
-                        boolean retained=!step.containsKey("when") || Artifact.guardedResultDataflow(prepared.plan.document());
-                        Object result=retained ? activation.accept(id,(String)cap.get("result"),value.get("value"),path,"ADAPTER_INVALID")
-                                : Artifact.value(prepared.plan.dcm(),(String)cap.get("result"),value.get("value"),path,"ADAPTER_INVALID");
-                        if (retained) state.put(id,result);
+                        state.put(id,activation.accept(id,(String)cap.get("result"),value.get("value"),path,"ADAPTER_INVALID"));
                     } else if ("BUSINESS_REJECTION".equals(value.get("kind"))) {
                         shape(value,write?Set.of("kind","code","effect"):Set.of("kind","code"),path);
                         if (write) require("NONE".equals(value.get("effect")),"ADAPTER_INVALID",path);

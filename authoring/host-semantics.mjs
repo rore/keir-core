@@ -1,14 +1,10 @@
 // Reads a host's semantics document: what the events and operations of its published models mean.
 // The document explains. It grants nothing, and it never changes a model, an artifact or a running program.
+import { need, Problem, record } from './shared.mjs';
+
 const FORMAT = 'keir-host-semantics/1';
 const OUTCOMES = ['CONFIRMED', 'NONE', 'UNKNOWN'];
 const KINDS = ['visibility', 'causality'];
-const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-
-class Problem extends Error {
-  constructor(path, expected) { super(expected); this.path = path; }
-}
-const need = (valid, path, expected) => { if (!valid) throw new Problem(path, expected); };
 function closed(value, names, path) {
   need(record(value), path, `an object with ${names.join(', ')}`);
   for (const name of names) need(Object.hasOwn(value, name), `${path}/${name}`, 'a required field');
@@ -29,8 +25,8 @@ const versions = (value, path) => {
     need(Number.isSafeInteger(item) && item >= 0, `${path}/${index}`, 'a semantic version, or 0 for work saved before versions were recorded');
 };
 
-// Every name a document may use: an event, an operation, or one of their fields. An event has its input fields and what
-// comes with its decision. An operation has its result fields and the arguments a program supplies.
+// Every name a document may use: an event, an operation, or one of their fields. An event has its input fields, its settings
+// (as `<event>.params.<setting>`) and what comes with its result. An operation has its result fields and the arguments a program supplies.
 function published(entries) {
   const events = new Map(), operations = new Map(), names = new Set(), listFields = new Map();
   const field = (id, declaration, types) => {
@@ -41,10 +37,12 @@ function published(entries) {
     names.add(id);
     for (const [name, declaration] of Object.entries(types?.[type]?.fields ?? {})) field(`${id}.${name}`, declaration, types);
   };
-  for (const { entrypoints = {}, capabilities = {}, types } of entries) {
+  for (const { entrypoints = {}, capabilities = {}, types, params } of entries) {
     for (const [id, event] of Object.entries(entrypoints)) { events.set(id, event); add(id, event.input, types);
-      // Of a result, a person sees only what comes with a decision.
-      if (event.consumer?.kind === 'DECISION') { add(id, event.output, types); names.delete(`${id}.decision`); } }
+      for (const [name, declaration] of Object.entries(types?.[params]?.fields ?? {})) field(`${id}.params.${name}`, declaration, types);
+      // A person sees the result of an evaluation, and what comes with a decision.
+      if (['DECISION', 'EVALUATION'].includes(event.consumer?.kind)) add(id, event.output, types);
+      if (event.consumer?.kind === 'DECISION') names.delete(`${id}.decision`); }
     for (const [id, operation] of Object.entries(capabilities)) {
       operations.set(id, operation.effect === 'WRITE' || operations.get(id) === true);
       add(id, operation.result, types);
@@ -162,12 +160,4 @@ export function undescribedUse(programs, entries) {
       return `/programs/${index}/source/steps`;
   }
   return null;
-}
-
-// Compares the semantic version saved with a program to the current document. Only the host can declare an earlier version compatible.
-export function compareSemantics(saved, document) {
-  const version = saved ?? 0;
-  if (version === document?.version) return 'SAME';
-  if (document?.compatibleWith.includes(version)) return 'COMPATIBLE';
-  return document?.incompatibleWith.includes(version) ? 'INCOMPATIBLE' : 'UNKNOWN';
 }

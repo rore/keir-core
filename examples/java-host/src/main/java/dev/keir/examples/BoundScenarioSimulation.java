@@ -39,7 +39,6 @@ final class BoundScenarioSimulation implements AutoCloseable {
                 var artifact=object(EffectJson.parse(program));
                 var entrypoint=object(object(document.get("entrypoints")).get(artifact.get("entrypoint")));
                 outputs.put(entry.getKey(),(String)entrypoint.get("output"));
-                if("keir-artifact/4".equals(artifact.get("format"))) modernPrograms.add(entry.getKey());
                 decisions.put(entry.getKey(),"DECISION".equals(object(entrypoint.get("consumer")).get("kind")));
                 eventSources.put(entry.getKey(),switch ((String)object(entrypoint.get("event")).get("sourceType")) {
                     case "TaskId" -> "task1";
@@ -47,7 +46,7 @@ final class BoundScenarioSimulation implements AutoCloseable {
                     case "QuoteId" -> "quote1";
                     default -> "scope1";
                 });
-                if("keir-dcm/4".equals(document.get("format")) && "example.quotes".equals(object(document.get("domain")).get("id"))
+                if("example.quotes".equals(object(document.get("domain")).get("id"))
                         && "QuoteDecision".equals(entrypoint.get("output"))) quotePrograms.add(entry.getKey());
                 for(Object raw:array(artifact.get("steps"))) {
                     var step=object(raw);
@@ -102,13 +101,12 @@ final class BoundScenarioSimulation implements AutoCloseable {
             var actual=Map.<String,Object>of("outcome",outcome.toMap(),"calls",calls,"consumption",
                      quotePrograms.contains(group)?DecisionConsumer.consumeQuote(outcome.toMap())
                              :state.decision?DecisionConsumer.consumeDecision(outcome.toMap())
-                             :modernPrograms.contains(group)?ScenarioHost.consumeEvent(document,outputs.get(group),outcome.toMap())
-                             :EffectConsumer.consume(outcome.toMap()));
+                             :ScenarioHost.consumeEvent(document,outputs.get(group),outcome.toMap()));
             same(actual,row.get("expect"),"Simulation result mismatch"); var result=new LinkedHashMap<String,Object>(actual); result.put("id",row.get("id")); return result;
         } catch(Exception failure) { if(failure instanceof RuntimeException runtime) throw runtime; throw new IllegalArgumentException("Bound simulation invocation failed"); }
         finally { current=null; }
     }
-    public void close() { check(current==null,"Cannot release in-flight bound model"); prepared.clear(); decisions.clear(); eventSources.clear(); quotePrograms.clear(); modernPrograms.clear(); outputs.clear(); document.clear(); actorPrograms.clear(); model=null; for(int i=leases.size()-1;i>=0;i--) leases.get(i).close(); leases.clear(); }
+    public void close() { check(current==null,"Cannot release in-flight bound model"); prepared.clear(); decisions.clear(); eventSources.clear(); quotePrograms.clear(); outputs.clear(); document.clear(); actorPrograms.clear(); model=null; for(int i=leases.size()-1;i>=0;i--) leases.get(i).close(); leases.clear(); }
 
     private static final class Active {
         final String fixture; final Map<String,Object> input,event; final UUID key=UUID.fromString("00000000-0000-4000-8000-000000000001");

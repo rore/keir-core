@@ -1,5 +1,5 @@
-language: keir/3
-domain: {id: sample.tasks, version: '4', fingerprint: 'sha256:f4e042f7c6aae24aa0a95e89ba2dd0f369e5e3ba5aebe76a2802f3c2131a62d5'}
+language: keir/5
+domain: {id: sample.tasks, version: '4', fingerprint: 'sha256:84ef854f2775ad1bf91372319da3ff63142bf9bac7475ff30d3de069cbe77168'}
 entrypoint: TaskCompleted
 name: follow-up-in-selected-project
 steps:

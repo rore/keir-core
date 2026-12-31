@@ -11,17 +11,12 @@ import static dev.keir.runtime.RuntimeData.*;
 
 final class Artifact {
     private static final String MODEL = "/artifact/dcm";
-    private static final Set<String> SCALARS = Set.of("Boolean", "String", "Timestamp");
+    private static final Set<String> SCALARS = Set.of("Boolean", "String", "Timestamp", "Integer", "Decimal");
     private static final Pattern TIMESTAMP = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z");
     private static final Set<String> RESERVED = Set.of("true", "false", "null", "in", "as", "break", "const", "continue", "else", "for", "function", "if", "import", "let", "loop", "package", "namespace", "return", "var", "void", "while");
-    private static final Set<String> BUILTINS = Set.of("Boolean", "String", "Timestamp", "Duration", "bool", "bytes", "double", "dyn", "int", "list", "map", "null_type", "string", "type", "uint", "input");
+    private static final Set<String> BUILTINS = Set.of("Boolean", "String", "Timestamp", "Integer", "Decimal", "Duration", "bool", "bytes", "double", "dyn", "int", "list", "map", "null_type", "string", "type", "uint", "input");
 
     private Artifact() {}
-
-    static boolean guardedResultDataflow(Map<String,Object> artifact) {
-        return Set.of("keir-compiler-java/0.4.0","keir-compiler-java/0.5.0","keir-compiler-java/0.6.0",
-                "keir-compiler-java/0.7.0","keir-compiler-java/0.8.0").contains(artifact.get("compiler"));
-    }
 
     record Plan(Map<String,Object> document, Map<String,Object> dcm, Map<String,Object> entrypoint,
                 Map<String,Map<String,Object>> contexts, Map<String,Integer> calls) {
@@ -53,14 +48,10 @@ final class Artifact {
     static boolean scalar(Map<String,Object> dcm, String type) {
         if (type == null) return false;
         Object kind = definition(dcm, type).get("kind");
-        return SCALARS.contains(type) || numeric(dcm,type) || "nominal".equals(kind) || "enum".equals(kind);
+        return SCALARS.contains(type) || "nominal".equals(kind) || "enum".equals(kind);
     }
-    static boolean reviewText(Map<String,Object> dcm) { return "keir-dcm/6".equals(dcm.get("format")); }
-    static boolean configured(Map<String,Object> dcm) { return reviewText(dcm) || "keir-dcm/5".equals(dcm.get("format")); }
-    static boolean numeric(Map<String,Object> dcm) { return "keir-dcm/4".equals(dcm.get("format")) || configured(dcm); }
-    static boolean numeric(Map<String,Object> dcm,String type) {
-        return numeric(dcm) && ("Integer".equals(type) || "Decimal".equals(type));
-    }
+    static boolean configured(Map<String,Object> dcm) { return dcm.containsKey("params"); }
+    static boolean numeric(String type) { return "Integer".equals(type) || "Decimal".equals(type); }
     static boolean record(Map<String,Object> dcm, String type) { return "record".equals(definition(dcm, type).get("kind")); }
     static boolean listType(Map<String,Object> dcm, String type) { return "list".equals(definition(dcm, type).get("kind")); }
     static String fieldType(Object declaration) {
@@ -79,7 +70,7 @@ final class Artifact {
         Map<String,Object> domain = map(dcm.get("domain"),MODEL);
         return Map.of("domainId",domain.get("id"),"domainVersion",domain.get("version"),
                 "format",dcm.get("format"),"digest",digest(canonical(dcm)),
-                "descriptorRecipe",numeric(dcm) ? "keir-record-descriptors/3" : "keir-record-descriptors/2");
+                "descriptorRecipe","keir-record-descriptors/3");
     }
 
     static void validateModel(Map<String,Object> dcm) {
@@ -87,7 +78,7 @@ final class Artifact {
         boolean configured = configured(dcm);
         if (configured) exact(dcm, p, "format", "domain", "types", "capabilities", "entrypoints", "hostKey", "params");
         else exact(dcm, p, "format", "domain", "types", "capabilities", "entrypoints", "hostKey");
-        require(configured || Set.of("keir-dcm/2","keir-dcm/3","keir-dcm/4").contains(dcm.get("format")), p);
+        require("keir-dcm/6".equals(dcm.get("format")), p);
         require(canonical(dcm).length <= Profile.DCM_BYTES, p, "BUDGET_EXCEEDED");
         exact(dcm.get("hostKey"),p+"/hostKey","source","type");
         Map<String,Object> key = map(dcm.get("hostKey"),p+"/hostKey");
@@ -100,7 +91,7 @@ final class Artifact {
         require(!types.isEmpty(), p);
         for (var item : new TreeMap<>(types).entrySet()) {
             named(item.getKey(), p, false);
-            require(!BUILTINS.contains(item.getKey()) && !numeric(dcm,item.getKey()) && !(configured && "params".equals(item.getKey())), p);
+            require(!BUILTINS.contains(item.getKey()) && !(configured && "params".equals(item.getKey())), p);
             Map<String,Object> type = map(item.getValue(), p);
             Object kind = type.get("kind");
             if ("nominal".equals(kind)) { exact(type, p, "kind", "base"); require("String".equals(type.get("base")), p); }
@@ -120,7 +111,7 @@ final class Artifact {
             Map<String,Object> type = definition(dcm, name);
             if (listType(dcm, name)) {
                 Object element = type.get("element");
-                require(!"Timestamp".equals(element) && !(element instanceof String e && numeric(dcm,e)) && scalarType(dcm, element), p);
+                require(!"Timestamp".equals(element) && !(element instanceof String e && numeric(e)) && scalarType(dcm, element), p);
             } else if (record(dcm, name)) {
                 for (Object field : map(type.get("fields"), p).values()) {
                     if (field instanceof Map<?,?> declaration) {
@@ -169,8 +160,7 @@ final class Artifact {
             named(consumer.get("id"),p,true); text(consumer.get("version"),p,true,256);
             boolean decision="DECISION".equals(consumer.get("kind"));
             boolean evaluation="EVALUATION".equals(consumer.get("kind"));
-            require(decision ? !"keir-dcm/2".equals(dcm.get("format"))
-                    : evaluation ? numeric(dcm) : "EVENT_REPORT".equals(consumer.get("kind")),path+"/consumer/kind","DCM_INVALID");
+            require(decision || evaluation || "EVENT_REPORT".equals(consumer.get("kind")),path+"/consumer/kind","DCM_INVALID");
             require((decision || evaluation ? "REQUEST" : "EVENT").equals(entry.get("trigger")),path+"/trigger","DCM_INVALID");
             String placement=decision ? "BEFORE_COMMIT" : evaluation ? "ON_READ" : "AFTER_COMMIT";
             require(placement.equals(entry.get("placement")),path+"/placement","DCM_INVALID");
@@ -230,7 +220,7 @@ final class Artifact {
         try {
             Map<String,Object> type = definition(dcm,name); Object kind = type.get("kind");
             if ("Boolean".equals(name)) require(value instanceof Boolean,path);
-            else if (numeric(dcm,name)) {
+            else if (numeric(name)) {
                 Object parsed = name.equals("Integer") ? Numeric.integer(value) : Numeric.decimal(value);
                 if (numbers != null) numbers.put(path,parsed);
             }
@@ -271,25 +261,14 @@ final class Artifact {
     }
 
     static void validateEnvelope(Map<String,Object> artifact, Map<String,Object> dcm) {
-        boolean textProfile = "keir-artifact/6".equals(artifact.get("format"));
-        boolean configured = textProfile || "keir-artifact/5".equals(artifact.get("format"));
+        boolean configured = configured(dcm);
         if (configured) exact(artifact,"/artifact","format","compiler","environment","sourceDigest","modelRef","entrypoint","expressions","steps","return","params");
         else exact(artifact,"/artifact","format","compiler","environment","sourceDigest","modelRef","entrypoint","expressions","steps","return");
         text(artifact.get("compiler"),"/artifact/compiler",true,256);
         require(map(dcm.get("entrypoints"),MODEL).containsKey(artifact.get("entrypoint")),"/artifact/entrypoint");
         require(Profile.ENVIRONMENT.equals(artifact.get("environment")),"/artifact/environment","PIN_MISMATCH");
-        require(configured || Set.of("keir-artifact/2","keir-artifact/3","keir-artifact/4").contains(artifact.get("format")),"/artifact/format");
-        boolean modern="keir-artifact/4".equals(artifact.get("format")), current="keir-artifact/3".equals(artifact.get("format"));
-        boolean evaluation = map(dcm.get("entrypoints"),MODEL).values().stream()
-                .map(entry -> map(entry,MODEL))
-                .anyMatch(entry -> "EVALUATION".equals(map(entry.get("consumer"),MODEL).get("kind")));
-        String modernProducer = evaluation ? "keir-compiler-java/0.6.0" : "keir-compiler-java/0.5.0";
-        require(configured ? (textProfile ? "keir-compiler-java/0.8.0" : "keir-compiler-java/0.7.0").equals(artifact.get("compiler")) : modern ? modernProducer.equals(artifact.get("compiler")) : current
-                ? Set.of("keir-compiler-java/0.3.0", "keir-compiler-java/0.3.1", "keir-compiler-java/0.4.0").contains(artifact.get("compiler"))
-                : "keir-compiler-java/0.2.0".equals(artifact.get("compiler")),"/artifact/compiler","PIN_MISMATCH");
-        require(configured ? (textProfile ? "keir-dcm/6" : "keir-dcm/5").equals(dcm.get("format")) : modern ? Set.of("keir-dcm/3","keir-dcm/4").contains(dcm.get("format"))
-                : (current?"keir-dcm/3":"keir-dcm/2").equals(dcm.get("format")),"/artifact/modelRef","PIN_MISMATCH");
-        if (modern || configured) require(Objects.equals(modelRef(dcm).get("descriptorRecipe"),map(artifact.get("modelRef"),"/artifact/modelRef").get("descriptorRecipe")),"/artifact/modelRef","PIN_MISMATCH");
+        require("keir-artifact/6".equals(artifact.get("format")),"/artifact/format");
+        require("keir-compiler-java/0.9.0".equals(artifact.get("compiler")),"/artifact/compiler","PIN_MISMATCH");
         require(modelRef(dcm).equals(artifact.get("modelRef")),"/artifact/modelRef");
         require(artifact.get("sourceDigest") instanceof String text && text.matches("sha256:[0-9a-f]{64}"),"/artifact/sourceDigest");
         if (configured) {
@@ -329,14 +308,14 @@ final class Artifact {
         Map<String,Object> expressions = bounded(artifact.get("expressions"),"/artifact/expressions",Profile.TOTAL_AST_NODES);
         Map<String,Object> variables = new LinkedHashMap<>(); variables.put("input",entry.get("input"));
         if (configured(dcm)) variables.put("params",dcm.get("params"));
-        Map<String,Object> guardedResults = guardedResultDataflow(artifact) ? new LinkedHashMap<>() : null;
+        Map<String,Object> guardedResults = new LinkedHashMap<>();
         LinkedHashMap<String,Map<String,Object>> contexts = new LinkedHashMap<>();
         Map<String,Integer> calls = new LinkedHashMap<>(); int callCount = 0, writeCount = 0;
         Set<String> ids = new HashSet<>(variables.keySet()), booleanBinds = new HashSet<>();
         for (int i=0; i<steps.size(); i++) {
             String p = "/artifact/steps/"+i; Map<String,Object> step = map(steps.get(i),p);
             named(step.get("id"),p,false); String id = (String)step.get("id");
-            require(!"input".equals(id) && !SCALARS.contains(id) && !numeric(dcm,id) && !"Duration".equals(id) && ids.add(id) && !types(dcm).containsKey(id),p);
+            require(!"input".equals(id) && !SCALARS.contains(id) && !"Duration".equals(id) && ids.add(id) && !types(dcm).containsKey(id),p);
             if ("CALL".equals(step.get("op"))) {
                 Set<String> fields = new HashSet<>(Set.of("op","id","capability","version","args","resultType"));
                 for (String optional : List.of("when","onError")) if (step.containsKey(optional)) fields.add(optional);
@@ -374,8 +353,8 @@ final class Artifact {
                 binding(dcm,expressions,variables,guardedResults,contexts,step.get("value"),step.get("resultType"),p+"/value");
                 if ("Boolean".equals(step.get("resultType"))) booleanBinds.add(id);
             } else throw new RuntimeFault("ARTIFACT_INVALID",p);
-            if (!step.containsKey("when") || guardedResults != null) variables.put(id,step.get("resultType"));
-            if (guardedResults != null && step.containsKey("when")) guardedResults.put(id,step.get("when"));
+            variables.put(id,step.get("resultType"));
+            if (step.containsKey("when")) guardedResults.put(id,step.get("when"));
         }
         output(dcm,entry,expressions,variables,guardedResults,contexts,artifact.get("return"),"/artifact/return");
         require(contexts.size() == expressions.size(),"/artifact/expressions");
@@ -410,7 +389,7 @@ final class Artifact {
             require(variables.equals(expression.get("variables")) && Objects.equals(type,expression.get("resultType")),path);
             Map<String,Object> context = new LinkedHashMap<>(expression);
             context.put("variables",new LinkedHashMap<>(variables));
-            if (guardedResults != null) context.put("guardedResults",new LinkedHashMap<>(guardedResults));
+            context.put("guardedResults",new LinkedHashMap<>(guardedResults));
             contexts.put(id,context);
         }
     }

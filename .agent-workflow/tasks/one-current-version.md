@@ -23,13 +23,27 @@ A release, and paid AI calls.
 ## Order
 
 1. Write the map of protected behavior and get it reviewed.
-2. Make settings optional in the compiler and both runtimes together. The model alone decides whether settings exist. Reject missing, `null`, stray or mixed settings. An empty list inside valid settings stays valid. If current runtimes can't accept the new output, use one new producer pin.
-3. Move the SDK and examples, and merge the instructions. Package the checker as one file. One trusted pin outside the inputs covers every text and checker byte. Verify the bytes, then import that same buffer once.
-4. Move Daymark, on exact released packages.
-5. Remove the older formats, after their replacement cases pass.
+2. Make settings optional in the compiler and both runtimes together. The model alone decides whether settings exist. Reject missing, `null`, stray or mixed settings. An empty list inside valid settings stays valid. Done.
+3. Move Core to the one format in a single cutover: compiler, runtimes, schemas, conformance, SDK, examples and specs. It is built as separate commits on a branch and lands on `main` together.
+4. Merge the SDK's instructions. Package the checker as one file. One trusted pin outside the inputs covers every text and checker byte. Verify the bytes, then import that same buffer once.
+5. Move Daymark, on exact released packages.
 6. Migrate the owner's local demo.
 
-`main` stays usable after each commit. One live AI round at the end, if it's approved for that build.
+`main` stays usable after each push. One live AI round at the end, if it's approved for that build.
+
+## Plan review
+
+The architect reviewed the plan independently at `213477b` and approved it. Conditions:
+
+- Optional settings can land first. The map is reviewed before any coverage is removed.
+- One new exact producer identity covers the wider format.
+- Results of guarded calls and number support stay protected without settings. Both runtimes test numbers, text and guarded results in models without settings.
+- An artifact that can't be verified is still rejected before anything runs.
+- The local demo migration is separate from this approval. New bytes need new evidence and the owner's explicit approval before activation.
+
+## What stays the same and what changes
+
+Configured documents keep their source, model and configuration digests. The compiler identity is part of an artifact, so artifact and bundle digests change. Documents relabelled from an older format also get new source and model digests.
 
 ## The local demo
 
@@ -39,3 +53,15 @@ This is a one-off local job, not a product feature.
 - Rehearse on a copy. Recompile each saved customization in the current format, run its own saved examples, and compare the results with the earlier build's.
 - Settle an interrupted **Apply once** run on the earlier build first.
 - Then migrate the real store and check the customizations in the running demo.
+
+## Core cutover
+
+- **One format.** The compiler and both runtimes accept only the current source, model, artifact and scenario formats, with one producer. The older schemas, fixtures and dead prototypes are gone. Producer tests only check rejection.
+- **One instruction set.** The SDK ships three files: instructions, language and one checker. One pin covers all of their bytes. A missing or changed file is refused before any of its code runs.
+- **Old and new checker compared.** They gave the same answer in all 1,695 comparisons, over 2,748 altered copies, except for these accepted differences:
+  - Changed copies of a fixed Integer output now keep their type. Before, they could never compile, so they proved nothing.
+  - Models without settings now also get changed copies of Integer outputs.
+  - A few problems name a more exact place.
+- **What `preparation` means now.** A new proposal must come from the current instructions and checks, and an open proposal from earlier ones is no longer offered. For an approved extension the value only records its origin, so a later SDK doesn't turn it off.
+- **Removed on purpose.** Reading stored SDK state from before approvals recorded what they ran against, and the links that the review guessed by itself. Links that a proposal declares are still checked.
+- **Known gap until the next release.** The released packages can't run the new format. The install pages say so and link to the matching earlier guides.

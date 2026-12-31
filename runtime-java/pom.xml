@@ -23,8 +23,8 @@
       </resource>
     </resources>
     <testResources>
-      <testResource><directory>${project.basedir}/../conformance/keir-2</directory><targetPath>keir-2</targetPath></testResource>
-      <testResource><directory>${project.basedir}/../conformance/keir-3</directory><targetPath>keir-3</targetPath></testResource>
+      <testResource><directory>${project.basedir}/../conformance/core</directory><targetPath>core</targetPath></testResource>
+      <testResource><directory>${project.basedir}/../conformance/model-binding</directory><targetPath>model-binding</targetPath></testResource>
     </testResources>
   </build>
 </project>

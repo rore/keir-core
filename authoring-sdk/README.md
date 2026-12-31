@@ -6,15 +6,18 @@ You supply the parts that only your application knows: what extensions may use, 
 
 This guide is for developers. If Keir is new to you, read [Inside Keir](https://github.com/rore/keir-core/blob/main/docs/inside-keir.md) first.
 
-**What's released.** Authoring SDK 0.1.2 works with `@keir/runtime-node` 0.5.2 and [models without settings](https://github.com/rore/keir-core/blob/main/docs/specs/compiler-artifact.md#source-and-artifact-identity). Sections marked *not released yet* describe the `main` branch. The SDK is experimental, so its API can change between versions.
+**What's released.** Authoring SDK 0.1.2 with `@keir/runtime-node` 0.5.2. This guide describes the next release, which uses a newer format, so read the [guide for 0.1.2](https://github.com/rore/keir-core/blob/11a68a1bfe9ea551d6467ad32abda936d49013f5/authoring-sdk/README.md) to use the released packages. Sections marked *not released yet* are new since then. The SDK is experimental, so its API can change between versions.
 
 ## Run the example
 
 The [example](https://github.com/rore/keir-core/tree/main/examples/authoring) is a small booking app. An administrator describes what should happen to bookings with guests, and the app then does it.
 
-You need Node.js 24.14.1 or later and Java 21. From a copy of the Keir repository:
+You need Node.js 24.14.1 or later and Java 21. Get a copy of the released version and run it:
 
 ```sh
+git clone https://github.com/rore/keir-core.git
+cd keir-core
+git checkout 11a68a1  # the last version for these packages
 cd examples/authoring
 RELEASES=https://github.com/rore/keir-core/releases/download
 curl -fLO "$RELEASES/v0.5.2/keir-runtime-node-0.5.2.tgz" &&
@@ -32,6 +35,9 @@ It stops if a checksum doesn't match. If your Mac has no `sha256sum`, use `shasu
 
 ```powershell
 $ErrorActionPreference = 'Stop'
+git clone https://github.com/rore/keir-core.git
+cd keir-core
+git checkout 11a68a1  # the last version for these packages
 cd examples/authoring
 $releases = 'https://github.com/rore/keir-core/releases/download'
 $packages = @{ 'v0.5.2' = 'keir-runtime-node-0.5.2.tgz'; 'authoring-sdk-v0.1.2' = 'keir-authoring-0.1.2.tgz' }
@@ -352,6 +358,6 @@ The [reading list test](https://github.com/rore/keir-core/blob/main/examples/aut
 | `/compiler` | Compile |
 | `/studio/rules`, `/studio/rule-changes` | Show a rule, or what changed in it |
 
-- Save the `source.preparation` that comes back with a proposal. It names the instructions and checks that the proposal was made with.
+- Save the `source.preparation` that comes back with a proposal. It says which instructions and checks the proposal was made with.
 - `readAuthoringCatalog` and `resolvePublishedDefinition` need a synchronous permission check. A promise stops the call.
 - If the assistant claims a link between two extensions that your application doesn't support, `error.linkClaims` says which one. It's what the assistant claimed, not evidence.

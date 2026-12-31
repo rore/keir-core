@@ -23,7 +23,9 @@ function parse(raw, normalize) {
   requireThat(pattern.exec(raw)?.[0] === raw); // Full match also rejects a final newline before JS's $ anchor.
   const negative = raw.startsWith('-'), unsigned = raw.replace(/^[+-]/, '');
   const [whole, fraction = ''] = unsigned.split('.');
-  const normalizedFraction = fraction.replace(/0+$/, '');
+  let end = fraction.length;
+  while (fraction[end - 1] === '0') end--;
+  const normalizedFraction = fraction.slice(0, end);
   const digits = (whole + normalizedFraction).replace(/^0+/, '') || '0';
   requireThat(digits.length <= 38 && normalizedFraction.length <= 18);
   const result = value(BigInt((negative ? '-' : '') + digits), normalizedFraction.length);

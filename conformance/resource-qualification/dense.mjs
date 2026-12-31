@@ -32,7 +32,7 @@ export async function runDenseQualification(context) {
   const expression = scans(10);
   assert.ok(Buffer.byteLength(expression) <= limits.expressionSourceBytes);
   const source = canonicalBytes({
-    language: 'keir/2', domain: { ...dcm.domain, fingerprint: digest(model) }, entrypoint: 'InventoryArrived',
+    language: 'keir/5', domain: { ...dcm.domain, fingerprint: digest(model) }, entrypoint: 'InventoryArrived',
     name: 'dense-bounded-membership',
     steps: Array.from({ length: 8 }, (_, index) => ({ id: 'scan' + index, let: { cel: expression } })),
     return: { record: { eligible: { cel: 'scan7' } } },

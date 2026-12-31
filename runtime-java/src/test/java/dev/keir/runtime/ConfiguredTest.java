@@ -45,7 +45,7 @@ class ConfiguredTest {
         assertEquals("BUDGET_EXCEEDED",KeirRuntime.prepareProgram(review,bound,
                 Map.of("excluded",Collections.nCopies(9,"someday"),"enabled",true,"mode","exclude","note","")).diagnostic().code());
         var oldProducer=object(review);
-        oldProducer.put("compiler","keir-compiler-java/0.6.0");
+        oldProducer.put("compiler","keir-compiler-java/0.8.0");
         assertEquals("PIN_MISMATCH",KeirRuntime.prepareProgram(canonical(oldProducer),bound,values).diagnostic().code());
         var summary=object(file("summary-artifact"));
         map(map(summary.get("params"),"").get("defaults"),"").put("note","changed");
@@ -76,7 +76,7 @@ class ConfiguredTest {
     }
 
     private static byte[] file(String name) throws Exception {
-        return Files.readAllBytes(Path.of("..","conformance","keir-5","configured",name+".json"));
+        return Files.readAllBytes(Path.of("..","conformance","settings",name+".json"));
     }
 
     private static Map<String,Object> object(byte[] bytes) { return map(parseJson(bytes,Profile.ARTIFACT_BYTES),""); }

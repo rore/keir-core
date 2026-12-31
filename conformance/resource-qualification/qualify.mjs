@@ -7,7 +7,7 @@ import { canonicalBytes, digest } from '../../runtime-node/src/canonical.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const here = dirname(fileURLToPath(import.meta.url));
-const fixture = join(root, 'conformance/keir-3');
+const fixture = join(root, 'conformance/core');
 const compiler = join(root, 'compiler-java/target/keir-compiler-java-0.1.0-SNAPSHOT-cli.jar');
 const host = join(root, 'examples/java-host/target/keir-java-host-0.1.0-SNAPSHOT.jar');
 const jdk = name => process.env.JAVA_HOME
@@ -146,7 +146,7 @@ try {
   const dcm = pinned('dcm');
   const model = JSON.parse(dcm);
   const program = (steps, returned = { literal: 'NO_OP' }, dcmBytes = dcm) => canonicalBytes({
-    language: 'keir/2', domain: { ...model.domain, fingerprint: digest(dcmBytes) }, name: 'resource-probe',
+    language: 'keir/5', domain: { ...model.domain, fingerprint: digest(dcmBytes) }, name: 'resource-probe',
     entrypoint: 'TaskCompleted', steps: steps.map((binding, index) => ({ id: 'step' + index, let: binding })),
     return: { record: { status: returned } },
   });
@@ -234,11 +234,9 @@ try {
   requireExit(cli);
   const read = name => readFileSync(join(temporary, name));
   assert.deepEqual(cli.stdout, read('source-max.json'));
-  const { retainedArtifact } = await import('./retained-artifact.mjs');
-  const expectedArtifact = name => retainedArtifact(join(fixture, 'producers/0.4.0', name));
-  assert.deepEqual(cli.stdout, expectedArtifact('artifact-no-call'));
+  assert.deepEqual(cli.stdout, pinned('artifact-no-call'));
   for (const [id, file] of [['title', 'title'], ['concat', 'title-max'], ['boolean', 'title-composed'], ['main', ''], ['confirmed', 'after-write-read']])
-    assert.deepEqual(read(id + '.json'), expectedArtifact('artifact' + (file ? '-' + file : '')), id);
+    assert.deepEqual(read(id + '.json'), pinned('artifact' + (file ? '-' + file : '')), id);
   output.compiler.cli = metrics(cli);
 
   if (soak) {

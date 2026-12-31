@@ -3,28 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { bindModel } from '@keir/runtime-node';
 import { digest, json } from './identity-bytes.mjs';
 
+export { compareSemantics } from './identity-bytes.mjs';
 export { digest, json };
 export const semanticsIdentity = document => document ? { version: document.version, digest: digest(json(document)) } : undefined;
-
-// Compatibility depends only on declared versions, never on wording or its digest.
-export function compareSemantics(saved, document) {
-  const previous = saved ?? 0;
-  const { version, compatibleWith, incompatibleWith } = document ?? {};
-  if (!Number.isSafeInteger(previous) || previous < 0 || !Number.isSafeInteger(version) || version <= 0
-      || !Array.isArray(compatibleWith) || compatibleWith.length > 256
-      || !Array.isArray(incompatibleWith) || incompatibleWith.length > 256) return 'UNKNOWN';
-  const declared = new Set();
-  let status = 'UNKNOWN';
-  for (const [versions, result] of [[compatibleWith, 'COMPATIBLE'], [incompatibleWith, 'INCOMPATIBLE']]) {
-    for (let index = 0; index < versions.length; index++) {
-      const value = Object.hasOwn(versions, index) ? versions[index] : undefined;
-      if (!Number.isSafeInteger(value) || value < 0 || value >= version || declared.has(value)) return 'UNKNOWN';
-      declared.add(value);
-      if (value === previous) status = result;
-    }
-  }
-  return previous === version ? 'SAME' : status;
-}
 
 // The pinned runtime ships the compiler-compatible codec beside its entry point.
 const require = createRequire(import.meta.url);
@@ -46,7 +27,7 @@ export function bindForAdmission(dcmBytes, model) {
 export function readFixedModel(bytes) {
   if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > 65536) throw new Error('Invalid model bytes');
   const model = codec.parseModelJson(Buffer.from(bytes));
-  if (!['keir-dcm/4', 'keir-dcm/5', 'keir-dcm/6'].includes(model?.format)) throw new Error('Unsupported model format');
+  if (model?.format !== 'keir-dcm/6') throw new Error('Unsupported model format');
   const dcmBytes = codec.canonicalBytes(model);
   bindForAdmission(dcmBytes, model);
   return { model, dcmBytes };

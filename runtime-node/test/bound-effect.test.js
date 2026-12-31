@@ -94,7 +94,7 @@ test('binding snapshots model bytes and retains exact identity for unused catalo
 });
 
 test('public model binding matches the shared byte boundary cases without dispatch', () => {
-  const root = new URL('../../conformance/keir-2/model-binding/', import.meta.url);
+  const root = new URL('../../conformance/model-binding/', import.meta.url);
   const read = file => readFileSync(new URL(file, root));
   const model = JSON.parse(read('valid.json'));
   let dispatches = 0;
@@ -190,7 +190,7 @@ test('the current handler requires valid guard, error and checked expression met
     denied(api.prepareProgram(Buffer.from(JSON.stringify(artifact)), binding.boundModel), '/artifact', 'ARTIFACT_INVALID');
   }
   const guarded = JSON.parse(bytes);
-  guarded.expressions.e3.variables.created = 'CreatedTask';
+  delete guarded.expressions.e3.variables.created;
   denied(api.prepareProgram(canonicalBytes(guarded), binding.boundModel), '/artifact/return/fields/status', 'ARTIFACT_INVALID');
   const obsoleteLocation = JSON.parse(bytes);
   const expression = obsoleteLocation.expressions.e0;

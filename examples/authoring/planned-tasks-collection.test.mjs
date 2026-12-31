@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { createAuthoring, sqliteStore } from '@keir/authoring';
 import { createCompiler } from '@keir/authoring/compiler';
 import { digest, json } from '@keir/authoring/identity';
-import { COLLECTION_PACKET_PIN } from '@keir/authoring/preparation-packet';
+import { PREPARATION_PIN } from '@keir/authoring/preparation-packet';
 import { checkCollectionExample, evaluateReviewCollection } from '@keir/authoring/review-collection';
 import { bindModel, invokeProgram, prepareProgram } from '@keir/runtime-node';
 import { prepareMiniApp } from '@keir/runtime-node/mini-app';
@@ -13,7 +13,7 @@ import { prepareMiniApp } from '@keir/runtime-node/mini-app';
 const domain = { id: 'example.plannedTasks', version: '1' };
 const entrypoint = 'ReviewTask';
 const modelBytes = Buffer.from(json({
-  format: 'keir-dcm/4', domain, hostKey: { source: 'requestKey', type: 'example.TaskKey' }, capabilities: {},
+  format: 'keir-dcm/6', domain, hostKey: { source: 'requestKey', type: 'example.TaskKey' }, capabilities: {},
   types: {
     Id: { kind: 'nominal', base: 'String' },
     TaskFacts: { kind: 'record', fields: { completed: 'Boolean' } },
@@ -31,7 +31,7 @@ const sort = (field, direction = 'asc') => ({ field, direction, missing: 'last' 
 
 async function prepareReview(compiler, boundModel, completed) {
   const source = Buffer.from(json({
-    language: 'keir/3', name: completed ? 'completed-tasks' : 'open-tasks', entrypoint,
+    language: 'keir/5', name: completed ? 'completed-tasks' : 'open-tasks', entrypoint,
     domain: { ...domain, fingerprint: digest(modelBytes) },
     steps: [{ id: 'include', let: { cel: completed ? 'input.completed' : '!input.completed' } }],
     return: { record: {
@@ -198,7 +198,7 @@ test('installed authoring requires exact collection examples before saving and a
   assert.equal(state.proposal, undefined);
   correct = true;
   state = await studio.command(session, { action: 'send', text: 'Show the latest two completions', version: state.version, operationId: 'right' });
-  assert.equal(state.proposal?.source.preparation, COLLECTION_PACKET_PIN);
+  assert.equal(state.proposal?.source.preparation, PREPARATION_PIN);
   state = await studio.command(session, { action: 'confirm', version: state.version, operationId: 'confirm' });
   contradictProof = true;
   await assert.rejects(studio.command(session, { action: 'approve', version: state.version, operationId: 'contradict-proof' }),

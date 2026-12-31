@@ -3,7 +3,6 @@ import { AuthoringError } from './authoring-provider.mjs';
 import { compilerDiagnosticMessage } from './compiler.mjs';
 import { digest, json, semanticsIdentity } from './identity.mjs';
 import { PreparationError, preparePublishedMiniApp } from './mini-app-preparation.mjs';
-import { declaresSettings, isCollectionPreparationPin, supportsSettings } from './preparation-packet.mjs';
 import { linkWitness } from './verification.mjs';
 
 function authorizeScope(scope) {
@@ -37,11 +36,8 @@ export function resolvePublishedDefinition(adapter, scope, entries, model, entry
   const definition = adapter.resolveDefinition({ ...scope, model, entrypoint });
   if (!(definition?.dcmBytes instanceof Uint8Array) || digest(definition.dcmBytes) !== model || definition.pins?.modelRef?.digest !== model
       || definition.pins?.hook !== entrypoint) return null;
-  const decoded = JSON.parse(definition.dcmBytes);
-  const { format, domain, types, entrypoints, capabilities, params } = decoded;
-  const configured = declaresSettings(decoded);
-  const matches = (format === 'keir-dcm/4' || configured)
-    && json(entry) === json({ model: definition.pins.modelRef, format, domain, types, entrypoints, capabilities, ...(configured && { params }) });
+  const { format, domain, types, entrypoints, capabilities, params } = JSON.parse(definition.dcmBytes);
+  const matches = json(entry) === json({ model: definition.pins.modelRef, format, domain, types, entrypoints, capabilities, ...(params !== undefined && { params }) });
   authorizeScope(scope);
   return matches ? definition : null;
 }
@@ -221,8 +217,8 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
       let candidate;
       const facts = {};
       try {
-        const current = supportsSettings(packet) || isCollectionPreparationPin(packet.manifestDigest) ? described() : undefined;
-        const parsed = packet.readCandidate(args, isolation, current?.entries);
+        const { semantics, entries } = described();
+        const parsed = packet.readCandidate(args, isolation, entries);
         candidate = parsed.candidate;
         const { problem } = parsed;
         if (!candidate) throw Object.assign(new PreparationError('INVALID_CANDIDATE', problem.path), { expected: problem.expected });
@@ -237,7 +233,7 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
            facts.appendedCaseCount = candidate.cases.length - retry.args.candidate.cases.length;
          wording?.check(candidate, params, true);
          const { programs, agreement, cases } = candidate;
-        const { semantics, entries } = current ?? described(), hidden = packet.undescribedUse(programs, entries);
+        const hidden = packet.undescribedUse(programs, entries);
         if (hidden) throw new PreparationError('CAPABILITY_UNAVAILABLE', hidden);
          const prepared = await preparePublishedMiniApp(candidate, { compiler, resolveDefinition, validatePlan, signal, check,
             useHostRegistry: !!hostId, admit, packet, isolation, params });
@@ -264,7 +260,7 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
          const named = labels ? packet.alteredPrograms(programs, entries, semantics, labels, prepared.params) : altered;
          const { status, at, failures, gaps, priorContradiction } = await examine({
           programs, cases, artifacts, ...(candidate.view && { view: candidate.view }),
-           ...(prepared.preparation && { preparation: prepared.preparation }),
+           preparation: prepared.preparation,
            ...(prepared.params !== undefined && { params: prepared.params }),
            ...(links?.witnesses.length && { linkWitnesses: links.dependencies.flatMap(({ links }) =>
              links.map(link => linkWitness(link, isolation))) }),
@@ -293,7 +289,7 @@ export function miniAppAuthoringHandler(packet, { compiler, check, resolveDefini
            ...(hostId && { hostId }),
             source: { parameters: { kind }, programs, agreement, cases, review: { rules: review.rules, gaps: shown,
               ...(links?.dependencies && { dependencies: links.dependencies }), ...(examples.length && { examples }) },
-             ...(prepared.preparation && { preparation: prepared.preparation, ...(candidate.view && { view: candidate.view }) }),
+             preparation: prepared.preparation, ...(candidate.view && { view: candidate.view }),
              ...(prepared.params !== undefined && { params: prepared.params }),
              ...(semantics && { semantics: semanticsIdentity(semantics) }) },
           artifacts, bundleDigest: prepared.bundleDigest };

@@ -40,7 +40,7 @@ test('validates canonical timestamps, optional omission and list bounds before p
 });
 
 test('enum membership rejects a conditional string needle with two valid enum literals', () => {
-  const read = name => readFileSync(new URL('../../conformance/keir-2/' + name + '.json', import.meta.url));
+  const read = name => readFileSync(new URL('../../conformance/core/' + name + '.json', import.meta.url));
   const bytes = read('dcm-inventory-enum');
   const { capabilities, hostKey } = JSON.parse(bytes);
   const implementations = Object.fromEntries(Object.entries(capabilities).map(([id, capability]) => [id, {
@@ -98,7 +98,7 @@ test('descriptor sorts fields, retains exact JSON names and preserves false and 
   const parameterOnly = prepareModelTypes({
     types: {}, capabilities: { update: { parameters: { dueAt: { type: 'Timestamp' } } } },
   });
-  assert.deepEqual(parameterOnly.registry.getFile('keir_read.proto').proto.dependency, ['google/protobuf/timestamp.proto']);
+  assert.deepEqual(parameterOnly.registry.getFile('keir_read.proto').proto.dependency, ['google/protobuf/timestamp.proto', 'keir_numeric.proto']);
 
   const absent = fromJson(inventory, validate(base));
   const present = fromJson(inventory, validate({ ...base, enabled: false, note: '', expiresAt: base.occurredAt }));

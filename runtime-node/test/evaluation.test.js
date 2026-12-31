@@ -4,7 +4,7 @@ import test from 'node:test';
 import { bindModel, prepareProgram, invokeProgram } from '../src/index.js';
 import { canonicalBytes } from '../src/canonical.js';
 
-const bytes = name => readFileSync(new URL(`../../conformance/keir-4/evaluation/${name}`, import.meta.url));
+const bytes = name => readFileSync(new URL(`../../conformance/evaluation/${name}`, import.meta.url));
 const adapter = invoke => ({ version: '1', mode: 'simulation', keyType: 'example.ReviewKey', invoke });
 const adapters = read => ({
   'review.get': adapter(read),
@@ -53,8 +53,6 @@ test('evaluation pins both hooks, retains no-call plans and rejects forbidden ca
   assert.equal(binding.diagnostic, null);
   for (const file of ['artifact.json', 'sibling-artifact.json']) {
     assert.equal(prepareProgram(bytes(file), binding.boundModel).diagnostic, null);
-    const old = { ...JSON.parse(bytes(file)), compiler: 'keir-compiler-java/0.5.0' };
-    assert.equal(prepareProgram(canonicalBytes(old), binding.boundModel).diagnostic.code, 'PIN_MISMATCH');
   }
   const forged = { ...JSON.parse(bytes('sibling-artifact.json')), entrypoint: 'Review' };
   assert.equal(prepareProgram(canonicalBytes(forged), binding.boundModel).diagnostic.code, 'ENTRY_GRANT_DENIED');
@@ -70,14 +68,9 @@ test('evaluation pins both hooks, retains no-call plans and rejects forbidden ca
   assert.equal(local.classification, 'COMPLETED');
   assert.deepEqual(local.result, { show: true });
   assert.deepEqual(local.effects, []);
-  const quote = name => readFileSync(new URL(`../../examples/numeric/quote/${name}`, import.meta.url));
-  const legacy = bindModel(quote('dcm.json'), {});
-  assert.equal(legacy.diagnostic, null);
-  const relabeled = { ...JSON.parse(quote('artifact.json')), compiler: 'keir-compiler-java/0.6.0' };
-  assert.equal(prepareProgram(canonicalBytes(relabeled), legacy.boundModel).diagnostic.code, 'PIN_MISMATCH');
 
   const dcm = bytes('dcm.json').toString();
-  for (const invalid of [dcm.replace('"ON_READ"', '"BEFORE_COMMIT"'), dcm.replace('"keir-dcm/4"', '"keir-dcm/3"'),
+  for (const invalid of [dcm.replace('"ON_READ"', '"BEFORE_COMMIT"'),
     dcm.replace('"placement": "ON_READ"', '"placement": "ON_READ", "effectGrant": 1')]) {
     assert.equal(bindModel(Buffer.from(invalid), implementations).diagnostic.code, 'ADMISSION_INVALID');
   }
