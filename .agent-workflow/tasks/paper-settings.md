@@ -28,3 +28,9 @@ First [Phase 3](../../roadmap/features/authoring-sdk-host-boundary.md) increment
 <!-- agent-workflow:end -->
 
 The grouped authoring baseline is independently testable using the current installed packages. The settings command awaits independent review.
+
+## Installed baseline
+
+An isolated consumer of Core `f99ef6f`'s SDK (`0.1.3-semantics-compatibility`) and Node runtime `0.6.0-review-text` authored the paper view in one scripted Send through `createAuthoring()`. The real compiler and runtime checked it; separate Confirm, Approve and Activate succeeded, and reopening read the selected revision. The Methods shelf matched two papers and showed `Newer`; Theory showed `Atlas`. One paper was hidden and one fell below the cutoff. Both SDK packages were imported only by their exported paths.
+
+The same installed `readBundle()` and `observe()` rejected an invalid status setting and the old expected rows. With independently supplied expectations, a typed setting that includes reviewed papers passed: Methods now matches three and shows `Reviewed`, Theory is unchanged, and two papers fall below cutoff. Bundle digest `cd760757…e33ef` and executable bytes stayed exact, while the configuration digest changed from `e0cbe3a6…9a16` to `4948aff2…fb82`. No further provider calls or saved changes occurred. This checks alternate settings on the compiled view; it does not yet create a saved settings revision.
