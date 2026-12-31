@@ -89,3 +89,30 @@ The owner approved a current-only product and a separate migration of the existi
 The adoption owner reported that a disposable migration preserved nine working customizations and their examples, 79 task-create keys, 16 Team control receipts, 101 tasks, 83 events, six effect receipts, 41 conversations, and 216 messages. The copy had no pending or uncertain work. The rehearsal also reported that 27 of 32 older Personal revisions remain stored but no longer open. Verify the migration evidence and make those saved records accessible as a local migration outcome before claiming preservation. Keep the live demo and the release unchanged.
 
 Daymark `8c69bb4bbaf5aae3ff1b9176e3e8991b62006fe6` adds browser fixture fixes to `f2f5af9`. [Hosted attempt 1](https://github.com/rore/keir-demo-app/actions/runs/52973100157/attempts/1) started on that exact candidate using unpublished packages. Even a successful run cannot qualify a different commit that pins released assets.
+
+## Daymark adoption
+
+Branch `work/one-keir-version` in `keir-demo-app`, tip `8c69bb4`. Not merged: `main` waits for released packages.
+
+- **Packages.** Built offline from Core `9080d3e` and staged locally. `verify-core-release.py` passed on them, including clean installs and the packaged compiler, Java and Node examples.
+  - Compiler CLI 0.6.0: `11c0911ba2850de6cf9b09ac30a3b548be10797207a51e8f0eff34c18b280816`
+  - Java runtime 0.6.0: `16d397d117784a0b52e9955721891e7144b0f590f48228081081082cd07f470b`
+  - Node runtime 0.6.0: `a5fe62c08ad09629c0d3249546c4c3ebe6564c8c9f3d80e9a4be858adcba0ea1`
+  - Authoring SDK 0.2.0: `d88ea96083729b256b6dcdbd5fe26a13d2a8afda49dbe287a187b9cd5e8a8707`
+- **First hosted run** (52970141049, on `f2f5af9`). Node and JVM tests passed. In the browser 418 passed and 7 failed, all from outdated fixtures. The fix changed tests only.
+- **Final hosted run** (52973100157, on `8c69bb4`). Every job passed: 916 Node tests, 425 browser tests and the JVM fixtures. The slowest job took 7:17, under the 10:00 limit.
+- **No reader for retired formats.** The owner decided on 2026-12-31 that backward compatibility isn't needed now, only a one-off move of the local demo.
+
+## Local demo rehearsal
+
+Run on a copy, with the earlier build for comparison. The real demo hasn't been touched.
+
+- All 9 live customizations moved, and every saved example passes. Each converted version was checked, approved and turned on through the app's own services.
+- Both builds behaved the same in every view, Team page and task action compared. That includes completing 8 open tasks that were added under older rules.
+- Task-create keys (79), Team receipts (16), tasks, events, effect receipts and conversations read back unchanged. The store had no unfinished work, so nothing was replayed.
+- Every older version, check result and approval is still stored byte for byte.
+- **What is lost.** The new app can't open 27 of the 32 older Personal versions. The other 5 belong to deleted customizations and couldn't be opened before either. Ten of the 27 belong to six untitled drafts that are off and were not converted. The earlier build with the backup can still open them.
+
+## Before the final merge
+
+Core `main` has moved past `9080d3e`. The compiler and both runtimes are unchanged, but the authoring SDK changed in `823d795`. Rebuild the SDK package from the release revision and recheck Daymark on it.
