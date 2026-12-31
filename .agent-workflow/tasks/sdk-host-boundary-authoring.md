@@ -44,7 +44,7 @@ Source: [Authoring SDK host boundary, Phase 2](../../docs/internal/authoring-sdk
 
 **Approvals:** Not required at this risk level. The matched comparison-adoption handoff remains a separate prerequisite.
 
-**State:** Blocked
+**State:** Ready for review
 <!-- agent-workflow:end -->
 
 ## Baseline and next action
@@ -83,3 +83,13 @@ Tested Core source: `e0a8cc99bc2c71f47a697fa858e7b6d357c7e934`. The archive prov
 Independent review held this result: a caller can change its own Send object while authorization is pending, before the SDK normalizes the edit. Capture the request and its nested edit and wording records at entry on both SDK paths. Keep authority checks ahead of validation errors and use the captured request for replay and execution. Add the mutation regression to the installed configured fixture, and align the Daymark browser fixture with the scoped prompt and tool shape.
 
 The corrected offline candidate is `0.1.3-bounded-wording.1`, SHA-256 `fd370adb9d45d9cd2309744a0eb787516f1718f889c7f93f3d207168821d84cb`. Installed paired regressions preserve the original scope when an entry caller drops `wording` or changes a field in it while authority is pending. The provider sees the captured scope, no example observes the coherent extra change, and a replay with different scope is rejected. Session denial and both authority rediscovery controls also passed.
+
+## Result review
+
+Agent technical review: independent GO on Core `7b0762b` and Daymark tree `0400c356`. The reviewer checked the exact guard, command types, installed fixture and retained assets. Both paths also refused a coherent unrelated rewrite when the authority callback itself changed the caller's fields. The first provider request used the original wording scope, no example ran, and Draft and Live remained unchanged. The original fixed command replayed without dispatch; an unscoped replay was rejected.
+
+Reviewed revision: Core `7b0762b95c49ec521fcab8127366c14182026d1e` (SDK subtree `25f7a6329f23af0882379334adfc57f2d0ef041e`) and Daymark `c709001822d9f1ff292874011709452cf245440d` (tree `0400c3568a2f602eca548a4307aa588e6199368a`).
+
+Verification adequacy: Daymark's pin uses `fd370adb9d45d9cd2309744a0eb787516f1718f889c7f93f3d207168821d84cb`. The lockfile and all 88 installed files match its provenance. The independent archive `7252d8ddbc9a4017960341cc2f8f476c841d12c7f913d2387d232406bc367cac` uses canonical Git line endings; six text files differ only in line endings and all 62 bundled assets are identical. Daymark's two distribution checks passed. The browser changes keep the existing flows and check the exact generic edit tool fields at the JVM lot entry.
+
+On the exact Daymark build and pin, focused Chromium passed “Personal Studio checks and replaces a native task save rule from the pinned Core packet” (31.4s) and “edition-3 Studio checks and selects a disjoint JVM mini-app” (1.1 minutes). Nine distribution checks and two compiler provenance checks passed.
