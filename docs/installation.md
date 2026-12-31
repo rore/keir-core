@@ -17,22 +17,18 @@ The authoring SDK has its own releases. For a new installation, use these togeth
 
 | Core runtimes and compiler | Authoring SDK |
 | --- | --- |
-| [Core 0.5.2](https://github.com/rore/keir-core/releases/tag/v0.5.2) | [Authoring SDK 0.1.2](https://github.com/rore/keir-core/releases/tag/authoring-sdk-v0.1.2) |
+| [Core 0.6.0](https://github.com/rore/keir-core/releases/tag/v0.6.0) | [Authoring SDK 0.2.0](https://github.com/rore/keir-core/releases/tag/authoring-sdk-v0.2.0) |
 
 The compiler and the Java runtime need Java 21 (a JDK). The Node.js runtime needs Node.js 24. The authoring SDK needs Node.js 24.14.1 or later, and Java 21.
 
-**These guides describe the next release.** Its extensions and models use a newer format that 0.5.2 can't run. To use the released packages, read the [guides and examples for 0.5.2](https://github.com/rore/keir-core/tree/11a68a1bfe9ea551d6467ad32abda936d49013f5).
-
-**Not released yet:** [read-only evaluations](embedding.md#results-while-reading), [settings and text matching](embedding.md#values-that-people-can-change), and the SDK's [views](../authoring-sdk/README.md#show-a-saved-view) and [previewed changes](../authoring-sdk/README.md#preview-changes-and-apply-them). To try them, [build Keir from source](../CONTRIBUTING.md#build-and-test).
-
-Installing a new release doesn't change your existing extensions. They keep their approved, compiled versions. Nothing is recompiled, migrated or approved automatically.
+**Upgrading from 0.5.2?** Core 0.6.0 runs only the current format, so it refuses extensions compiled earlier. Move each one to `keir/5` and its model to `keir-dcm/6`, compile it, check its examples and approve it again. Nothing is migrated or approved automatically.
 
 ## Download and verify
 
 Work in your application's folder. Remove the packages that you don't need:
 
 ```sh
-CORE=0.5.2
+CORE=0.6.0
 RELEASE="https://github.com/rore/keir-core/releases/download/v$CORE"
 curl -fLO "$RELEASE/keir-runtime-node-$CORE.tgz"
 curl -fLO "$RELEASE/keir-java-runtime-maven-$CORE.zip"
@@ -47,7 +43,7 @@ Each file must say `OK`. If your Mac has no `sha256sum`, use `shasum -a 256` wit
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$core = '0.5.2'
+$core = '0.6.0'
 $release = "https://github.com/rore/keir-core/releases/download/v$core"
 $files = "keir-runtime-node-$core.tgz", "keir-java-runtime-maven-$core.zip", "keir-compiler-cli-$core.zip"
 foreach ($file in @($files) + 'SHA256SUMS') { Invoke-WebRequest -UseBasicParsing "$release/$file" -OutFile $file }
@@ -65,7 +61,7 @@ Check the files before you extract or load them. Record the release and the chec
 ## Install the Node.js runtime
 
 ```sh
-npm install ./keir-runtime-node-0.5.2.tgz
+npm install ./keir-runtime-node-0.6.0.tgz
 ```
 
 Keep the package file where it is, because your `package.json` and lockfile point to it.
@@ -78,10 +74,10 @@ Import `bindModel`, `prepareProgram` and `invokeProgram` from `@keir/runtime-nod
 The ZIP contains a small Maven repository. Extract it into a `java-runtime` folder in your project:
 
 ```sh
-unzip keir-java-runtime-maven-0.5.2.zip -d java-runtime
+unzip keir-java-runtime-maven-0.6.0.zip -d java-runtime
 ```
 
-In PowerShell, use `Expand-Archive keir-java-runtime-maven-0.5.2.zip java-runtime`.
+In PowerShell, use `Expand-Archive keir-java-runtime-maven-0.6.0.zip java-runtime`.
 
 Add it to your POM:
 
@@ -96,7 +92,7 @@ Add it to your POM:
   <dependency>
     <groupId>dev.keir</groupId>
     <artifactId>keir-runtime-java</artifactId>
-    <version>0.5.2</version>
+    <version>0.6.0</version>
   </dependency>
 </dependencies>
 ```
@@ -110,24 +106,24 @@ Maven may warn that checksum files are missing for the Keir packages. That's why
 ## Use the compiler
 
 ```sh
-unzip keir-compiler-cli-0.5.2.zip -d compiler
-java -jar compiler/keir-compiler-java-0.5.2-cli.jar source.yaml dcm.json > artifact.json
+unzip keir-compiler-cli-0.6.0.zip -d compiler
+java -jar compiler/keir-compiler-java-0.6.0-cli.jar source.yaml dcm.json > artifact.json
 ```
 
-In PowerShell, use `Expand-Archive keir-compiler-cli-0.5.2.zip compiler`. Use PowerShell 7.4 or later for the second line, because older versions change the output.
+In PowerShell, use `Expand-Archive keir-compiler-cli-0.6.0.zip compiler`. Use PowerShell 7.4 or later for the second line, because older versions change the output.
 
 Pass your extension's source and your application's model. The compiler writes the compiled extension, called the **artifact**. If there's a problem, it writes the error to standard error and exits with a nonzero code.
 
 ## Install the authoring SDK
 
-You need the [Node.js runtime](#download-and-verify) from Core 0.5.2 and the SDK, both in your application's folder. The SDK includes the compiler and the assistant's instructions, so you don't download those.
+You need the [Node.js runtime](#download-and-verify) from Core 0.6.0 and the SDK, both in your application's folder. The SDK includes the compiler and the assistant's instructions, so you don't download those.
 
 ```sh
-SDK=0.1.2
+SDK=0.2.0
 RELEASE="https://github.com/rore/keir-core/releases/download/authoring-sdk-v$SDK"
 curl -fLO "$RELEASE/keir-authoring-$SDK.tgz" &&
 curl -fsSL "$RELEASE/SHA256SUMS" | sha256sum --check &&
-npm install ./keir-runtime-node-0.5.2.tgz "./keir-authoring-$SDK.tgz"
+npm install ./keir-runtime-node-0.6.0.tgz "./keir-authoring-$SDK.tgz"
 ```
 
 <details>
@@ -135,13 +131,13 @@ npm install ./keir-runtime-node-0.5.2.tgz "./keir-authoring-$SDK.tgz"
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$release = 'https://github.com/rore/keir-core/releases/download/authoring-sdk-v0.1.2'
-$file = 'keir-authoring-0.1.2.tgz'
+$release = 'https://github.com/rore/keir-core/releases/download/authoring-sdk-v0.2.0'
+$file = 'keir-authoring-0.2.0.tgz'
 Invoke-WebRequest -UseBasicParsing "$release/$file" -OutFile $file
 Invoke-WebRequest -UseBasicParsing "$release/SHA256SUMS" -OutFile SHA256SUMS-authoring
 $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
 if (-not (Select-String -Path SHA256SUMS-authoring -SimpleMatch "$hash  $file" -Quiet)) { throw "Checksum mismatch: $file" }
-npm install ./keir-runtime-node-0.5.2.tgz "./$file"
+npm install ./keir-runtime-node-0.6.0.tgz "./$file"
 ```
 
 </details>

@@ -116,7 +116,7 @@ One request can need extensions at several moments, such as "create a check" and
 
 ## Results while reading
 
-*Not released yet.* An evaluation works out a result for one record, for example which section of a view it belongs to. You bind, prepare and run it like any other extension.
+An evaluation works out a result for one record, for example which section of a view it belongs to. You bind, prepare and run it like any other extension.
 
 - Read the records yourself, and pass only those that this person may see.
 - Use a result only if the run completed in time and the list of effects is empty. Otherwise show that the record couldn't be checked. Don't hide it silently.
@@ -126,11 +126,11 @@ One request can need extensions at several moments, such as "create a check" and
 
 ## Values that people can change
 
-*Not released yet.* An extension can have [settings](specs/configured-settings.md), such as a list of projects or words. Pass the approved values as the third argument to `prepareProgram`. Changing them doesn't change the artifact, but check and approve the new values before you use them. Every result carries a `configDigest` that says which values it ran with.
+An extension can have [settings](specs/configured-settings.md), such as a list of projects or words. Pass the approved values as the third argument to `prepareProgram`. Changing them doesn't change the artifact, but check and approve the new values before you use them. Every result carries a `configDigest` that says which values it ran with.
 
 ## Changes to many records
 
-*Not released yet.* An extension makes at most one change per run. To tag a selection of records, for example, run it once for each record. First show the exact changes and ask for confirmation. The SDK has functions to [preview the changes and apply them safely](../authoring-sdk/README.md#preview-changes-and-apply-them).
+An extension makes at most one change per run. To tag a selection of records, for example, run it once for each record. First show the exact changes and ask for confirmation. The SDK has functions to [preview the changes and apply them safely](../authoring-sdk/README.md#preview-changes-and-apply-them).
 
 ## Example hosts
 
