@@ -71,4 +71,12 @@ Independent review held the earlier paper probe separately. The negative receipt
 
 Independent technical review cleared cutover `9080d3e9f7a648041c214882787aa841758b723c`, tree `3c7bac43ff3f37bdf908323cdabd032be39953e0`. The reviewer verified both storage lifecycles, all four scoped semantics cases, and 35 numeric normalization vectors plus 12 boundary assertions. All eight exact PR checks passed, with no inline review threads. [PR #35](https://github.com/rore/keir-core/pull/35) merged at that exact commit, verified on remote `main`.
 
-The standalone fixture was copied byte for byte to [`examples/authoring/paper-authored-apply.test.mjs`](../../examples/authoring/paper-authored-apply.test.mjs). Copy it to a clean consumer of the two matching npm archives and run `node paper-authored-apply.test.mjs` and `node paper-authored-apply.test.mjs --non-yellow`. The corrected fixture's separate receipt re-review is pending.
+The standalone fixture was copied byte for byte to [`examples/authoring/paper-authored-apply.test.mjs`](../../examples/authoring/paper-authored-apply.test.mjs). Copy it to a clean consumer of the two matching npm archives and run `node paper-authored-apply.test.mjs` and `node paper-authored-apply.test.mjs --non-yellow`.
+
+## Result review
+
+Agent technical review: Independent GO on the corrected installed paper proof; the original-receipt finding is closed.
+
+Reviewed revision: Fixture SHA-256 `4fe878147435002df4605464686c0002a325b245cf31eef6cfb023f5b01e3e94`, carried byte for byte into Core `9a771e9`, with SDK and runtime from Core `9080d3e`.
+
+Verification adequacy: The reviewer independently reran both requests. The fresh process verifies the untouched OPEN claim and original receipt. Missing and conflicting receipts are tested on a backup and leave Resume blocked. The original `reviewed-yellow` receipt reconciles with no dispatch, then explicit Resume runs. The non-yellow run covers cancellation separately. Both have two exact writes and receipts, zero preview or late-disable writes, and distinct bundles with the same configuration. Changing only the original native receipt to incorrect tags fails the fresh-process test before reconciliation. This evidence is for a disposable host with one run per store. Separate human review of the result is pending.
